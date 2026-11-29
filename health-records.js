@@ -44,14 +44,41 @@
     storage.setItem(KEYS[type],JSON.stringify(data));
     return data;
   }
-  function saveRow(storage,type,record){
+  function recordError(message,code){
+    const error=new Error(message);error.code=code;return error;
+  }
+  function periodOverlaps(first,second){
+    // An unspecified end is not proof that every later day belongs to the period.
+    return first.start<=(second.end||second.start)&&second.start<=(first.end||first.start);
+  }
+  function sameRecord(first,second){
+    if(!first||!second)return false;
+    const firstKeys=Object.keys(first).sort(),secondKeys=Object.keys(second).sort();
+    return firstKeys.length===secondKeys.length&&firstKeys.every((key,i)=>key===secondKeys[i]&&first[key]===second[key]);
+  }
+  function saveRow(storage,type,record,editBaseline){
     if(!validRecord(type,record))throw Error('Record invalid');
     const original=read(storage,type);
+    if(editBaseline!==undefined){
+      if(!validRecord(type,editBaseline)||editBaseline.id!==record.id||
+        !sameRecord(original.records.find(row=>row.id===record.id),editBaseline)){
+        throw recordError('Record was updated or deleted elsewhere','STALE_EDIT');
+      }
+    }
+    if(type==='period'&&original.records.some(row=>row.id!==record.id&&periodOverlaps(row,record))){
+      throw recordError('Period dates overlap another entry','PERIOD_OVERLAP');
+    }
     const exists=original.records.some(row=>row.id===record.id);
     return write(storage,type,{records:exists?original.records.map(row=>row.id===record.id?record:row):[...original.records,record]});
   }
-  function removeRow(storage,type,id){
+  function removeRow(storage,type,id,editBaseline){
     const original=read(storage,type);
+    if(editBaseline!==undefined){
+      if(!validRecord(type,editBaseline)||editBaseline.id!==id||
+        !sameRecord(original.records.find(row=>row.id===id),editBaseline)){
+        throw recordError('Record was updated or deleted elsewhere','STALE_EDIT');
+      }
+    }
     return write(storage,type,{records:original.records.filter(row=>row.id!==id)});
   }
   function periodDays(start,end){
@@ -69,7 +96,7 @@
     const columns=bp?['Tarih','Saat','Büyük','Küçük','Nabız','Not']:['Başlangıç','Bitiş','Süre','Yoğunluk','Not'];
     const body=sorted.map(row=>{
       const fields=bp?[row.day,row.time,row.sys,row.dia,row.pulse===null?'—':row.pulse,row.note]:
-        [row.start,row.end||'Devam ediyor',row.end?periodDays(row.start,row.end)+' gün':'—',row.flow||'—',row.note];
+        [row.start,row.end||'Bitiş kaydedilmedi',row.end?periodDays(row.start,row.end)+' gün':'—',row.flow||'—',row.note];
       return '<tr>'+fields.map(field=>'<td>'+escapeHtml(field)+'</td>').join('')+'</tr>';
     }).join('');
     return '<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>'+escapeHtml(title)+

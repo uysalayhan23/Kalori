@@ -43,6 +43,17 @@ function screen(kind){
   s.get('sys').value='125';s.submit();
   assert.equal(api.read(s.storage,'bp').records.length,1,'edit should not duplicate');
   assert.equal(api.read(s.storage,'bp').records[0].sys,125);
+  const edited=s.get('records').children[0];edited.children[1].children[0].dispatch('click');
+  api.saveRow(s.storage,'bp',api.read(s.storage,'bp').records[0]&&{...api.read(s.storage,'bp').records[0],sys:127});
+  s.get('sys').value='130';s.submit();
+  assert.equal(api.read(s.storage,'bp').records[0].sys,127,'an edited measurement cannot overwrite a newer tab change');
+  assert.match(s.get('status').textContent,/başka bir sekmede/);
+  s.click('cancel');
+  const staleDelete=s.get('records').children[0];
+  api.saveRow(s.storage,'bp',{...api.read(s.storage,'bp').records[0],sys:128});
+  staleDelete.children[1].children[1].dispatch('click');
+  assert.equal(api.read(s.storage,'bp').records.length,1,'a stale delete must not erase a newer measurement');
+  assert.match(s.get('status').textContent,/başka bir sekmede/);
   s.get('from').value='2026-12-01';s.change('from');assert.equal(s.get('count').textContent,'0 / 1 kayıt');
   s.click('clearFilter');assert.equal(s.get('count').textContent,'1 / 1 kayıt');
   s.get('records').children[0].children[1].children[1].dispatch('click');
@@ -56,6 +67,13 @@ function screen(kind){
   assert.equal(api.read(s.storage,'period').records.length,1);
   assert.match(s.get('records').children[0].children[0].children[1].textContent,/5 gün/);
   s.click('print');assert.match(s.printed[0].html,/Adet takvimi kayıtlarım/);
+  s.get('start').value='2026-11-27';s.get('end').value='2026-11-30';s.get('flow').value='Orta';s.submit();
+  assert.equal(api.read(s.storage,'period').records.length,1,'overlapping cycle should not persist');
+  assert.match(s.get('status').textContent,/çakışıyor/);
+  s.get('start').value='2026-12-24';s.get('end').value='2026-12-28';s.submit();
+  assert.equal(api.read(s.storage,'period').records.length,2);
+  s.get('from').value='2026-11-26';s.get('to').value='2026-11-27';s.change('from');s.change('to');
+  assert.equal(s.get('count').textContent,'1 / 2 kayıt','a period spanning the filter window must be visible');
   s.click('clearFilter');
 }
-console.log('PASS: simulated blood pressure/period UI form saves, edits, deletes, date filters and Android PDF bridge.');
+console.log('PASS: simulated health UI saves, stale edits, period overlaps and range filters, deletes and Android PDF bridge.');

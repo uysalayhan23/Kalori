@@ -29,6 +29,42 @@ assert.equal(api.read(store,'bp').records.length,2,'update replaces instead of d
 assert.equal(api.read(store,'bp').records[0].sys,124);
 api.saveRow(store,'period',period('one'));
 assert.equal(api.read(store,'period').records.length,1,'health categories are independent');
+assert.throws(()=>api.saveRow(store,'period',period('overlap',{start:'2026-11-28',end:'2026-12-01'})),
+  error=>error.code==='PERIOD_OVERLAP','inclusive period dates must never overlap');
+assert.throws(()=>api.saveRow(store,'period',period('within',{start:'2026-11-25',end:'2026-11-26'})),
+  error=>error.code==='PERIOD_OVERLAP','a period wholly inside another is a duplicate');
+assert.equal(api.read(store,'period').records.length,1,'conflicting saves do not touch old data');
+api.saveRow(store,'period',period('two',{start:'2026-12-01',end:'2026-12-04'}));
+assert.equal(api.read(store,'period').records.length,2,'distinct cycles remain allowed');
+assert.throws(()=>api.saveRow(store,'period',period('one',{start:'2026-11-26',end:'2026-12-02'})),
+  error=>error.code==='PERIOD_OVERLAP','editing must not create an overlap');
+api.saveRow(store,'period',period('one',{start:'2026-11-22',end:'2026-11-25'}));
+assert.equal(api.read(store,'period').records[0].start,'2026-11-22','non-conflicting edit persists');
+api.saveRow(store,'period',period('open',{start:'2027-01-05',end:''}));
+api.saveRow(store,'period',period('later',{start:'2027-02-05',end:'2027-02-09'}));
+assert.equal(api.read(store,'period').records.length,4,'missing end cannot block all later cycles');
+assert.throws(()=>api.saveRow(store,'period',period('same-open-day',{start:'2027-01-05',end:''})),
+  error=>error.code==='PERIOD_OVERLAP','open start day still cannot be repeated');
+
+const historic=mem();
+historic.setItem(api.KEYS.period,JSON.stringify({records:[period('legacy-1'),period('legacy-2',{start:'2026-11-25',end:'2026-11-26'})]}));
+assert.equal(api.read(historic,'period').records.length,2,'older overlapping data stays readable and exportable');
+const editBase=bp('edit');
+api.saveRow(store,'bp',editBase);
+api.saveRow(store,'bp',bp('edit',{sys:125}));
+assert.throws(()=>api.saveRow(store,'bp',bp('edit',{sys:130}),editBase),
+  error=>error.code==='STALE_EDIT','older editor cannot overwrite a more recent edit');
+assert.equal(api.read(store,'bp').records.find(r=>r.id==='edit').sys,125);
+const fresh=api.read(store,'bp').records.find(r=>r.id==='edit');
+api.saveRow(store,'bp',bp('edit',{sys:130}),fresh);
+assert.equal(api.read(store,'bp').records.find(r=>r.id==='edit').sys,130);
+assert.throws(()=>api.removeRow(store,'bp','edit',fresh),
+  error=>error.code==='STALE_EDIT','a stale row delete must not erase a newer measurement');
+assert.equal(api.read(store,'bp').records.find(r=>r.id==='edit').sys,130);
+api.removeRow(store,'bp','edit');
+assert.throws(()=>api.saveRow(store,'bp',bp('edit',{sys:135}),fresh),
+  error=>error.code==='STALE_EDIT','deleted measurements cannot be resurrected by another open tab');
+assert.equal(api.read(store,'bp').records.some(r=>r.id==='edit'),false);
 api.removeRow(store,'bp','a');
 assert.deepEqual(api.read(store,'bp').records.map(x=>x.id),['b']);
 
@@ -49,8 +85,8 @@ assert.match(html,/Toplam 2 kayıt/);
 assert.doesNotMatch(html,/<script>/);
 assert.match(html,/&lt;script&gt;alert\(1\)&lt;\/script&gt; &amp;/);
 const pdfPeriod=api.reportHtml('period',[period('p',{end:'',note:nasty})]);
-assert.match(pdfPeriod,/Devam ediyor/);
+assert.match(pdfPeriod,/Bitiş kaydedilmedi/);
 assert.match(pdfPeriod,/Adet takvimi kayıtlarım/);
 assert.doesNotMatch(pdfPeriod,/<script>/);
 assert.throws(()=>api.reportHtml('period',[{invalid:1}]),/Invalid/);
-console.log('PASS: health journal validation, independent persistence, editing/deletion, fail-closed reads, inclusive durations and escaped print reports.');
+console.log('PASS: health journal validation, nonoverlapping periods, stale-edit protection, independent persistence, escaped print reports.');

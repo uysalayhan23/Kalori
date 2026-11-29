@@ -15,7 +15,7 @@
     const d=new Date();
     return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
   };
-  let data={records:[]},editing='',blocked=false,page=0;
+  let data={records:[]},editing='',editBaseline,blocked=false,page=0;
   const perPage=6;
   const feedback=(message,error=false)=>{status.textContent=message;status.className=error?'kh-error':'kh-success';};
   function reload(){
@@ -24,7 +24,7 @@
     render();
   }
   function reset(){
-    editing='';form.reset();
+    editing='';editBaseline=undefined;form.reset();
     if(isBP){$('day').value=dayNow();$('time').value=timeNow();}
     else $('start').value=dayNow();
     $('save').textContent=isBP?'Ölçümü kaydet':'Günleri kaydet';
@@ -37,7 +37,7 @@
     return el;
   }
   function edit(row){
-    editing=row.id;
+    editing=row.id;editBaseline={...row};
     const fields=isBP?['day','time','sys','dia','pulse','note']:['start','end','flow','note'];
     for(const field of fields)$(field).value=row[field]===null?'':row[field];
     $('save').textContent='Değişiklikleri kaydet';$('cancel').hidden=false;
@@ -47,15 +47,20 @@
   }
   function remove(row){
     if(!confirm('Bu kaydı silmek istediğine emin misin?'))return;
-    try{data=api.removeRow(localStorage,kind,row.id);if(editing===row.id)reset();render();feedback('Kayıt silindi.');}
-    catch(error){feedback('Silme işlemi tamamlanamadı. Kayıt korunuyor.',true);}
+    try{data=api.removeRow(localStorage,kind,row.id,row);if(editing===row.id)reset();render();feedback('Kayıt silindi.');}
+    catch(error){
+      if(error.code==='STALE_EDIT'){
+        reload();feedback('Bu kayıt başka bir sekmede değiştirildi veya silindi. Liste güncellendi; silmek istersen yeniden seç.',true);
+      }else feedback('Silme işlemi tamamlanamadı. Kayıt korunuyor.',true);
+    }
   }
   function render(){
     records.replaceChildren();
     const start=$('from').value,end=$('to').value;
     const visible=data.records.filter(row=>{
-      const day=isBP?row.day:row.start;
-      return (!start||day>=start)&&(!end||day<=end);
+      const beginning=isBP?row.day:row.start;
+      const ending=isBP?row.day:(row.end||row.start);
+      return (!start||ending>=start)&&(!end||beginning<=end);
     }).sort((a,b)=>{
       const first=isBP?b.day+' '+b.time:b.start;
       const second=isBP?a.day+' '+a.time:a.start;
@@ -76,7 +81,7 @@
       const item=document.createElement('article');item.className='kh-record';
       const info=document.createElement('div');info.className='kh-record-info';
       const heading=document.createElement('strong');
-      heading.textContent=isBP?row.day+' · '+row.time:row.start+(row.end?' → '+row.end:' · Devam ediyor');
+      heading.textContent=isBP?row.day+' · '+row.time:row.start+(row.end?' → '+row.end:' · Bitiş belirtilmedi');
       const main=document.createElement('p');
       main.textContent=isBP?row.sys+' / '+row.dia+' mmHg'+(row.pulse===null?'':' · Nabız '+row.pulse):
         (row.end?api.periodDays(row.start,row.end)+' gün':'Bitiş kaydedilmedi')+(row.flow?' · '+row.flow:'');
@@ -99,8 +104,12 @@
       feedback(isBP?'Ölçüm değerlerini kontrol et. Büyük tansiyon, küçük tansiyondan yüksek olmalı.':'Tarihleri kontrol et. Bitiş günü başlangıçtan önce olamaz.',true);
       return;
     }
-    try{data=api.saveRow(localStorage,kind,row);reset();render();feedback('Kayıt kaydedildi.');}
-    catch(error){feedback('Kayıt kaydedilemedi. Cihaz depolamasını kontrol et; önceki veriler korunuyor.',true);}
+    try{data=api.saveRow(localStorage,kind,row,editBaseline);reset();render();feedback('Kayıt kaydedildi.');}
+    catch(error){
+      if(error.code==='PERIOD_OVERLAP')feedback('Seçtiğin günler başka bir adet dönemiyle çakışıyor. Mevcut dönemi düzenleyebilirsin.',true);
+      else if(error.code==='STALE_EDIT')feedback('Bu kayıt başka bir sekmede değiştirildi veya silindi. Önce düzenlemeyi iptal edip güncel kaydı aç.',true);
+      else feedback('Kayıt kaydedilemedi. Cihaz depolamasını kontrol et; önceki veriler korunuyor.',true);
+    }
   });
   $('cancel').addEventListener('click',()=>{reset();feedback('Düzenleme iptal edildi.');});
   $('from').addEventListener('change',()=>{page=0;render();});
