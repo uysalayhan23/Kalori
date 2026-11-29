@@ -12,6 +12,7 @@
 const seed=[...globalThis.KaloriFoodCatalog.foods,...(globalThis.KaloriPackagedFoods||[]),...(globalThis.KaloriUSDAFoods?.foods||[])];
 let custom=[],foodUnreadable=false,libraryRaw=null;try{libraryRaw=localStorage.getItem(KEY);const arr=JSON.parse(libraryRaw||'[]');if(!Array.isArray(arr)||arr.length>20000||arr.some(x=>!x||typeof x.name!=='string'||!Number.isFinite(x.kcal)||x.kcal<0||x.kcal>1000))throw Error('Kayıt bozuk');custom=arr}catch{foodUnreadable=true}
 const label=f=>f.name+([f.brand,f.store].filter(Boolean).length?' ('+[f.brand,f.store].filter(Boolean).join(', ')+')':'');
+const displayLabel=f=>globalThis.KaloriFoodSearch?.displayLabel?.(f)||label(f);
 let catalogCache=null,categoriesDirty=true;
 const invalidateCatalog=()=>{catalogCache=null;categoriesDirty=true};
 const all=()=>{if(catalogCache)return catalogCache;const excluded=new Set();for(const c of custom){if(c.replaces)excluded.add(c.replaces);if(c.deleted)excluded.add(c.deleted)}catalogCache=[...seed.filter(s=>!excluded.has(s.id)),...custom.filter(c=>!c.deleted)];return catalogCache};
@@ -29,7 +30,7 @@ function render(){
   $('onlineSearch').disabled=q.length<3;
   const out=$('results');out.replaceChildren();
   for(const f of list.slice(page*perPage,(page+1)*perPage)){
-    const item=document.createElement('div');item.className='item';item.setAttribute('role','listitem');const left=document.createElement('div');const name=document.createElement('strong');name.textContent=label(f);name.title=label(f);
+    const item=document.createElement('div');item.className='item';item.setAttribute('role','listitem');const left=document.createElement('div');const name=document.createElement('strong');name.textContent=displayLabel(f);name.title=label(f);
     const blocked=KaloriFoodQuality.blocksGrams(f),liquid=KaloriFoodQuality.isLiquid?.(f)||blocked;
     const detail=document.createElement('small');detail.textContent=f.category+' · '+(Number.isFinite(f.kcal)?KaloriFoodNutrition.format(f.kcal)+' kcal':'enerji bilinmiyor')+(liquid?(blocked?' / 100 g veya 100 ml (birim belirsiz)':' / 100 g veya 100 ml (0 kcal)'):' / 100 g')+' · '+(String(f.source).startsWith('USDA')?f.source:f.source==='estimate'?'Yaklaşık örnek':f.source==='Open Food Facts'?'Open Food Facts · topluluk bildirimi':'Kullanıcı kaydı')+(f.barcode?' · Barkod: '+f.barcode:'');
     const macros=document.createElement('small');macros.className='kh-food-macros';macros.textContent=KaloriFoodNutrition.describe(f)||'Makro besin değerleri belirtilmemiş';
@@ -42,7 +43,7 @@ function render(){
   }
   portionOptions()
 }
-function portionOptions(){const selected=$('portionFood').value;const q=searchKey($('portionSearch').value.trim());const options=q?ranked(all(),q,100):all().slice(0,100);$('portionFood').replaceChildren(...options.map(f=>new Option(label(f),f.id)));if(options.some(x=>x.id===selected))$('portionFood').value=selected;calc()}
+function portionOptions(){const selected=$('portionFood').value;const q=searchKey($('portionSearch').value.trim());const options=q?ranked(all(),q,100):all().slice(0,100);$('portionFood').replaceChildren(...options.map(f=>new Option(displayLabel(f),f.id)));if(options.some(x=>x.id===selected))$('portionFood').value=selected;calc()}
 function calc(){const f=all().find(x=>x.id===$('portionFood').value),g=Number($('grams').value),blocked=KaloriFoodQuality.blocksGrams(f),liquid=KaloriFoodQuality.isLiquid?.(f)||blocked;$('portionAmountLabel').textContent=liquid?'Miktar (ml)':'Gramaj (g)';if(f&&blocked){$('calc').textContent='Hesaplama durduruldu: '+KaloriFoodQuality.warning(f);return}$('calc').textContent=f&&Number.isFinite(g)&&g>0?'Girilen '+g.toLocaleString('tr-TR')+(liquid?' ml':' g')+' için yaklaşık '+(f.kcal*g/100).toFixed(1).replace('.',',')+' kcal.'+(KaloriFoodQuality.warning(f)?' UYARI: '+KaloriFoodQuality.warning(f):''):'Geçerli miktar girin.'}
 function showCurrentPage(){const target=$('results');target.focus?.({preventScroll:true});target.scrollIntoView?.({behavior:'smooth',block:'start'})}
 $('prevPage').addEventListener('click',()=>{if(page>0){page--;render();showCurrentPage()}});

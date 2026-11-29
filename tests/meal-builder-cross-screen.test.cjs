@@ -32,7 +32,7 @@ assert.ok(egg,'shipped food catalog must include boiled egg');
 function open(name,query='',extra={}){
  const map=new Map(),get=id=>{if(!map.has(id))map.set(id,new Element());return map.get(id)};
  const doc={getElementById:get,createElement:()=>new Element()};
- const ctx={document:doc,localStorage:storage,KaloriJournal:journal,KaloriHealthRecords:health,KaloriFullBackup:backupModule,KaloriFoodSearch:foodSearch,KaloriFoodCatalog:{foods:[food,accented,egg]},KaloriPackagedFoods:extra.packaged||[],KaloriUSDAFoods:{foods:extra.usda||[]},KaloriFoodQuality:extra.quality||{warning:()=>null,blocksGrams:()=>false},
+ const ctx={document:doc,localStorage:extra.storage||storage,KaloriJournal:journal,KaloriHealthRecords:health,KaloriFullBackup:backupModule,KaloriFoodSearch:foodSearch,KaloriFoodCatalog:{foods:[food,accented,egg]},KaloriPackagedFoods:extra.packaged||[],KaloriUSDAFoods:{foods:extra.usda||[]},KaloriFoodQuality:extra.quality||{warning:()=>null,blocksGrams:()=>false},
   Date,Math,Number,String,Map,Set,URLSearchParams,location:{search:query},Option:class{constructor(text,value){this.text=text;this.value=value}},
   confirm:()=>true,crypto:{randomUUID:()=> 'home-generated'},setTimeout:()=>{},console};
  ctx.globalThis=ctx;
@@ -63,17 +63,29 @@ function open(name,query='',extra={}){
  const sourcedSoup=globalThis.KaloriUSDAFoods.foods.find(f=>f.name==='Soup, lentil');
  assert.ok(sourcedSoup?.portions?.some(p=>p.label==='1 cup'&&p.grams===255),'official lentil soup has a real weighed cup portion');
  const originalSoup=JSON.stringify(sourcedSoup);
- const soupBuilder=open('meal-builder.html','',{usda:[sourcedSoup]});
+ const soupBacking=new Map();const soupStorage={getItem:key=>soupBacking.get(key)??null,setItem:(key,value)=>soupBacking.set(key,value),removeItem:key=>soupBacking.delete(key)};
+ const soupBuilder=open('meal-builder.html','',{usda:[sourcedSoup],storage:soupStorage});
  soupBuilder.get('foodSearch').value='2 kase mercimek çorbası';soupBuilder.get('foodSearch').events.input();
  assert.ok(soupBuilder.get('quickMatches').children.length,'Turkish soup needs a sourced result instead of a dead-end search');
+ assert.match(soupBuilder.get('quickMatches').children[0].textContent,/Mercimek çorbası.*Soup, lentil.*USDA/,'quick search must show friendly Turkish and original USDA food names');
  assert.match(soupBuilder.get('quickMatches').children[0].textContent,/Soup, lentil.*USDA/,'source lentil soup is immediately discoverable');
  soupBuilder.get('quickMatches').children[0].click();
+ assert.match(soupBuilder.get('foodSearchStatus').textContent,/Mercimek çorbası.*Soup, lentil.*USDA/,'selected feedback also uses the readable sourced label');
  assert.equal(soupBuilder.get('food').value,sourcedSoup.id,'source selection does not silently choose the seed estimate');
+ assert.match(soupBuilder.get('food').children.find(option=>option.value===sourcedSoup.id).text,/Mercimek çorbası.*Soup, lentil.*USDA/,'select keeps readable bilingual provenance');
  assert.equal(soupBuilder.get('grams').value,'','the search quantity never invents a cup or bowl gram conversion');
  assert.ok(soupBuilder.get('portionPreset').children.some(option=>/1 cup · 255 g/.test(option.text)),'source cup remains an explicit selectable 255 g portion');
  soupBuilder.get('portionPreset').value='255';soupBuilder.get('portionPreset').events.change();
  assert.equal(soupBuilder.get('grams').value,'255');
  soupBuilder.get('add').click();assert.match(soupBuilder.get('total').textContent,/153\.0 kcal/,'verified portion mass multiplies source 60 kcal/100g');
+ assert.match(soupBuilder.get('items').children[0].children[0].textContent,/Mercimek çorbası.*Soup, lentil.*255 g/,'meal preview needs the same Turkish/source-readable label');
+ soupBuilder.get('save').click();
+ const soupRecord=journal.read(soupStorage).entries.at(-1);
+ assert.equal(soupRecord.food,'Soup, lentil','bilingual presentation must not rewrite the original journal food name');
+ assert.equal(soupRecord.foodId,sourcedSoup.id);
+ assert.equal(soupRecord.portion,'255 g');
+ assert.equal(soupRecord.kcal,153);
+ assert.equal(soupRecord.source,sourcedSoup.source);
  assert.equal(JSON.stringify(sourcedSoup),originalSoup,'the sourced soup and its portions stay immutable');
  const portioned=open('meal-builder.html','?foodId=usda-123&grams=50',{usda:[usdaSample]});
  const duplicateNames=Array.from({length:42},(_,i)=>({...usdaSample,id:'usda-duplicate-'+i,name:'Rice, cooked'}));

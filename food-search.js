@@ -17,6 +17,30 @@
     return changes+(a.length-x)+(b.length-y)<=1;
   }
   function label(food){return food.name+([food.brand,food.store].filter(Boolean).length?' ('+[food.brand,food.store].filter(Boolean).join(', ')+')':'');}
+  // Verified translations are presentation-only aliases for exact shipped USDA
+  // records. The source's original English name stays visible, and journal
+  // storage must continue to use food.name, not this display string.
+  const sourcedTurkishNames=Object.freeze({
+    'Soup, lentil':'Mercimek çorbası (genel tarif)',
+    'Coffee, Turkish':'Türk kahvesi',
+    'Coffee, brewed':'Demlenmiş kahve (filtre)',
+    'Tea, hot, leaf, black':'Sıcak siyah çay',
+    'Lemonade, fruit juice drink':'Limonata türü meyve suyu içeceği',
+    'Orange juice, 100%, NFS':'%100 portakal suyu',
+    'Grape leaves stuffed with rice':'Pirinçli yaprak sarma',
+    'Stuffed pepper, with rice, meatless':'Pirinçli etsiz biber dolması',
+    'Soft drink, cola':'Kola (alkolsüz)',
+    'Potato, french fries, NFS':'Patates kızartması',
+    'Apple juice, 100%':'%100 elma suyu',
+    'Hummus, plain':'Sade humus',
+    Tahini:'Tahin'
+  });
+  function displayLabel(food){
+    const original=label(food);
+    const turkish=String(food?.id||'').startsWith('usda-')&&/^USDA (FNDDS|SR Legacy) /.test(food?.source||'')
+      ?sourcedTurkishNames[food.name]:null;
+    return turkish?turkish+' ('+original+')':original;
+  }
   const cache=new WeakMap();
   const aliases=Object.freeze({
     yumurta:'egg',haslanmis:'boiled',sut:'milk',peynir:'cheese',su:'water',pirinc:'rice',
@@ -53,8 +77,13 @@
     cay:'tea hot leaf black',limonata:'lemonade fruit juice drink',
     'portakal suyu':'orange juice',
     'pirincli yaprak sarma':'grape leaves stuffed with rice',
-    'pirincli etsiz biber dolmasi':'stuffed pepper with rice meatless'
+    'pirincli etsiz biber dolmasi':'stuffed pepper with rice meatless',
+    humus:'hummus plain',tahin:'tahini'
   });
+  // Turkish dishes that happen to be one typo away from unrelated English food
+  // names (pide -> pie, kısır -> mısır -> corn) must not be relabeled as those
+  // foods when a genuine USDA recipe is missing. Exact/source matches still work.
+  const unsourcedTurkishDishes=new Set(['pide','kisir']);
   // Food searches often include a serving amount. Amounts are not food names,
   // and must never silently turn into gram estimates during meal entry.
   function foodQuery(value){
@@ -148,7 +177,7 @@
     }
     for(const row of expansions(words))collect(row.tokens,2,row.strict);
     // Typo suggestions are deliberately considered only when there is no exact/prefix match.
-    if(!ranking.length&&q.length>=4){
+    if(!ranking.length&&q.length>=4&&!words.some(word=>unsourcedTurkishDishes.has(word))){
       for(const food of foods){
         const tokens=indexed(food).tokens;
         if(words.every(word=>tokens.some(token=>word.length>=4&&distanceOne(word,token))))ranking.push({food,score:10});
@@ -158,7 +187,7 @@
     ranking.sort((a,b)=>a.score-b.score||((a.food.language==='en'&&b.food.language==='en')?a.food.name.length-b.food.name.length:0)||a.food.name.localeCompare(b.food.name,'tr'));
     return ranking.slice(0,Math.max(0,limit)).map(({food})=>food);
   }
-  const api=Object.freeze({normalize,label,foodQuery,search});
+  const api=Object.freeze({normalize,label,displayLabel,foodQuery,search});
   root.KaloriFoodSearch=api;
   if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);

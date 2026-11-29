@@ -6,8 +6,10 @@ const source=fs.readFileSync(path.join(__dirname,'../foods.html'),'utf8');
 const script=[...source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>s.includes('kalori_food_library_v1'));
 assert.ok(script);
 require('../food-catalog.js');
+require('../usda-foods.js');
 require('../food-quality.js');
 const search=require('../food-search.js'),discovery=require('../food-discovery.js');
+const usdaLentil=globalThis.KaloriUSDAFoods.foods.find(f=>f.name==='Soup, lentil');
 class El{
   constructor(){this.value='';this.textContent='';this.children=[];this.events={};this.style={};this.disabled=false;this.open=false;this.className='';}
   replaceChildren(...next){this.children=next;this.replaceCalls=(this.replaceCalls||0)+1;}
@@ -25,7 +27,7 @@ const sample={code:'8691234567890',product_name_tr:'Bisküvi özel seri',brands:
 const water={code:'8691234567891',product_name_tr:'Şişe su',brands:'Örnek',quantity:'500 ml',nutriments:{'energy-kcal_100g':0,proteins_100g:0,carbohydrates_100g:0,fat_100g:0}};
 const ctx={
   document:{getElementById:get,createElement:()=>new El()},localStorage:storage,
-  KaloriFoodCatalog:globalThis.KaloriFoodCatalog,KaloriPackagedFoods:[],
+  KaloriFoodCatalog:globalThis.KaloriFoodCatalog,KaloriPackagedFoods:[],KaloriUSDAFoods:{foods:[usdaLentil]},
   KaloriFoodQuality:globalThis.KaloriFoodQuality,
   KaloriFoodSearch:search,KaloriFoodDiscovery:discovery,
   Option:class{constructor(text,value){this.text=text;this.value=value;}},
@@ -47,6 +49,15 @@ get('search').value='bisküvi';get('search').input();
 assert.equal(get('category').replaceCalls,categoriesBeforeTyping,'typing or paging must not recreate all 13k-food category options');
 assert.equal(fetched,0,'typing does not send a network search');
 assert.equal(get('onlineSearch').disabled,false);
+get('search').value='mercimek çorbası';get('search').input();
+const sourcedRow=get('results').children.find(row=>row.children[0]?.children[0]?.textContent?.includes('Soup, lentil'));
+assert.ok(sourcedRow,'real USDA lentil soup must remain available beside seed recipes');
+assert.match(sourcedRow.children[0].children[0].textContent,/Mercimek çorbası.*Soup, lentil/,'library results need a Turkish heading with original source name');
+assert.equal(sourcedRow.children[0].children[0].title,'Soup, lentil','original source name remains accessible');
+assert.match(sourcedRow.children[0].children[1].textContent,/USDA FNDDS/,'USDA source provenance must remain visible');
+get('portionSearch').value='mercimek çorbası';get('portionSearch').input();
+assert.ok(get('portionFood').children.some(option=>option.value===usdaLentil.id&&/Mercimek çorbası.*Soup, lentil/.test(option.text)),'portion picker uses the same bilingual source label');
+get('search').value='bisküvi';get('search').input();
 (async()=>{
   await get('onlineSearch').click();
   assert.equal(fetched,1,'explicit online button triggers exactly one search');

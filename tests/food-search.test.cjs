@@ -108,6 +108,26 @@ const familiarSources=[
 ];
 require('../usda-foods.js');
 const official=globalThis.KaloriUSDAFoods.foods;
+for(const [query,expected] of [['humus','Hummus, plain'],['tahin','Tahini']])
+  assert.equal(api.search(official,query,1)[0]?.name,expected,'sourced Turkish pantry ingredient: '+query);
+for(const query of ['pide','kısır'])
+  assert.equal(api.search(official,query,1).length,0,'do not turn a Turkish dish into American pie or corn by typo correction: '+query);
+require('../food-catalog.js');
+const combined=[...globalThis.KaloriFoodCatalog.foods,...official];
+assert.equal(api.search(combined,'pide',1)[0]?.name,'Pide, kıymalı','safe local approximate recipe stays searchable when no identical USDA source exists');
+assert.equal(api.search(combined,'kısır',1)[0]?.name,'Kısır','safe local approximate recipe stays searchable without an invented USDA match');
+const lentil=official.find(f=>f.name==='Soup, lentil');
+const beforeDisplay=JSON.stringify(lentil);
+assert.match(api.displayLabel(lentil),/^Mercimek çorbası.*Soup, lentil/,'friendly Turkish label retains the original USDA name');
+assert.match(api.displayLabel(official.find(f=>f.name==='Coffee, Turkish')),/^Türk kahvesi.*Coffee, Turkish/);
+assert.match(api.displayLabel(official.find(f=>f.name==='Lemonade, fruit juice drink')),/^Limonata.*Lemonade, fruit juice drink/);
+assert.equal(JSON.stringify(lentil),beforeDisplay,'translated display must not change source nutrition, grams or names');
+assert.equal(api.displayLabel({id:'user-1',name:'Soup, lentil',source:'user',kcal:999}),'Soup, lentil','personal names must not be replaced by USDA translations');
+assert.equal(api.displayLabel({id:'usda-1',name:'Soup, lentil',source:'estimate'}),'Soup, lentil','unverified nutrition must never be presented as a translated USDA source');
+for(const query of ['humus','tahin']){
+  const record=api.search(official,query,1)[0];
+  assert.match(api.displayLabel(record),/^(Sade humus|Tahin).*\(.*\)$/,'new sourced Turkish ingredient labels include the original USDA name');
+}
 for(const [query,expected] of familiarSources){
   const food=api.search(official,query,1)[0];
   assert.equal(food?.name,expected,'real USDA recipe or drink for Turkish search: '+query);
