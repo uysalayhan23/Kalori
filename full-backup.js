@@ -1,18 +1,61 @@
-/* Offline combined nutrition, water, blood-pressure and period backup.
+/* Offline combined nutrition, water, health, preferences and personal food backup.
  * Versioned restore uses a local write-ahead record and never accepts partial bundles.
  */
 (function(root){
   'use strict';
   const journal=root.KaloriJournal,health=root.KaloriHealthRecords;
   if(!journal||!health)throw Error('Kalori backup dependencies unavailable');
-  const FORMAT='kalori_backup_v2',VERSION=2,TRANSACTION_KEY='kalori_restore_pending_v1';
-  const KEYS=Object.freeze({journal:journal.KEY,bp:health.KEYS.bp,period:health.KEYS.period});
+  const FORMAT='kalori_backup_v3',VERSION=3,PREVIOUS_FORMAT='kalori_backup_v2',TRANSACTION_KEY='kalori_restore_pending_v1';
+  const KEYS=Object.freeze({journal:journal.KEY,bp:health.KEYS.bp,period:health.KEYS.period,
+    profile:'kalori_profile_v1',foods:'kalori_food_library_v1',plans:'kalori_daily_plans_v1'});
   const entries=Object.entries(KEYS);
   const own=(obj,key)=>Object.prototype.hasOwnProperty.call(obj,key);
   const record=v=>v&&typeof v==='object'&&!Array.isArray(v);
+  const day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v);
+  const boundedString=(v,max)=>v===undefined||(typeof v==='string'&&v.length<=max);
+  const quantity=(v,min,max)=>v===undefined||v===''||((typeof v==='string'||typeof v==='number')&&
+    String(v).trim()!==''&&Number.isFinite(Number(v))&&Number(v)>=min&&Number(v)<=max);
+  function validProfile(value){
+    if(!record(value)||!Array.isArray(value.measurements)||value.measurements.length>365||
+      !boundedString(value.nickname,40)||!boundedString(value.avoid,250)||
+      (value.mode!==undefined&&!['all','tr'].includes(value.mode))||
+      (value.diet!==undefined&&!['mixed','vegetarian','vegan'].includes(value.diet))||
+      !quantity(value.height,40,250)||!quantity(value.weight,2,400))return false;
+    return value.measurements.every(m=>record(m)&&day(m.date)&&
+      quantity(m.height,40,250)&&quantity(m.weight,2,400));
+  }
+  function validFoods(value){
+    if(!Array.isArray(value)||value.length>20000)return false;
+    const ids=new Set();
+    for(const item of value){
+      if(!record(item)||typeof item.id!=='string'||!item.id||item.id.length>200||ids.has(item.id)||
+        typeof item.name!=='string'||!item.name.trim()||item.name.length>120||
+        !Number.isFinite(item.kcal)||item.kcal<0||item.kcal>1000||
+        !boundedString(item.category,120)||!boundedString(item.brand,80)||!boundedString(item.store,80)||
+        !boundedString(item.notes,500)||!boundedString(item.replaces,200)||!boundedString(item.deleted,200))return false;
+      for(const key of ['protein','fat','carbs'])if(item[key]!=null&&
+        (!Number.isFinite(item[key])||item[key]<0||item[key]>100))return false;
+      ids.add(item.id);
+    }
+    return true;
+  }
+  function validPlans(value){
+    if(!record(value)||Object.keys(value).length>4000)return false;
+    for(const [date,plan] of Object.entries(value)){
+      if(!day(date)||!record(plan)||!Number.isSafeInteger(plan.version)||plan.version<0||
+        plan.version>1000000||!Array.isArray(plan.lines)||plan.lines.length>100)return false;
+      for(const line of plan.lines)if(!record(line)||!['Kahvaltı','Öğle','Akşam','Ara öğün','Atıştırmalık'].includes(line.meal)||
+        typeof line.id!=='string'||!line.id||line.id.length>200||!Number.isFinite(line.grams)||
+        line.grams<=0||line.grams>10000)return false;
+    }
+    return true;
+  }
   function validBundle(value){
-    return record(value)&&value.format===FORMAT&&value.version===VERSION&&
-      journal.valid(value.journal)&&health.validData('bp',value.bp)&&health.validData('period',value.period);
+    if(!record(value)||!journal.valid(value.journal)||!health.validData('bp',value.bp)||
+       !health.validData('period',value.period))return false;
+    if(value.format===PREVIOUS_FORMAT&&value.version===2)return true;
+    return value.format===FORMAT&&value.version===VERSION&&
+      validProfile(value.profile)&&validFoods(value.foods)&&validPlans(value.plans);
   }
   function identify(value){
     if(validBundle(value))return 'combined';
@@ -22,6 +65,13 @@
   function snapshot(storage){
     const state={};for(const [name,key] of entries)state[name]=storage.getItem(key);
     return state;
+  }
+  function readPersonal(storage,name,empty,validator){
+    const raw=storage.getItem(KEYS[name]);
+    if(raw===null)return empty();
+    const value=JSON.parse(raw);
+    if(!validator(value))throw Error('Stored '+name+' data is invalid; existing records protected');
+    return value;
   }
   const same=(before,actual,keys)=>keys.every(name=>before[name]===actual[name]);
   // FNV is a compact accidental-concurrent-change guard, not a cryptographic signature.
@@ -66,21 +116,27 @@
   function capture(storage){
     recoverPending(storage);
     const data={format:FORMAT,version:VERSION,exportedAt:new Date().toISOString(),
-      journal:journal.read(storage),bp:health.read(storage,'bp'),period:health.read(storage,'period')};
+      journal:journal.read(storage),bp:health.read(storage,'bp'),period:health.read(storage,'period'),
+      profile:readPersonal(storage,'profile',()=>({nickname:'',mode:'all',diet:'mixed',avoid:'',height:'',weight:'',measurements:[]}),validProfile),
+      foods:readPersonal(storage,'foods',()=>[],validFoods),plans:readPersonal(storage,'plans',()=>({}),validPlans)};
     if(!validBundle(data))throw Error('Backup verification failed');
     return data;
   }
   function restore(storage,value,expected){
     recoverPending(storage);
-    const kind=identify(value),keys=kind==='legacy'?['journal']:['journal','bp','period'];
+    const kind=identify(value),keys=kind==='legacy'?['journal']:
+      value.version===2?['journal','bp','period']:Object.keys(KEYS);
     const before=snapshot(storage);
     if(expected&&!same(expected,before,keys))throw Error('Records changed since backup selection');
     // Inspect all records we will overwrite, even if incoming backup is valid.
     for(const name of keys){
       if(name==='journal')journal.read(storage);
-      else health.read(storage,name);
+      else if(name==='bp'||name==='period')health.read(storage,name);
+      else readPersonal(storage,name,
+        name==='profile'?()=>({nickname:'',mode:'all',diet:'mixed',avoid:'',height:'',weight:'',measurements:[]}):name==='foods'?()=>[]:()=>({}),
+        name==='profile'?validProfile:name==='foods'?validFoods:validPlans);
     }
-    const data=kind==='legacy'?{journal:value}:{journal:value.journal,bp:value.bp,period:value.period};
+    const data=kind==='legacy'?{journal:value}:value;
     const serialized={};for(const name of keys)serialized[name]=JSON.stringify(data[name]);
     const marker={version:1,keys,before:{},next:{}};
     for(const name of keys){marker.before[name]=before[name];marker.next[name]=fingerprint(serialized[name]);}
@@ -102,7 +158,7 @@
     }
     return {kind,journal:data.journal,restoredKeys:keys.slice()};
   }
-  const api=Object.freeze({FORMAT,VERSION,KEYS,TRANSACTION_KEY,validBundle,identify,snapshot,capture,restore,recoverPending});
+  const api=Object.freeze({FORMAT,VERSION,KEYS,TRANSACTION_KEY,validBundle,validProfile,validFoods,validPlans,identify,snapshot,capture,restore,recoverPending});
   root.KaloriFullBackup=api;
   if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);

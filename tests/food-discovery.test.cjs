@@ -14,14 +14,16 @@ assert.equal(normalized.source,'Open Food Facts');
 assert.equal(api.normalize(product('8691234567890','Su',null)),null,'unknown kcal omitted');
 assert.equal(api.normalize(product('8691234567890','Su',0)).kcal,0,'zero kcal valid');
 assert.equal(api.normalize(product('bad','Bad',100)),null);
-const storage=()=>{let content=null;return {getItem:()=>content,setItem:(k,v)=>{content=v;},raw:()=>content};};
+const storage=()=>{let content=null;return {getItem:key=>key===api.STORE_KEY?content:null,setItem:(k,v)=>{content=v;},raw:()=>content};};
 const s=storage();api.save(s,normalized);api.save(s,{...normalized,name:'Güncellendi'});
 assert.equal(JSON.parse(s.raw()).length,1,'re-import same barcode updates');
 assert.equal(JSON.parse(s.raw())[0].name,'Güncellendi');
-const invalid={getItem:()=>'{wrong',setItem:()=>{throw Error('must preserve bad data');}};
+const invalid={getItem:key=>key===api.STORE_KEY?'{wrong':null,setItem:()=>{throw Error('must preserve bad data');}};
 assert.throws(()=>api.save(invalid,normalized),/JSON|Unexpected/);
 const quota={getItem:()=>null,setItem:()=>{throw Error('Full');}};
 assert.throws(()=>api.save(quota,normalized),/Full/);
+const pending={getItem:key=>key==='kalori_restore_pending_v1'?'pending':null,setItem:()=>{throw Error('must not overwrite during restore');}};
+assert.throws(()=>api.save(pending,normalized),/restore pending/);
 (async()=>{
   const found=await api.search('peynirli',async url=>({ok:true,json:async()=>({products:[sample,sample,product('8691234567891','Bilinmeyen',null)]})}));
   assert.equal(found.length,1,'duplicates and records without kcal excluded');

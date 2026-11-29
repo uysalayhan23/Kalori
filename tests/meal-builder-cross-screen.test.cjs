@@ -160,5 +160,15 @@ function open(name,query='',extra={}){
  const savedLiquid=journal.read(storage).entries.at(-1);
  assert.equal(savedLiquid.portion,'250 ml');
  assert.equal(savedLiquid.kcal,null,'unknown 100ml basis must not be treated as 100g kcal');
+ backing.set('kalori_daily_plans_v1','{broken');
+ const damagedPlans=open('meal-builder.html');damagedPlans.get('refresh').click();
+ assert.equal(backing.get('kalori_daily_plans_v1'),'{broken','broken plan data must not be erased by refresh');
+ assert.match(damagedPlans.get('planStatus').textContent,/okunamadı/);
+ const validPlans=JSON.stringify({'2026-11-29':{version:0,lines:[]}});
+ backing.set('kalori_daily_plans_v1',validPlans);
+ backing.set('kalori_restore_pending_v1','pending');
+ const busyPlans=open('meal-builder.html');busyPlans.get('refresh').click();
+ assert.equal(backing.get('kalori_daily_plans_v1'),validPlans,'plan writes blocked during combined restore');
+ backing.delete('kalori_restore_pending_v1');
  console.log('PASS: meal-builder selection/grams/save/quota, home delete, history reload, JSON restore, shared storage.');
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -25,7 +25,7 @@ Türkçe, mobil uyumlu, ilk sürümü internet olmadan kullanılabilen beslenme 
 - İsteğe bağlı adet dönemi başlangıç/bitiş günleri, yoğunluk ve not kaydı; geçmişe dönük listeleme, düzenleme ve filtreleme
 - Tansiyon ve adet kayıtlarını ayrı ayrı Android sistem yazdırma ekranından PDF olarak kaydetme
 - Yedi günlük dengeli öğün fikirleri (sabit örnekler)
-- Verileri yalnızca cihazdaki `localStorage` içinde tutma; öğün, su, tansiyon ve adet kayıtlarını birleşik JSON olarak dışa aktarma / güvenli geri yükleme (eski yalnız beslenme JSON yedekleri desteklenir)
+- Verileri yalnızca cihazdaki `localStorage` içinde tutma; öğün, su, tansiyon, adet, profil/ölçüm, özel yiyecek ve kaydedilmiş menü planlarını **tek sürümlü JSON** olarak dışa aktarma / güvenli geri yükleme (eski yalnız beslenme ve v2 sağlık JSON yedekleri desteklenir; eski dosyanın içermediği bölümler korunur)
 
 ## Ürün ilkeleri
 - Kalori sayısı hedef, limit veya başarı puanı değildir; yalnızca isteğe bağlı besin bilgisidir.
@@ -35,7 +35,7 @@ Türkçe, mobil uyumlu, ilk sürümü internet olmadan kullanılabilen beslenme 
 - Bulut senkronizasyonu, fotoğraf tanıma ve bütün dünya yemek/markalarını eksiksiz kapsayan bir veri tabanı **henüz yok**. Kaynak veride olmayan besin değerleri/gramlar uydurulmaz. Barkod numarasıyla Open Food Facts araması vardır; ağ ve topluluk verisi doğruluğuna bağlıdır.
 - Saklama cihaz/tarayıcıya özeldir; tarayıcı verisi temizlenirse kayıtlar silinir. Dışa aktarılan JSON dosyasını güvenli saklayın.
 - Ürün yönü ve ölçülebilir kabul maddeleri: [Kalıcı ürün geliştirme talimatı](docs/PRODUCT_BRIEF.md).
-- Sağlık kayıtları ayrıca yerel ve isteğe bağlıdır; hiçbir tanı, risk sınıflaması, döngü/gebelik tahmini ya da tıbbi öneri yapılmaz. **Yeni birleşik JSON yedeği** öğün/su/tansiyon/adet kayıtlarını içerir; profil, özel yiyecekler ve menü planları henüz kapsam dışındadır. PDF ve JSON dosyaları kişisel sağlık bilgileri içerir ve güvenli tutulmalıdır.
+- Sağlık kayıtları ayrıca yerel ve isteğe bağlıdır; hiçbir tanı, risk sınıflaması, döngü/gebelik tahmini ya da tıbbi öneri yapılmaz. **v3 birleşik JSON yedeği** profil/ölçümler, özel yiyecekler, menü planları ve tüm günlükleri kapsar. Yarım kalan geri yüklemeye karşı koruma vardır; JSON dosyaları kişisel sağlık bilgileri içerir ve güvenli tutulmalıdır.
 
 ## Yol haritası
 1. Android cihazda WebView, çevrimdışı kullanım, dışa/geri yedekleme ve barkod aramasını doğrulama

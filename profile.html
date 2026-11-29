@@ -80,11 +80,15 @@
     const $=id=>document.getElementById(id);
     const KEY='kalori_profile_v1';
     const initial=()=>({nickname:'',mode:'all',diet:'mixed',avoid:'',height:'',weight:'',measurements:[]});
-    let db=initial();
+    let db=initial(),profileUnreadable=false;
     try {
-      const stored=JSON.parse(localStorage.getItem(KEY)||'null');
-      if(stored&&typeof stored==='object'&&Array.isArray(stored.measurements)) db={...db,...stored};
-    } catch {}
+      const raw=localStorage.getItem(KEY);
+      if(raw!==null){
+        const stored=JSON.parse(raw);
+        if(!stored||typeof stored!=='object'||Array.isArray(stored)||!Array.isArray(stored.measurements)||stored.measurements.length>365)throw Error('Profil okunamadı');
+        db={...db,...stored};
+      }
+    } catch {profileUnreadable=true}
     const today=()=>{
       const d=new Date();
       return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
@@ -99,7 +103,9 @@
       $('weight').value=db.weight||'';
     }
     function save(){
+      if(profileUnreadable){$('status').textContent='Önceki profil okunamadı. Veri kaybını önlemek için kayıt durduruldu.';return false;}
       try {
+        if(localStorage.getItem('kalori_restore_pending_v1')!==null)throw Error('Geri yükleme bekliyor');
         localStorage.setItem(KEY,JSON.stringify(db));
         $('status').textContent='Değişikliklerin cihazına kaydedildi.';
         return true;
@@ -160,6 +166,7 @@
       if(save()){fill();bmi();render();}else db=previous;
     });
     fill();bmi();render();
+    if(profileUnreadable)$('status').textContent='Önceki profil okunamadı. Mevcut veriler korunuyor; kayıt durduruldu.';
   })();
   </script>
   <script>if('serviceWorker' in navigator && location.protocol!=='file:' && location.hostname!=='appassets.androidplatform.net'){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}))}</script>

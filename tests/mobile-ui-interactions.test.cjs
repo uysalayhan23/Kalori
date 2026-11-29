@@ -33,7 +33,7 @@ const makeContext=(foods)=>{
     AbortController:class{constructor(){this.signal={};}abort(){}},fetch:()=>{throw Error('Typing should not reach network')}
   };
   ctx.globalThis=ctx;
-  return {ctx,get};
+  return {ctx,get,memory};
 };
 
 const sample=Array.from({length:20},(_,i)=>({id:'seed-'+i,name:'Örnek yiyecek '+String(i).padStart(2,'0'),category:'Örnek',kcal:100+i,source:'estimate'}));
@@ -54,6 +54,14 @@ assert.equal(foods.get('pageInfo').textContent,'2 / 3');
 assert.equal(foods.get('results').children.length,8,'next page stays within eight results');
 assert.equal(foods.get('results').focused,true,'pagination restores keyboard/screen-reader focus to the changed results');
 assert.equal(foods.get('results').scrolled,true,'pagination scrolls results back into view');
+
+const pendingFoods=makeContext(sample);
+pendingFoods.memory.set('kalori_restore_pending_v1','pending');
+vm.runInNewContext(foodInline,pendingFoods.ctx,{timeout:5000});
+pendingFoods.get('name').value='Ev çorbası';pendingFoods.get('cat').value='Ev yemekleri';pendingFoods.get('kcal').value='40';
+pendingFoods.get('editor').events.submit({preventDefault(){}});
+assert.equal(pendingFoods.memory.has('kalori_food_library_v1'),false,'custom food edits cannot write during pending restore');
+assert.match(pendingFoods.get('status').textContent,/korunuyor/);
 
 const egg={id:'seed-egg',name:'Yumurta, haşlanmış',category:'Yumurta',kcal:143,source:'USDA FNDDS 2021-2023',
   portions:[{label:'1 adet',grams:50}]};
@@ -80,4 +88,7 @@ assert.match(css,/@media\(max-width:420px\)/,'narrow phone-specific layout requi
 assert.match(css,/\.kh-food-add\{[^}]*min-height:44px/,'food add target must reach 44px');
 assert.match(css,/\.kh-item-actions summary\{[^}]*min-height:44px/,'actions must reach 44px');
 assert.match(css,/\.kh-item-actions button\{[^}]*min-height:44px/,'edit/delete must reach 44px');
+assert.match(css,/\.kh-tabbar a\{[^}]*white-space:normal/,'five bottom-tab labels must wrap at 320px with 200% font scaling');
+assert.match(css,/\.kh-tabbar a\{[^}]*overflow-wrap:anywhere/,'long translated bottom-tab labels must not overlap their neighbors');
+assert.match(css,/body\{[^}]*padding-bottom:calc\(136px \+ env\(safe-area-inset-bottom,0px\)\)/,'fixed bottom navigation must reserve space for enlarged two/three-line labels');
 console.log('PASS: accessible paginated mobile results, source-aware controls, 44px targets, correct portion edits and clear meal feedback.');

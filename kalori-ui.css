@@ -222,7 +222,11 @@ summary:focus-visible{outline:3px solid #76a1ff;outline-offset:4px;border-radius
 .kh-barcode .result{padding:16px!important;line-height:1.5}
 .kh-barcode .result h3{margin:0 0 10px}.kh-barcode #message:empty,.kh-profile #status:empty{display:none}
 button:disabled{opacity:.58;cursor:wait}
-.kh-tabbar a{font-size:.66rem;min-height:54px}.kh-tabbar a[aria-current="page"]{color:#245bea}
+/* At 320px / enlarged text the five tab labels must wrap within their own tabs,
+   and fixed navigation must not cover the final record or action button. */
+body{padding-bottom:calc(136px + env(safe-area-inset-bottom,0px))}
+.kh-tabbar a{font-size:.66rem;min-height:54px;white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.2;padding:2px 1px}
+.kh-tabbar a[aria-current="page"]{color:#245bea}
 body>header:not(.kh-header) a{color:#2a61d7!important;text-decoration:none;font-size:.91rem;font-weight:700}
 @media(max-width:380px){.kh-brand{margin-bottom:15px}.kh-builder-fields .grid{grid-template-columns:1fr!important}.kh-builder-add{align-items:stretch;flex-direction:column}.kh-builder-add button{width:100%}.kh-home .kh-card-heading{flex-wrap:wrap}.kh-home .kh-key-stats small{font-size:.69rem!important}}
 @media(max-width:420px){.kh-foods-search #results .item{grid-template-columns:minmax(0,1fr) 71px;gap:9px;padding:11px!important}.kh-item-actions{min-width:0;max-width:71px}.kh-item-actions summary{padding:9px 4px;font-size:.75rem}.kh-item-actions button{padding:8px 4px!important}.kh-foods-search #results .item strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.kh-foods-search #results .item .kh-food-macros{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}}

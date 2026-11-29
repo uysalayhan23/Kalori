@@ -25,7 +25,7 @@ function storageOf(j=oldJournal,b=oldBP,p=oldPeriod){
   return store;
 }
 const stateOf=store=>[journal.KEY,health.KEYS.bp,health.KEYS.period].map(key=>store.getItem(key));
-const compound={format:backup.FORMAT,version:backup.VERSION,journal:newJournal,bp:newBP,period:newPeriod};
+const compound={format:'kalori_backup_v2',version:2,journal:newJournal,bp:newBP,period:newPeriod};
 assert.equal(backup.validBundle(compound),true);
 assert.equal(backup.identify(compound),'combined');
 assert.equal(backup.identify(oldJournal),'legacy');
@@ -33,7 +33,7 @@ assert.equal(backup.identify(oldJournal),'legacy');
 // Round trip of all mandatory diaries; missing data stay genuinely empty.
 const source=storageOf();
 const exported=backup.capture(source);
-assert.equal(exported.format,'kalori_backup_v2');
+assert.equal(exported.format,'kalori_backup_v3');
 assert.deepEqual(exported.journal,oldJournal);
 assert.deepEqual(exported.bp,oldBP);
 assert.deepEqual(exported.period,oldPeriod);
@@ -58,9 +58,9 @@ for(const invalid of [
   {...compound,bp:null},
   {...compound,period:{records:[{...newPeriod.records[0],flow:'Geçersiz'}]}},
   {...compound,journal:{entries:[],water:[]}},
-  {...compound,version:3},
+  {...compound,version:4},
   {...compound,format:'bad'},
-  {format:backup.FORMAT,version:2,journal:newJournal,bp:newBP},
+  {format:'kalori_backup_v2',version:2,journal:newJournal,bp:newBP},
   {...compound,bp:{records:[{...newBP.records[0],sys:50,dia:80}]}}
 ]){
   const unchanged=storageOf();const before=stateOf(unchanged);

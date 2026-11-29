@@ -90,8 +90,11 @@
         add.addEventListener('click',()=>{
           if(!pending)return;
           let items;
-          try {items=JSON.parse(localStorage.getItem('kalori_food_library_v1')||'[]');if(!Array.isArray(items))items=[];}
-          catch {items=[];}
+          try {
+            if(localStorage.getItem('kalori_restore_pending_v1')!==null)throw Error('Geri yükleme bekliyor');
+            items=JSON.parse(localStorage.getItem('kalori_food_library_v1')||'[]');
+            if(!Array.isArray(items)||items.length>20000||items.some(item=>!item||typeof item.id!=='string'||typeof item.name!=='string'||!Number.isFinite(item.kcal)))throw Error('Yiyecek kayıtları bozuk');
+          } catch {msg('Önceki yiyecek kayıtları okunamadı veya geri yükleme bekliyor. Kayıtların korunması için yeni ürün eklenmedi.');return;}
           const next=items.filter(item=>item.id!==pending.id&&item.barcode!==pending.barcode);
           next.push(pending);
           try {

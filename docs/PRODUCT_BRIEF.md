@@ -21,7 +21,7 @@ Beş alt menüden fazlasını açma: **Bugün · Öğün ekle · Yiyecekler · T
 7. Tansiyon/menstrüasyon kayıtları tarih sıralı, düzenlenebilir, silinebilir, filtrelenebilir olsun; geçmiş raporu PDF'ye kaydedilebilsin. Bu iki modül tanı, tedavi, risk sınıflaması, gebelik veya doğurganlık tahmini yapmasın.
 8. Sağlık kayıtları ve öğün günlüğü cihazda saklanır; değişiklik veya güncelleme sırasında veri kaybı kabul edilmez. Bozuk depolamayı sessizce sıfırlama. PDF ve yedek içeriği hassastır; veri kaybı ve gizlilik uyarıları açık yazılsın.
 9. Android önceliklidir, gerçek cihaz testleri görülmeden cihazda test edildi denmez. iPhone testleri daha sonra. Aynı uygulama kimliği ve imza korunur, `versionCode` yalnızca son sürüm için artar.
-10. Her turda **bul → onar → otomatik test et → ilerlemeyi kaydet → sonraki açığı kapat**. GitHub Actions, workflow_dispatch, uzaktaki branch/main'e push, PR veya Pages dağıtımı **yapma**.
+10. Her turda **bul → onar → otomatik test et → ilerlemeyi kaydet → sonraki açığı kapat**. Kullanıcının 29 Kasım 2026 açık izniyle **yalnızca mevcut `main` dalına** test edilmiş ve canlı SHA kontrolüyle güvenli fast-forward teslimi yapılabilir. GitHub Actions, workflow_dispatch, workflow dosyası değişikliği, yeni branch/PR veya Pages dağıtımı **yapma**; bir push Actions tetikleyecekse teslimi durdur.
 11. **Ara APK yok, kullanıcıya ara cihaz testi yok.** Geliştirme devam ederken kaynak kodda ve otomatik testlerde ilerle; yalnız [son kabul kapılarının](RELEASE_GATES.md) tüm yapılabilir maddeleri başarıyla tamamlandığında tek APK çıkar ve kullanıcıdan yalnızca **bir kez** fiziksel Android kabul testi iste. Dahili derleme/emülatör kontrolleri kullanıcıdan test istemek sayılmaz; ancak araç bulunmadığında testi geçmiş gibi gösterme.
 
 ## Besin veri tabanı büyütme stratejisi
@@ -34,7 +34,7 @@ Beş alt menüden fazlasını açma: **Bugün · Öğün ekle · Yiyecekler · T
 ## Sonraki geliştirme işleri (APK istemeden)
 
 - Yiyecek araması, paketli ürün sorgusu, su/öğün kayıt akışı ve PDF çıktısını mümkün olduğunca otomatik tarayıcı/Android testleriyle doğrulama; fiziksel cihaz testi yalnızca son kabul adımı.
-- Birleşik **beslenme + su + tansiyon + adet** JSON yedeğinin artık var olan sürümlü/geri uyumlu davranışını Android ve tarayıcı koşullarında denetleme; özel yiyecek, profil ve menü planlarının bir sonraki doğrulamalı yedeğe dahil edilmesini değerlendirme.
+- **v3 birleşik öğün/su/tansiyon/adet/profil/özel yiyecek/menü planı** JSON yedeğinin eski v1/v2 yedeklerle uyumunu, kısmi yazma ve Android/tarayıcı koşullarındaki veri korumasını test etmeyi sürdürme.
 - Veri kaynağı lisans ve atıf kontrolü, daha geniş yerel katalog, ürün başına açık güvenilirlik ve sıvı/porsiyon birimlerinin gözden geçirilmesi.
 - Erişilebilirlik (ekran okuyucu, 200% yazı boyutu, küçük Android ekran), düşük hızlı cihazlar ve uzun kayıt geçmişi performans testleri.
 

@@ -49,6 +49,7 @@
   function save(storage,product){
     if(!product||!/^user-off-\d{8,14}$/.test(product.id)||product.id!=='user-off-'+product.barcode||
       typeof product.name!=='string'||!product.name||numeric(product.kcal,900)===null)throw Error('Invalid food');
+    if(storage.getItem('kalori_restore_pending_v1')!==null)throw Error('Combined restore pending');
     const raw=storage.getItem(STORE_KEY);
     const existing=raw===null?[]:JSON.parse(raw);
     if(!Array.isArray(existing)||existing.length>20000)throw Error('Food library unreadable');

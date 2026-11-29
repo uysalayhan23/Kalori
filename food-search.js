@@ -39,6 +39,13 @@
     gogus:'breast',gogsu:'breast',sarisi:'yolk',aki:'white',pilav:'pilaf',pilavi:'pilaf',
     maden:'mineral',soda:'soda'
   });
+  // One Turkish word may translate to multiple complete English food terms.
+  // Keep these separate from token aliases (whose arrays mean alternatives).
+  const phraseAliases=Object.freeze({
+    zeytinyagi:'olive oil','zeytin yagi':'olive oil',dondurma:'ice cream',
+    'maden suyu':'mineral water','gazli su':'carbonated club soda',
+    'sade soda':'carbonated club soda'
+  });
   function correctedAlias(word){
     if(word.length<5)return null;
     const matches=Object.keys(aliases).filter(key=>key.length>=5&&distanceOne(word,key));
@@ -85,13 +92,19 @@
         // ("egg" -> whole egg before egg burrito; "water" -> tap water).
         const basic=tokens.length===1&&((tokens[0]==='egg'&&title.startsWith('egg whole '))||
           (tokens[0]==='milk'&&title.startsWith('milk whole'))||
-          (tokens[0]==='water'&&title.startsWith('water tap')));
+          (tokens[0]==='water'&&title.startsWith('water tap'))||
+          (tokens[0]==='soda'&&title==='beverages carbonated club soda'))||
+          (tokens.length===2&&tokens[0]==='ice'&&tokens[1]==='cream'&&title==='ice cream nfs');
         const score=(title===phrase?0:title.startsWith(phrase)?1:full.includes(phrase)?2:3)+penalty+(exactTerms?0:2)-(basic?1:0);
         ranking.push({food,score});seen.add(food);
       }
     }
     collect(words,0);
     for(const row of expansions(words))collect(row.tokens,2,row.strict);
+    if(phraseAliases[q]){
+      const translated=phraseAliases[q].split(' ');
+      collect(translated,2,translated.map(()=>true));
+    }
     // Typo suggestions are deliberately considered only when there is no exact/prefix match.
     if(!ranking.length&&q.length>=4){
       for(const food of foods){

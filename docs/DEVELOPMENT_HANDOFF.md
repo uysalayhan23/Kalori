@@ -21,13 +21,13 @@ Bu dosya, bu sohbet ve mevcut **Kalori Güvenli Geliştirme** saatlik otomasyonu
 
 - Kalori/yiyecek/su ana modüller, **Takip** altında tansiyon ve adet isteğe bağlı alt modüllerdir. Beş alt menü korunur. Az dokunuş, küçük ekran ve erişilebilirlik önce gelir.
 - USDA FNDDS + SR Legacy resmî kaynak verileri aynen korunur; yanlış/eksik besin değeri uydurulmaz. Çok çeşitli Türkçe sorguların USDA'daki özgün İngilizce adlara eşleşmesi kaynak kaydını değiştirmez.
-- Yeni birleşik JSON yedeği öğün/su/tansiyon/adet için vardır; **profil, özel yiyecekler ve günlük menü planları henüz buna dahil değildir.** Veri kaybı ve bozuk yerel saklama engelleri ile test edilmeye devam edilmelidir.
+- **v3 birleşik JSON yedeği** artık öğün/su/tansiyon/adet + profil/ölçüm, özel yiyecek ve günlük menü planlarını kapsar. v1 yalnız beslenme ve v2 sağlık yedekleri, içermedikleri bölümlerin üzerine yazmaz. Veri kaybı, depolama doluluğu ve bozuk kayıt durumları ayrıca test edilmeye devam edilmelidir.
 - **Ara APK veya tekrar tekrar fiziksel telefon testi istenmez.** Dahili birim/entegrasyon/Android/erişilebilirlik testleri ve [son kabul kapıları](RELEASE_GATES.md) tamamlanmadan kullanıcıya APK verilip test görevi devredilmez. Sonunda tek final cihaz kabul turu vardır.
 - iPhone testleri Android son kabulünden sonradır. Kullanıcıdan yeni onay istemeden kapsam dışına çıkma.
 
 ## Önerilen sonraki teknik açıklar
 
-1. Birleşik yedeğe profil, özel yiyecekler ve menü planlarını doğrulamalı, geriye uyumlu sürüm göçüyle dahil etme.
+1. v3 birleşik yedeklemeyi otomatik Android/emülatör akışlarında, güç kesintisi ve depolama doluluğu senaryolarında daha geniş doğrulama; profil, yiyecek ve menü kaydetme ekranlarında veri kaybını regresyon testleriyle engelleme.
 2. Android emülatör/gerçek Chrome otomasyon ortamında 320–430 px ve 200% yazı boyutuyla ekrana taşma, WebView ve çevrimdışı açılış denetimi. Araç yoksa dürüstçe açık bırak.
 3. Türkçe yiyecek isimlerinin bilimsel kaynaklı eşleşmeleri ve Türkiye marka/tarif içeriklerinin lisanslı genişlemesi.
 4. Uzun geçmiş, büyük arama kataloğu, kısmi JSON/depolama hatası ve yinelenen dokunma performans testleri.
