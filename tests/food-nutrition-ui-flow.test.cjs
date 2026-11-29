@@ -43,6 +43,16 @@ const walk=(element,tag)=>[...(element.tagName===tag?[element]:[]),...element.ch
   const second=nutrition.details(row);await second.toggle(true);
   assert.equal(requested,2,'two source foods share the same lazy nutrient data');
 
+  const longPortions=nutrition.details({...row,portions:Array.from({length:16},(_,i)=>({label:'Kaynak porsiyonu '+(i+1),grams:(i+1)*10}))});
+  await longPortions.toggle(true);
+  const mainPortions=walk(longPortions,'div').find(el=>el.className==='kh-source-portions');
+  assert.equal(mainPortions.children.length,6,'long source portions must show only six direct actions at first');
+  const expanded=walk(longPortions,'details').find(el=>el!==longPortions);
+  assert.ok(expanded,'remaining source portions need a collapsible section');
+  assert.equal(expanded.open,false,'long list starts collapsed to avoid endless mobile scroll');
+  assert.match(walk(expanded,'summary')[0]?.textContent||'',/10/);
+  assert.equal(walk(longPortions,'a').length,17,'all 16 sourced portions must stay available, not discarded');
+
   const unsafe=nutrition.details({id:'user-1',name:'Ev yemeği',source:'user',kcal:120,sourceReference:'javascript:alert(1)',portions:[]});
   await unsafe.toggle(true);
   assert.equal(walk(unsafe,'a').length,0,'untrusted URL cannot become a clickable link');

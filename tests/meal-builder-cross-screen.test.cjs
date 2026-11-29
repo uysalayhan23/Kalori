@@ -43,6 +43,15 @@ function open(name,query='',extra={}){
  const linked=open('meal-builder.html','?foodId='+food.id);
  const usdaSample={id:'usda-123',name:'Egg, whole, boiled or poached',category:'Eggs',source:'USDA FNDDS 2021-2023',kcal:143,protein:12.5,carbs:0.7,fat:10,portions:[{label:'1 large egg',grams:50},{label:'2 eggs',grams:100}]};
  const portioned=open('meal-builder.html','?foodId=usda-123&grams=50',{usda:[usdaSample]});
+ const duplicateNames=Array.from({length:42},(_,i)=>({...usdaSample,id:'usda-duplicate-'+i,name:'Rice, cooked'}));
+ const requestedLate=duplicateNames.at(-1);
+ const deepLinkedLate=open('meal-builder.html','?foodId='+requestedLate.id+'&grams=150',{usda:duplicateNames});
+ assert.ok(deepLinkedLate.get('food').children.some(option=>option.value===requestedLate.id),
+   'deep-linked food must be present in the real 24-option select even if outside ranked page');
+ assert.equal(deepLinkedLate.get('food').value,requestedLate.id);
+ assert.equal(deepLinkedLate.get('grams').value,'150','deep link must keep a valid explicit quantity');
+ deepLinkedLate.get('add').click();
+ assert.match(deepLinkedLate.get('total').textContent,/214\.5 kcal/,'previously hidden deep-linked food must be directly addable with correct calories');
  assert.equal(portioned.get('food').value,usdaSample.id,'USDA deep link preselects official entry');
  assert.equal(portioned.get('portionRow').hidden,false,'official portion selector is visible');
  assert.equal(portioned.get('grams').value,'50','deep link portion sets correct gram amount');

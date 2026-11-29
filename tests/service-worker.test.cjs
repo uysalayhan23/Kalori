@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'..','service-worker.js'),'utf8');
-assert.match(source,/kalori-static-v21/,'safe zero-energy drink entries and ml labels must invalidate the old offline shell');
+assert.match(source,/kalori-static-v22/,'sourced portion paging and food deep-link selection must invalidate the old offline shell');
 const handlers={};
 const cache=new Map();
 const cacheAPI={

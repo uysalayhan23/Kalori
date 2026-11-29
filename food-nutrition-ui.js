@@ -31,17 +31,23 @@
         'Sıvı ürünün 100 g / 100 ml temeli doğrulanmadı; enerji ve porsiyon hesabı yapılamaz. Etiketi kontrol et.'):
         'Tüm değerler 100 gram içindir. Porsiyon gramları kaynak veriden alınmıştır.';
       content.append(title);
-      if(Array.isArray(f.portions)&&f.portions.length){
+      const validPortions=Array.isArray(f.portions)?f.portions.filter(portion=>hasNumber(portion.grams)&&portion.grams>0):[];
+      if(validPortions.length){
         const heading=document.createElement('strong');heading.textContent='Kaynakta belirtilen porsiyonlar';content.append(heading);
         const portions=document.createElement('div');portions.className='kh-source-portions';
-        for(const portion of f.portions){
-          if(!hasNumber(portion.grams)||portion.grams<=0)continue;
+        const remaining=document.createElement('div');remaining.className='kh-source-portions';
+        for(const [i,portion] of validPortions.entries()){
           const link=document.createElement('a');link.className='kh-source-portion';
           link.href='meal-builder.html?foodId='+encodeURIComponent(f.id)+'&grams='+encodeURIComponent(portion.grams);
           link.textContent=portion.label+' · '+format(portion.grams)+' g'+(hasNumber(f.kcal)?' · '+format(f.kcal*portion.grams/100)+' kcal':'');
-          portions.append(link);
+          (i<6?portions:remaining).append(link);
         }
         content.append(portions);
+        if(validPortions.length>6){
+          const more=document.createElement('details');more.className='kh-inline-details';
+          const label=document.createElement('summary');label.textContent='Diğer '+(validPortions.length-6)+' porsiyonu göster';
+          more.append(label,remaining);content.append(more);
+        }
       }else{
         const noPortion=document.createElement('p');noPortion.className='muted';noPortion.textContent=liquid?
           'Bu içecek için kaynakta doğrulanmış porsiyon miktarı bulunmuyor. Miktarı mililitre olarak kaydedebilirsin.':
