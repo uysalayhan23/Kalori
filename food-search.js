@@ -36,6 +36,7 @@
     kavun:'melon',ananas:'pineapple',avokado:'avocado',nar:'pomegranate',
     misir:'corn',bulgur:'bulgur',irmik:'semolina',un:'flour',bal:'honey',
     sarimsak:'garlic',brokoli:'broccoli',marul:'lettuce',zeytin:'olive',
+    salata:'salad',sise:'bottled',
     gogus:'breast',gogsu:'breast',sarisi:'yolk',aki:'white',pilav:'pilaf',pilavi:'pilaf',
     maden:'mineral',soda:'soda'
   });
@@ -44,8 +45,30 @@
   const phraseAliases=Object.freeze({
     zeytinyagi:'olive oil','zeytin yagi':'olive oil',dondurma:'ice cream',
     'maden suyu':'mineral water','gazli su':'carbonated club soda',
-    'sade soda':'carbonated club soda'
+    'sade soda':'carbonated club soda','sise su':'water bottled',gazoz:'soft drink'
   });
+  // Food searches often include a serving amount. Amounts are not food names,
+  // and must never silently turn into gram estimates during meal entry.
+  function foodQuery(value){
+    const words=normalize(value).split(' ').filter(Boolean),keep=words.map(()=>true);
+    const units=new Set(['adet','tane','dilim','bardak','bardagi','kase','porsiyon','gram','gr','g','kg','ml','lt','l','litre']);
+    const sizes=new Set(['buyuk','kucuk','orta']);
+    const counts=new Set(['bir','iki','uc','dort','bes','alti','yedi','sekiz','dokuz','on']);
+    for(let i=0;i<words.length;i++){
+      if(!(counts.has(words[i])||/^\d+$/.test(words[i])))continue;
+      let next=i+1;
+      // A number alone is a quantity when it leads the phrase ("2 yumurta");
+      // elsewhere it needs an explicit unit ("su 250 ml").
+      if(i!==0&&!units.has(words[next]))continue;
+      keep[i]=false;
+      if(sizes.has(words[next])){keep[next]=false;next++;}
+      if((words[next]==='cay'||words[next]==='su')&&words[next+1]==='bardagi'){
+        keep[next]=false;keep[next+1]=false;next+=2;
+      }else if(units.has(words[next]))keep[next]=false;
+    }
+    const result=words.filter((_,i)=>keep[i]).join(' ');
+    return result||words.join(' ');
+  }
   function correctedAlias(word){
     if(word.length<5)return null;
     const matches=Object.keys(aliases).filter(key=>key.length>=5&&distanceOne(word,key));
@@ -73,7 +96,7 @@
     return found;
   }
   function search(foods,query,limit=30){
-    const q=normalize(query),words=q.split(' ').filter(Boolean);
+    const q=foodQuery(query),words=q.split(' ').filter(Boolean);
     if(!words.length)return foods.slice(0,Math.max(0,limit));
     const ranking=[],seen=new Set();
     function collect(tokens,penalty,strict=[]){
@@ -81,6 +104,9 @@
       for(const food of foods){
         if(seen.has(food))continue;
         const {title,full,tokens:terms}=indexed(food),barcode=String(food.barcode||'');
+        // "Salata" is a dish, not salatalık (cucumber) or salad dressing (sos).
+        // A generic dressing can differ dramatically in calories from a salad.
+        if(q==='salata'&&(title==='salatalik'||title.startsWith('salad dressing')))continue;
         if(!penalty&&food.language==='en'&&tokens.some(word=>aliases[word]&&aliases[word]!==word))continue;
         // A Turkish translation is a complete food term. Do not turn "egg" into
         // "eggplant", "milk" into "milkshake", or "water" into "watercress".
@@ -94,17 +120,18 @@
           (tokens[0]==='milk'&&title.startsWith('milk whole'))||
           (tokens[0]==='water'&&title.startsWith('water tap'))||
           (tokens[0]==='soda'&&title==='beverages carbonated club soda'))||
-          (tokens.length===2&&tokens[0]==='ice'&&tokens[1]==='cream'&&title==='ice cream nfs');
+          (tokens.length===2&&tokens[0]==='ice'&&tokens[1]==='cream'&&title==='ice cream nfs')||
+          (tokens.length===2&&tokens[0]==='soft'&&tokens[1]==='drink'&&title==='soft drink nfs');
         const score=(title===phrase?0:title.startsWith(phrase)?1:full.includes(phrase)?2:3)+penalty+(exactTerms?0:2)-(basic?1:0);
         ranking.push({food,score});seen.add(food);
       }
     }
     collect(words,0);
-    for(const row of expansions(words))collect(row.tokens,2,row.strict);
     if(phraseAliases[q]){
       const translated=phraseAliases[q].split(' ');
       collect(translated,2,translated.map(()=>true));
     }
+    for(const row of expansions(words))collect(row.tokens,2,row.strict);
     // Typo suggestions are deliberately considered only when there is no exact/prefix match.
     if(!ranking.length&&q.length>=4){
       for(const food of foods){
@@ -116,7 +143,7 @@
     ranking.sort((a,b)=>a.score-b.score||((a.food.language==='en'&&b.food.language==='en')?a.food.name.length-b.food.name.length:0)||a.food.name.localeCompare(b.food.name,'tr'));
     return ranking.slice(0,Math.max(0,limit)).map(({food})=>food);
   }
-  const api=Object.freeze({normalize,label,search});
+  const api=Object.freeze({normalize,label,foodQuery,search});
   root.KaloriFoodSearch=api;
   if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);

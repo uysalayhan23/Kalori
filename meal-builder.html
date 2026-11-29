@@ -8,7 +8,7 @@
     <div id="portionRow" hidden><label for="portionPreset">Hazır porsiyon seç</label><select id="portionPreset"><option value="">Gram olarak kendim gireceğim</option></select><p id="portionSource" class="muted"></p></div>
     <div class="grid"><div><label id="amountLabel" for="grams">Miktar (gram)</label><div class="kh-portion-control"><button id="gramsDown" type="button" aria-label="Miktarı 25 birim azalt">−</button><input id="grams" type="number" min=".1" max="10000" step=".1" value="100"><button id="gramsUp" type="button" aria-label="Miktarı 25 birim artır">＋</button></div></div><div><label for="meal">Hangi öğün?</label><select id="meal"><option>Kahvaltı</option><option>Öğle</option><option>Akşam</option><option>Ara öğün</option><option>Atıştırmalık</option></select></div></div>
   </div>
-  <div class="buttons kh-builder-add"><button id="add">＋ Yiyeceği ekle</button><button id="addUnknown" class="secondary" type="button" hidden>Kalorisiz isimle kaydet</button><a id="missingFood" href="foods.html">Yiyecek bulamadım</a></div>
+  <div class="buttons kh-builder-add"><button id="add">＋ Yiyeceği ekle</button><button id="addUnknown" class="secondary" type="button" hidden>Kalori bilgisi olmadan ekle</button><a id="missingFood" href="foods.html">Yiyecek bulamadım</a></div>
   <details class="kh-inline-details kh-meal-metadata"><summary>Tarih ve saati değiştir</summary><div class="grid"><div><label for="day">Tarih</label><input id="day" type="date"></div><div><label for="time">Saat</label><input id="time" type="time"></div></div></details>
   <p class="muted">Besin değerleri yaklaşık olabilir; doğrulanmış ölçüm olarak kullanılmamalıdır.</p>
 </section>
@@ -22,6 +22,9 @@ const d=new Date();$('day').value=[d.getFullYear(),String(d.getMonth()+1).padSta
 const searchKey=value=>String(value??'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
 function options(){
   const q=searchKey($('foodSearch').value.trim()),old=$('food').value;
+  const simplified=globalThis.KaloriFoodSearch?.foodQuery?.(q);
+  const quantityInSearch=simplified!==undefined&&simplified!==KaloriFoodSearch.normalize(q);
+  const quantityReminder=quantityInSearch?' Aramadaki miktar otomatik uygulanmaz; miktarı aşağıdan ayrıca ayarla.':'';
   const matches=!q?foods.slice(0,24):globalThis.KaloriFoodSearch?KaloriFoodSearch.search(foods,q,250):foods.filter(f=>searchKey(foodLabel(f)).includes(q)||(f.barcode||'').includes(q)).slice(0,250);
   const visible=matches.slice(0,24);
   $('missingFood').href='foods.html'+(q?'?q='+encodeURIComponent($('foodSearch').value.trim()):'');
@@ -34,13 +37,13 @@ function options(){
     button.textContent=foodLabel(item)+' · '+item.kcal+' kcal/100 g';
     button.addEventListener('click',()=>{
       $('food').value=item.id;
-      $('foodSearchStatus').textContent=item.name+' seçildi. Miktarı belirleyip "Yiyeceği ekle" düğmesine dokun.';
+      $('foodSearchStatus').textContent=item.name+' seçildi. Miktarı belirleyip "Yiyeceği ekle" düğmesine dokun.'+quantityReminder;
       suggestions.replaceChildren();
       updateUnit();
     });
     suggestions.append(button);
   }
-  $('foodSearchStatus').textContent=q?(matches.length?(matches.length===250?'İlk 250 eşleşme':' '+matches.length+' eşleşme')+' · Aşağıdan yiyeceğe dokun veya listeden seç.':'Yiyecek bulunamadı. Kütüphaneye kendin ekleyebilirsin.'):'Yiyecek adını yazıp çıkan sonuca dokun.';
+  $('foodSearchStatus').textContent=q?(matches.length?(matches.length===250?'İlk 250 eşleşme':' '+matches.length+' eşleşme')+' · Aşağıdan yiyeceğe dokun veya listeden seç.':'Yiyecek bulunamadı. Kalorisi bilinmeyen bir kayıt ekleyebilir veya kendi yiyeceğini oluşturabilirsin.')+quantityReminder:'Yiyecek adını yazıp çıkan sonuca dokun.';
   updateUnit();
 }
 function updateUnit(){

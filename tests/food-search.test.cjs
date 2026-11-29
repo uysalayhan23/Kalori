@@ -5,6 +5,12 @@ const foods=[f('Yumurta, haşlanmış'),f('Yumurta, tavada'),f('Yumurta'),f('Sü
 assert.equal(api.normalize('ÇİĞ KÖFTE, yağsız'),'cig kofte yag siz'.replace('yag siz','yagsiz'));
 assert.deepEqual(api.search(foods,'su').map(x=>x.name).slice(0,2),['Su','Sulu köfte']);
 assert.deepEqual(api.search(foods,'haslanmis yumurta').map(x=>x.name),['Yumurta, haşlanmış']);
+assert.equal(api.search(foods,'2 adet yumurta',1)[0]?.name,'Yumurta','quantity should not hide a normal food');
+assert.equal(api.search(foods,'2 yumurta',1)[0]?.name,'Yumurta','standalone count should find the ingredient, not a numbered recipe');
+assert.equal(api.search(foods,'bir bardak su',1)[0]?.name,'Su','drinking water must be findable with a serving phrase');
+assert.equal(api.search(foods,'su 250 ml',1)[0]?.name,'Su','trailing measurement should not hide plain water');
+assert.equal(api.search(foods,'1 büyük yumurta',1)[0]?.name,'Yumurta','size descriptors paired with count are not food names');
+assert.equal(api.search(foods,'sulu köfte',1)[0]?.name,'Sulu köfte','portion simplification must not strip food words');
 assert.equal(api.search(foods,'ulker biskuvi')[0].name,'Bisküvi');
 assert.equal(api.search(foods,'yogurt')[0].name,'Yoğurt, sade');
 assert.equal(api.search(foods,'yumrta')[0].name,'Yumurta');
@@ -51,6 +57,11 @@ const common=[
   {name:'Beverages, carbonated, club soda',language:'en'},
   {name:'Beverages, GEROLSTEINER, naturally sparkling mineral water',language:'en'}
 ];
+const bottled=[{name:'Water, bottled, plain',language:'en'},{name:'Water, tap',language:'en'}];
+assert.equal(api.search(bottled,'şişe su',1)[0]?.name,'Water, bottled, plain','actual bottled source record should be searchable in Turkish');
+assert.notEqual(api.search([...foods,{name:'Salad, garden',language:'en'}],'salata',1)[0]?.name,'Salatalık','salad query must not recommend cucumber first');
+assert.equal(api.search([{name:'Salatalık'},{name:'Ahtapot salatası'},{name:'Salad dressing, coleslaw',language:'en'}],'salata',1)[0]?.name,'Ahtapot salatası',
+  'a salad query must not prioritize cucumber or high-calorie salad dressing');
 assert.equal(api.search(common,'zeytinyağı',1)[0]?.name,'Olive oil');
 assert.equal(api.search(common,'zeytin yağı',1)[0]?.name,'Olive oil');
 assert.equal(api.search(common,'dondurma',1)[0]?.name,'Ice cream, NFS',
@@ -60,10 +71,14 @@ assert.equal(api.search(common,'gazlı su',1)[0]?.name,'Beverages, carbonated, c
 assert.equal(api.search(common,'sade soda',1)[0]?.name,'Beverages, carbonated, club soda');
 assert.equal(api.search(common,'soda',1)[0]?.name,'Beverages, carbonated, club soda',
   'plain soda must rank before alcoholic soda drinks');
+const softDrinks=[{name:'Soft drink, cola, diet',language:'en'},{name:'Soft drink, NFS',language:'en'},{name:'Soft drink, cola',language:'en'}];
+assert.equal(api.search(softDrinks,'gazoz',1)[0]?.name,'Soft drink, NFS','generic soda should prioritize the source generic drink rather than diet cola');
 require('../usda-foods.js');
 const official=globalThis.KaloriUSDAFoods.foods;
 for(const [query,expected] of [
   ['zeytinyağı','Olive oil'],['dondurma','Ice cream, NFS'],
-  ['gazlı su','Beverages, carbonated, club soda'],['soda','Beverages, carbonated, club soda']
+  ['gazlı su','Beverages, carbonated, club soda'],['soda','Beverages, carbonated, club soda'],
+  ['şişe su','Water, bottled, plain'],['gazoz','Soft drink, NFS']
 ])assert.equal(api.search(official,query,1)[0]?.name,expected,'official USDA first result: '+query);
+assert.equal(api.search(official,'2 yumurta',1)[0]?.name,'Egg, whole, raw','2 eggs must not resolve to a custard containing 2% milk');
 console.log('PASS: ranked Turkish accent-insensitive, word-order-independent, typo-fallback offline food search.');

@@ -3,6 +3,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const journal=require('../journal-data.js');
+const foodSearch=require('../food-search.js');
 const health=require('../health-records.js');
 const backupModule=require('../full-backup.js');
 const pages=Object.fromEntries(['meal-builder.html','index.html','history.html'].map(n=>[n,fs.readFileSync(path.join(__dirname,'..',n),'utf8')]));
@@ -30,7 +31,7 @@ assert.ok(egg,'shipped food catalog must include boiled egg');
 function open(name,query='',extra={}){
  const map=new Map(),get=id=>{if(!map.has(id))map.set(id,new Element());return map.get(id)};
  const doc={getElementById:get,createElement:()=>new Element()};
- const ctx={document:doc,localStorage:storage,KaloriJournal:journal,KaloriHealthRecords:health,KaloriFullBackup:backupModule,KaloriFoodCatalog:{foods:[food,accented,egg]},KaloriPackagedFoods:extra.packaged||[],KaloriUSDAFoods:{foods:extra.usda||[]},KaloriFoodQuality:extra.quality||{warning:()=>null,blocksGrams:()=>false},
+ const ctx={document:doc,localStorage:storage,KaloriJournal:journal,KaloriHealthRecords:health,KaloriFullBackup:backupModule,KaloriFoodSearch:foodSearch,KaloriFoodCatalog:{foods:[food,accented,egg]},KaloriPackagedFoods:extra.packaged||[],KaloriUSDAFoods:{foods:extra.usda||[]},KaloriFoodQuality:extra.quality||{warning:()=>null,blocksGrams:()=>false},
   Date,Math,Number,String,Map,Set,URLSearchParams,location:{search:query},Option:class{constructor(text,value){this.text=text;this.value=value}},
   confirm:()=>true,crypto:{randomUUID:()=> 'home-generated'},setTimeout:()=>{},console};
  ctx.globalThis=ctx;
@@ -61,6 +62,10 @@ function open(name,query='',extra={}){
  assert.match(builder.get('foodSearchStatus').textContent,/seçildi/);
  builder.get('foodSearch').value='yumurta';builder.get('foodSearch').events.input();
  assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes('Yumurta, haşlanmış')),'real catalog egg is offered as a quick result');
+ builder.get('foodSearch').value='2 adet yumurta';builder.get('foodSearch').events.input();
+ assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes('Yumurta, haşlanmış')),'serving phrase still finds egg');
+ assert.match(builder.get('foodSearchStatus').textContent,/miktarı.*ayarla/i,'serving query must not silently apply the wrong grams');
+ builder.get('foodSearch').value='yumurta';builder.get('foodSearch').events.input();
  builder.get('quickMatches').children.find(button=>button.textContent.includes('Yumurta, haşlanmış')).click();
  assert.equal(builder.get('food').value,egg.id);
  builder.get('foodSearch').value='';builder.get('foodSearch').events.input();
@@ -142,6 +147,7 @@ function open(name,query='',extra={}){
  const unknown=open('meal-builder.html');
  unknown.get('foodSearch').value='Ev yapımı nadir bir yemek';unknown.get('foodSearch').events.input();
  assert.equal(unknown.get('addUnknown').hidden,false,'missing item can be logged without invented nutrients');
+ assert.match(pages['meal-builder.html'],/Kalori bilgisi olmadan ekle/,'fallback must not imply unknown energy is zero kcal');
  unknown.get('grams').value='175';unknown.get('addUnknown').click();
  assert.match(unknown.get('total').textContent,/Enerji bilgisi bilinmiyor/);
  unknown.get('day').value=date;unknown.get('time').value='14:00';unknown.get('save').click();

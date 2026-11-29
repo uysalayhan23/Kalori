@@ -39,6 +39,12 @@ assert.ok(eggs.some(f=>f.name.includes('Egg, whole, boiled')),'Turkish two-word 
 assert.ok(search.search(foods,'süt',30).some(f=>f.name==='Milk, whole'));
 assert.equal(search.search(foods,'yumurta',1)[0].name,'Egg, whole, raw','generic egg should prioritize the basic ingredient over egg burritos');
 assert.equal(search.search(foods,'su',1)[0].name,'Water, tap','generic water should prioritize tap water over sweetened drinks');
+assert.equal(search.search(foods,'şişe su',1)[0]?.name,'Water, bottled, plain','plain bottled water must be matched with its sourced name');
+assert.equal(search.search(foods,'1 bardak su',1)[0]?.name,'Water, tap','measured water query should still resolve to sourced water');
+assert.ok(search.search(foods,'2 adet yumurta',10).some(x=>x.name==='Egg, whole, raw'),'measured egg query should resolve to eggs');
+assert.equal(search.search(foods,'2 yumurta',1)[0]?.name,'Egg, whole, raw','a numeric serving count cannot match recipes with 2% milk');
+assert.equal(search.search(foods,'gazoz',1)[0]?.name,'Soft drink, NFS','Turkish generic soft drink must resolve to an official sourced entry');
+assert.doesNotMatch(search.search(foods,'salata',1)[0]?.name||'',/salad dressing/i,'salad must not default to high-calorie dressing');
 assert.equal(search.search(foods,'süt',1)[0].name,'Milk, whole','generic milk should prioritize plain milk');
 assert.ok(search.search(foods,'çiğ yumurta',30).some(f=>f.name==='Egg, whole, raw'));
 assert.ok(search.search(foods,'pişmiş tavuk',30).some(f=>f.name.toLowerCase().includes('chicken')&&f.name.toLowerCase().includes('cooked')));
