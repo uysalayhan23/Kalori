@@ -162,6 +162,20 @@ summary:focus-visible{outline:3px solid #76a1ff;outline-offset:4px;border-radius
 .kh-water-footer p{margin:0;min-width:0;font-size:.78rem;line-height:1.4}
 .kh-water-footer button{flex-shrink:0;min-height:44px;font-size:.82rem;background:#f0f3fa!important;color:#36558c!important}
 .kh-water-footer button:disabled{opacity:.48;cursor:default}
+.kh-water-week-total{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding-top:11px;border-top:1px solid #e5ebf5;font-size:.84rem;color:#5a6981}
+.kh-water-week-total strong{flex-shrink:0;color:#244d96;font-size:1.05rem;font-variant-numeric:tabular-nums}
+.kh-water-week-figures{text-align:right;min-width:0}
+.kh-water-week-figures small{font-size:.73rem;color:#6d7690;line-height:1.35}
+.kh-water-week-details{margin-top:5px!important;padding-top:0!important;border-top:0!important}
+.kh-water-week-details>summary{min-height:44px;padding:9px 0!important;font-weight:650}
+.kh-water-week-details>p{margin:6px 0;font-size:.79rem}
+.kh-water-week-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px;padding:8px 10px;border-bottom:1px solid #edf1f8;font-size:.84rem}
+.kh-water-week-row:last-child{border-bottom:0}
+.kh-water-week-row>span{color:#5c6d87;white-space:nowrap}
+.kh-water-week-row>div{min-width:0;text-align:right;overflow-wrap:anywhere}
+.kh-water-week-row strong{display:block;color:#283b59;font-variant-numeric:tabular-nums}
+.kh-water-week-row small{display:block;font-size:.73rem;color:#6d7690}
+.kh-water-week-selected{background:#f2f7ff;border-radius:10px}
 .kh-collapsible>summary,.kh-danger-zone>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:1rem;font-weight:750;color:var(--kh-ink);min-height:44px}
 .kh-collapsible>summary::-webkit-details-marker,.kh-danger-zone>summary::-webkit-details-marker{display:none}
 .kh-collapsible>summary::after,.kh-danger-zone>summary::after{content:"+";font-size:1.4rem;line-height:1;color:var(--kh-primary);font-weight:500}

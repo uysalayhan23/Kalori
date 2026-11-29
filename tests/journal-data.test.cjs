@@ -44,6 +44,25 @@ assert.equal(journal.waterSummary(with750,day).ml,750);
 assert.equal(journal.waterSummary(with750,'2026-10-13').ml,0,'daily water totals must be date-specific');
 journal.write(restored,with750);
 assert.equal(journal.waterSummary(journal.read(restored),day).ml,750,'ml data survives app reload');
+const weekSource={entries:[],water:{'2026-11-23':2,'2026-11-25':1},waterServings:{
+  '2026-11-23':[250],'2026-11-24':[500,500],'2026-11-29':[250]
+}};
+const weekOriginal=JSON.stringify(weekSource);
+const week=journal.waterWeek(weekSource,'2026-11-29');
+assert.equal(week.start,'2026-11-23','Turkish week starts on Monday');
+assert.equal(week.end,'2026-11-29','Turkish week ends Sunday');
+assert.equal(week.days.length,7,'weekly history always has exactly seven days');
+assert.equal(week.mlTotal,1500,'sum only verified milliliters');
+assert.equal(week.legacyGlassesTotal,3,'legacy glasses must stay separate in weekly history');
+assert.equal(week.days[0].ml,250);assert.equal(week.days[0].legacyGlasses,2);
+assert.equal(week.days[6].ml,250,'Sunday measurement included');
+assert.equal(week.days[5].ml,0,'missing Saturday must not inherit another day');
+assert.equal(JSON.stringify(weekSource),weekOriginal,'history calculation must not alter backed-up data');
+const yearBoundary=journal.waterWeek({entries:[],water:{}},'2026-01-01');
+assert.equal(yearBoundary.start,'2025-12-29','weekly history spans year boundary safely');
+assert.equal(yearBoundary.end,'2026-01-04');
+assert.equal(yearBoundary.mlTotal,0);
+assert.equal(journal.waterWeek(weekSource,'2026-02-30'),null,'invalid calendar dates cannot produce a fabricated weekly history');
 const undo500=journal.undoWater(with750,day);
 assert.deepEqual(undo500.waterServings[day],[250],'undo removes most recent ml serving, not an old glass');
 assert.equal(undo500.water[day],2);

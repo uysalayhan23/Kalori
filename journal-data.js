@@ -40,6 +40,20 @@
   function remove(data,id){return {...data,entries:data.entries.filter(e=>e.id!==id)}}
   function water(data,day,delta){const count=data.water[day]||0;return {...data,water:{...data.water,[day]:Math.min(1000,Math.max(0,count+delta))}}}
   function waterSummary(data,day){return {ml:(data.waterServings?.[day]||[]).reduce((total,ml)=>total+ml,0),legacyGlasses:data.water[day]||0}}
+  function waterWeek(data,selectedDay){
+    if(typeof selectedDay!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(selectedDay))return null;
+    const date=new Date(selectedDay+'T12:00:00Z');
+    if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==selectedDay)return null;
+    date.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7);
+    const days=[];
+    for(let i=0;i<7;i++){
+      const current=new Date(date.getTime());current.setUTCDate(date.getUTCDate()+i);
+      const day=current.toISOString().slice(0,10);
+      days.push({day,...waterSummary(data,day)});
+    }
+    return {start:days[0].day,end:days[6].day,days,
+      mlTotal:days.reduce((sum,d)=>sum+d.ml,0),legacyGlassesTotal:days.reduce((sum,d)=>sum+d.legacyGlasses,0)};
+  }
   function addWaterMl(data,day,ml){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isSafeInteger(ml)||ml<=0||ml>5000)throw Error('Invalid water amount or day');
     const servings=data.waterServings?.[day]||[];
@@ -132,7 +146,7 @@
     }
     return merged;
   }
-  const api={KEY,valid,read,write,add,remove,water,waterSummary,addWaterMl,undoWater,lockedUpdate,lockedRestore,mergeLegacySnapshots};
+  const api={KEY,valid,read,write,add,remove,water,waterSummary,waterWeek,addWaterMl,undoWater,lockedUpdate,lockedRestore,mergeLegacySnapshots};
   root.KaloriJournal=api;
   if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);
