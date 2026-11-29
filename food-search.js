@@ -45,7 +45,9 @@
   const phraseAliases=Object.freeze({
     zeytinyagi:'olive oil','zeytin yagi':'olive oil',dondurma:'ice cream',
     'maden suyu':'mineral water','gazli su':'carbonated club soda',
-    'sade soda':'carbonated club soda','sise su':'water bottled',gazoz:'soft drink'
+    'sade soda':'carbonated club soda','sise su':'water bottled',gazoz:'soft drink',
+    kola:'soft drink cola','sise kola':'soft drink cola',
+    'patates kizartmasi':'potato french fries','elma suyu':'apple juice'
   });
   // Food searches often include a serving amount. Amounts are not food names,
   // and must never silently turn into gram estimates during meal entry.

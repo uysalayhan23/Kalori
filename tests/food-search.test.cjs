@@ -86,13 +86,20 @@ assert.equal(api.search(common,'soda',1)[0]?.name,'Beverages, carbonated, club s
   'plain soda must rank before alcoholic soda drinks');
 const softDrinks=[{name:'Soft drink, cola, diet',language:'en'},{name:'Soft drink, NFS',language:'en'},{name:'Soft drink, cola',language:'en'}];
 assert.equal(api.search(softDrinks,'gazoz',1)[0]?.name,'Soft drink, NFS','generic soda should prioritize the source generic drink rather than diet cola');
+const safeDrinks=[{name:'Rum and cola',language:'en'},{name:'Soft drink, cola',language:'en'},{name:'Vodka and cola',language:'en'}];
+assert.equal(api.search(safeDrinks,'kola',1)[0]?.name,'Soft drink, cola','Turkish cola must not resolve to an alcoholic mixture');
+assert.equal(api.search(safeDrinks,'1 şişe kola',1)[0]?.name,'Soft drink, cola','bottle query must resolve to source cola without guessing bottle mass');
+assert.equal(api.search([{name:'Potato, french fries, NFS',language:'en'}],'patates kızartması',1)[0]?.name,'Potato, french fries, NFS');
+assert.equal(api.search([{name:'Apple juice, 100%',language:'en'}],'elma suyu',1)[0]?.name,'Apple juice, 100%');
 require('../usda-foods.js');
 const official=globalThis.KaloriUSDAFoods.foods;
 for(const [query,expected] of [
   ['zeytinyağı','Olive oil'],['dondurma','Ice cream, NFS'],
   ['gazlı su','Beverages, carbonated, club soda'],['soda','Beverages, carbonated, club soda'],
   ['şişe su','Water, bottled, plain'],['gazoz','Soft drink, NFS'],
-  ['1,5 litre şişe su','Water, bottled, plain'],['2 yemek kaşığı zeytinyağı','Olive oil']
+  ['1,5 litre şişe su','Water, bottled, plain'],['2 yemek kaşığı zeytinyağı','Olive oil'],
+  ['kola','Soft drink, cola'],['1 şişe kola','Soft drink, cola'],
+  ['patates kızartması','Potato, french fries, NFS'],['elma suyu','Apple juice, 100%']
 ])assert.equal(api.search(official,query,1)[0]?.name,expected,'official USDA first result: '+query);
 assert.equal(api.search(official,'2 yumurta',1)[0]?.name,'Egg, whole, raw','2 eggs must not resolve to a custard containing 2% milk');
 console.log('PASS: ranked Turkish accent-insensitive, word-order-independent, typo-fallback offline food search.');
