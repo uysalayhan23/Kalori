@@ -4,7 +4,7 @@ const health=require('../health-records.js');
 const backup=require('../full-backup.js');
 
 const first={
-  journal:{entries:[{id:'meal-a',day:'2026-11-29',food:'Yumurta',kcal:75}],water:{'2026-11-29':3}},
+  journal:{entries:[{id:'meal-a',day:'2026-11-29',food:'Yumurta',kcal:75}],water:{'2026-11-29':3},waterServings:{'2026-11-29':[250,500]}},
   bp:{records:[{id:'bp-a',day:'2026-11-29',time:'09:00',sys:120,dia:80,pulse:70,note:''}]},
   period:{records:[{id:'period-a',start:'2026-11-20',end:'2026-11-24',flow:'Orta',note:''}]},
   profile:{nickname:'Ayhan',mode:'tr',diet:'mixed',avoid:'fındık',height:'185',weight:'108',measurements:[{date:'2026-11-29',height:'185',weight:'108'}]},
@@ -54,6 +54,7 @@ for(const invalid of [
   {...saved,foods:[...first.foods,first.foods[0]]},
   {...saved,profile:{...first.profile,measurements:[{date:'bad',height:'185',weight:'108'}]}},
   {...saved,profile:{...first.profile,diet:'unknown'}},
+  {...saved,journal:{...first.journal,waterServings:{'2026-11-29':[-500]}}},
   {...saved,plans:{'2026-11-29':{version:0,lines:[{meal:'Kahvaltı',id:'user-one',grams:-10}]}}},
   {...saved,version:4}
 ]){

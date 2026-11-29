@@ -156,7 +156,8 @@ function open(name,query='',extra={}){
  staleHome.get('day').value=date;
  staleHome.get('waterAdd').click();
  assert.equal(journal.read(storage).entries.length,2,'stale home must not erase second meal');
- assert.equal(journal.read(storage).water[date],1);
+ assert.equal(journal.waterSummary(journal.read(storage),date).ml,250,'stale home must safely add 250 ml without replacing a meal');
+ assert.equal(journal.read(storage).water[date]||0,0,'legacy glass count is not invented');
  const freshHome=open('index.html');
  freshHome.get('day').value=date;freshHome.get('day').events.change();
  assert.equal(freshHome.get('count').textContent,2,'home reload must show two entries');

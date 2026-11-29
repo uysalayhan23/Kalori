@@ -33,4 +33,27 @@ const restored=storage(JSON.stringify({entries:[],water:{}}));
 journal.write(restored,{entries:[entry],water:{[day]:2}});
 assert.equal(journal.read(restored).entries.length,1);
 assert.equal(journal.read(restored).water[day],2);
+const legacyState={entries:[],water:{[day]:2}};
+assert.equal(journal.waterSummary(legacyState,day).ml,0,'legacy glasses must not be guessed as milliliters');
+assert.equal(journal.waterSummary(legacyState,day).legacyGlasses,2);
+const with250=journal.addWaterMl(legacyState,day,250);
+const with750=journal.addWaterMl(with250,day,500);
+assert.deepEqual(with750.waterServings[day],[250,500]);
+assert.equal(with750.water[day],2,'new ml records must preserve old glass counts');
+assert.equal(journal.waterSummary(with750,day).ml,750);
+assert.equal(journal.waterSummary(with750,'2026-10-13').ml,0,'daily water totals must be date-specific');
+journal.write(restored,with750);
+assert.equal(journal.waterSummary(journal.read(restored),day).ml,750,'ml data survives app reload');
+const undo500=journal.undoWater(with750,day);
+assert.deepEqual(undo500.waterServings[day],[250],'undo removes most recent ml serving, not an old glass');
+assert.equal(undo500.water[day],2);
+const undo250=journal.undoWater(undo500,day);
+assert.equal(journal.waterSummary(undo250,day).ml,0);
+const undoOld=journal.undoWater(undo250,day);
+assert.equal(undoOld.water[day],1,'when no new serving exists undo can remove an old glass');
+assert.equal(journal.undoWater({entries:[],water:{}},day).water[day]||0,0,'undo never creates negative amounts');
+for(const invalid of [0,-250,250.5,5001,NaN])assert.throws(()=>journal.addWaterMl(legacyState,day,invalid),/invalid|geçersiz/i);
+for(const invalid of [null,[],{[day]:[-1]},{[day]:[1.25]},{[day]:[6000]},{notADate:[250]},{[day]:Array(1001).fill(250)}]){
+ assert.equal(journal.valid({...legacyState,waterServings:invalid}),false,'invalid new ml log must fail closed');
+}
 console.log('PASS: add, delete, water, invalid storage, failed writes and JSON restore.');

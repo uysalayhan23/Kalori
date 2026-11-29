@@ -28,8 +28,8 @@ assert.doesNotMatch(java,/setAllowUniversalAccessFromFileURLs\(true\)/);
 const oldEntry={id:'old-1',day:'2026-11-29',food:'Yumurta, haşlanmış'};
 const newerEntry={id:'new-2',day:'2026-11-29',food:'Su kaydının yanı'};
 const copies={
-  'index.html':{[journal.KEY]:JSON.stringify({entries:[oldEntry],water:{'2026-11-29':2}})},
-  'meal-builder.html':{[journal.KEY]:JSON.stringify({entries:[oldEntry,newerEntry],water:{'2026-11-29':3}}),'kalori_daily_plans_v1':JSON.stringify({'2026-11-29':{lines:[]}})},
+  'index.html':{[journal.KEY]:JSON.stringify({entries:[oldEntry],water:{'2026-11-29':2},waterServings:{'2026-11-29':[250]}})},
+  'meal-builder.html':{[journal.KEY]:JSON.stringify({entries:[oldEntry,newerEntry],water:{'2026-11-29':3},waterServings:{'2026-11-29':[250,500]}}),'kalori_daily_plans_v1':JSON.stringify({'2026-11-29':{lines:[]}})},
   'foods.html':{kalori_food_library_v1:JSON.stringify([{id:'own',name:'Ev yumurtası',kcal:160}])},
   'profile.html':{kalori_profile_v1:JSON.stringify({nickname:'Ayhan',measurements:[]})},
   'barcode.html':{kalori_food_library_v1:JSON.stringify([{id:'off',name:'Paketli yiyecek',kcal:100}])}
@@ -37,6 +37,7 @@ const copies={
 const merged=journal.mergeLegacySnapshots(copies);
 assert.equal(JSON.parse(merged[journal.KEY]).entries.length,2,'entries from different file origins retained and deduplicated');
 assert.equal(JSON.parse(merged[journal.KEY]).water['2026-11-29'],3,'water count conservatively preserved');
+assert.deepEqual(JSON.parse(merged[journal.KEY]).waterServings['2026-11-29'],[250,500],'merged legacy copies must preserve the longest intact ml log without counting duplicates');
 assert.equal(JSON.parse(merged.kalori_food_library_v1).length,2,'personal foods from distinct origins retained');
 assert.equal(JSON.parse(merged.kalori_profile_v1).nickname,'Ayhan');
 assert.ok(merged.kalori_daily_plans_v1);

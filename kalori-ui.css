@@ -151,9 +151,17 @@ summary:focus-visible{outline:3px solid #76a1ff;outline-offset:4px;border-radius
 .kh-home #journal .entry::before{content:"";display:block;width:12px;height:12px;flex:0 0 12px;border-radius:4px;background:#61cca2;box-shadow:0 0 0 8px #e9f8f2}
 .kh-home #journal .entry:nth-child(even)::before{background:#8f91f4;box-shadow:0 0 0 8px #f0edff}
 .kh-home #journal .entry>div{flex:1;min-width:0}
-.kh-water-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;padding:8px;background:#edf4ff;border-radius:17px}
-.kh-water-actions button{flex:1;min-width:116px;background:transparent!important;color:#255cce!important}
-.kh-water-actions button:first-child{background:#fff!important;box-shadow:0 2px 6px rgba(38,83,150,.07)}
+.kh-water-card{padding-top:16px!important;padding-bottom:14px!important}
+.kh-water-card .kh-card-heading{margin-bottom:4px}
+.kh-water-hint{font-size:.79rem;color:#6b7790}
+.kh-water-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
+.kh-water-actions button{min-width:0;min-height:52px;background:#edf4ff!important;color:#255cce!important;font-size:1rem}
+.kh-water-actions button:first-child{background:#e4f7ee!important;color:#17684a!important}
+.kh-water-actions button:focus-visible,.kh-water-footer button:focus-visible{outline:3px solid #6c9cff;outline-offset:2px}
+.kh-water-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}
+.kh-water-footer p{margin:0;min-width:0;font-size:.78rem;line-height:1.4}
+.kh-water-footer button{flex-shrink:0;min-height:44px;font-size:.82rem;background:#f0f3fa!important;color:#36558c!important}
+.kh-water-footer button:disabled{opacity:.48;cursor:default}
 .kh-collapsible>summary,.kh-danger-zone>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:1rem;font-weight:750;color:var(--kh-ink);min-height:44px}
 .kh-collapsible>summary::-webkit-details-marker,.kh-danger-zone>summary::-webkit-details-marker{display:none}
 .kh-collapsible>summary::after,.kh-danger-zone>summary::after{content:"+";font-size:1.4rem;line-height:1;color:var(--kh-primary);font-weight:500}

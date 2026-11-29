@@ -12,6 +12,10 @@ const script=html=>[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g
   .find(source=>source.includes('KaloriJournal.read(localStorage)'));
 const homeHTML=page('index.html'),historyHTML=page('history.html');
 assert.ok(homeHTML.indexOf('id="waterAdd"')<homeHTML.indexOf('id="entries"'),'one-tap water controls stay above lengthy meal lists');
+assert.ok(homeHTML.indexOf('id="waterCard"')<homeHTML.indexOf('id="journal"'),'compact water card must remain ahead of the potentially long meal list');
+assert.match(homeHTML,/id="waterAdd"[^>]*aria-label="250 mililitre su ekle"/,'250 ml button has an explicit screen reader label');
+assert.match(homeHTML,/id="waterAdd500"[^>]*aria-label="500 mililitre su ekle"/,'500 ml button has an explicit screen reader label');
+assert.match(homeHTML,/id="waterLegacyNote"[^>]*aria-live="polite"/,'selected-day water status must be announced accessibly');
 const localDate=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const today=localDate(new Date());
 const longDay=Array.from({length:25},(_,i)=>({id:'meal-'+i,day:today,food:'Yiyecek '+i,meal:'Öğle',time:String(10+Math.floor(i/60)).padStart(2,'0')+':'+String(i%60).padStart(2,'0'),kcal:100}));

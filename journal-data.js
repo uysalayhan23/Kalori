@@ -12,6 +12,15 @@
       for(const k of ['kcal','protein','fat','carbs'])if(e[k]!=null&&(typeof e[k]!=='number'||!Number.isFinite(e[k])||e[k]<0||e[k]>10000))return false;
     }
     for(const [day,v] of Object.entries(data.water))if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||typeof v!=='number'||!Number.isFinite(v)||v<0||v>1000)return false;
+    // Legacy "water" values are glass counts of unknown size. New measured
+    // servings stay separate; never silently convert historical glasses to ml.
+    if(data.waterServings!==undefined){
+      if(!data.waterServings||typeof data.waterServings!=='object'||Array.isArray(data.waterServings)||Object.keys(data.waterServings).length>36500)return false;
+      for(const [day,servings] of Object.entries(data.waterServings)){
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Array.isArray(servings)||servings.length>1000||
+          !servings.every(v=>Number.isSafeInteger(v)&&v>0&&v<=5000))return false;
+      }
+    }
     return true;
   }
   function read(storage){
@@ -30,6 +39,18 @@
   function add(data,entry){return {...data,entries:[...data.entries,entry]}}
   function remove(data,id){return {...data,entries:data.entries.filter(e=>e.id!==id)}}
   function water(data,day,delta){const count=data.water[day]||0;return {...data,water:{...data.water,[day]:Math.min(1000,Math.max(0,count+delta))}}}
+  function waterSummary(data,day){return {ml:(data.waterServings?.[day]||[]).reduce((total,ml)=>total+ml,0),legacyGlasses:data.water[day]||0}}
+  function addWaterMl(data,day,ml){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isSafeInteger(ml)||ml<=0||ml>5000)throw Error('Invalid water amount or day');
+    const servings=data.waterServings?.[day]||[];
+    if(servings.length>=1000)throw Error('Invalid water log length');
+    return {...data,waterServings:{...(data.waterServings||{}),[day]:[...servings,ml]}};
+  }
+  function undoWater(data,day){
+    const servings=data.waterServings?.[day];
+    if(servings?.length){const next={...data.waterServings};if(servings.length===1)delete next[day];else next[day]=servings.slice(0,-1);return {...data,waterServings:next}}
+    return water(data,day,-1);
+  }
   // Optional cross-tab API. Never claim synchronization without a real lock manager.
   // Legacy read/write remain unchanged until all screen mutations are migrated.
   async function lockedUpdate(storage,locks,change){
@@ -78,6 +99,14 @@
       for(const [day,count] of Object.entries(data.water)){
         journal.water[day]=Math.max(journal.water[day]||0,count);
       }
+      // Copies of the same legacy origin may duplicate the same serving log.
+      // Retain the longest complete log instead of summing duplicate ml entries.
+      for(const [day,servings] of Object.entries(data.waterServings||{})){
+        if(servings.length>(journal.waterServings?.[day]?.length||0)){
+          if(!journal.waterServings)journal.waterServings={};
+          journal.waterServings[day]=servings.slice();
+        }
+      }
     }
     if(foundJournal&&valid(journal))merged[KEY]=JSON.stringify(journal);
     const foods=[];const foodIds=new Set();let foundFoods=false;
@@ -103,7 +132,7 @@
     }
     return merged;
   }
-  const api={KEY,valid,read,write,add,remove,water,lockedUpdate,lockedRestore,mergeLegacySnapshots};
+  const api={KEY,valid,read,write,add,remove,water,waterSummary,addWaterMl,undoWater,lockedUpdate,lockedRestore,mergeLegacySnapshots};
   root.KaloriJournal=api;
   if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);
