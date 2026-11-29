@@ -98,6 +98,7 @@
           const next=items.filter(item=>item.id!==pending.id&&item.barcode!==pending.barcode);
           next.push(pending);
           try {
+            if(next.length>20000)throw Error('Yiyecek kütüphanesi dolu');
             localStorage.setItem('kalori_food_library_v1',JSON.stringify(next));
             msg('Kaydedildi. Ürünü yiyeceklerim ve öğün ekleme ekranında bulabilirsin.');
             add.disabled=true;

@@ -61,6 +61,12 @@ function screen(page,needle,backing,extra={}){
   assert.equal(backing.get('kalori_profile_v1'),'{broken','unreadable profile must not be overwritten');
   assert.match(corruptProfile.get('status').textContent,/okunamadı/);
   backing.set('kalori_profile_v1',previousProfile);
+  const staleProfile=screen('profile.html','kalori_profile_v1',backing);
+  const newerProfile={...JSON.parse(previousProfile),nickname:'Başka sekmenin kaydı'};
+  backing.set('kalori_profile_v1',JSON.stringify(newerProfile));
+  staleProfile.get('nickname').value='Eski sekmenin kaydı';staleProfile.get('form').submit();
+  assert.equal(JSON.parse(backing.get('kalori_profile_v1')).nickname,'Başka sekmenin kaydı','stale profile must not overwrite a newer tab');
+  assert.match(staleProfile.get('status').textContent,/değişti|yenile/);
 
   const product={status:1,product:{product_name_tr:'Peynir',brands:'Örnek',nutriments:{'energy-kcal_100g':250,proteins_100g:13,fat_100g:20,carbohydrates_100g:2}}};
   let requests=0;
@@ -91,6 +97,14 @@ function screen(page,needle,backing,extra={}){
   corruptBarcode.get('barcode').value='8691234567890';await corruptBarcode.get('search').click();
   corruptBarcode.get('result').children[0].children.at(-1).click();
   assert.equal(backing.get('kalori_food_library_v1'),'{broken','corrupt custom foods must never be reset by barcode scan');
+  backing.set('kalori_food_library_v1',previouslySaved);
+
+  const fullFoodLibrary=JSON.stringify(Array.from({length:20000},(_,i)=>({id:'user-'+i,name:'Kayıt '+i,kcal:50})));
+  backing.set('kalori_food_library_v1',fullFoodLibrary);
+  const fullBarcode=screen('barcode.html','Open Food Facts',backing,{fetch:async()=>({ok:true,json:async()=>product})});
+  fullBarcode.get('barcode').value='8691234567890';await fullBarcode.get('search').click();
+  fullBarcode.get('result').children[0].children.at(-1).click();
+  assert.equal(backing.get('kalori_food_library_v1'),fullFoodLibrary,'barcode cannot push the library beyond 20000 records');
   backing.set('kalori_food_library_v1',previouslySaved);
   console.log('PASS: optional profile preferences and measurements, confirmed deletion, storage protection and barcode save guards.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

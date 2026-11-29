@@ -10,6 +10,7 @@ Türkçe, mobil uyumlu, ilk sürümü internet olmadan kullanılabilen beslenme 
 - Ana sayfa yalnızca gün, öğün, su ve isteğe bağlı enerji özetini öne çıkarır; ayrıntılar açılır bölümlerdedir.
 - Öğün eklerken yiyecek adı aranır, miktar ±25 g düğmeleriyle ayarlanır ve kayıt sonrasında günlüğe dönülebilir.
 - Yiyecek araması Türkçe harflerle, kelime sırası ve basit yazım hatalarıyla çalışır; uzun liste yerine 8'er sonuçluk sayfalar gösterilir.
+- Büyük yiyecek kataloğunda her harfte kategori listesinin yeniden hesaplanması engellenmiştir. Birden çok sekmede açık profil, kişisel yiyecek veya menü düzenleyicileri daha yeni kaydı sessizce ezmez.
 - **13.224 resmî USDA FoodData Central kaydı** (FNDDS 2021–2023 + SR Legacy 2018) uygulamayla birlikte çevrimdışı gelir. Bunların **12.964'ünde en az bir kaynak porsiyon ağırlığı** bulunur. İlk ekranda yalnızca kısa bir örnek listesi vardır; 13 bin ürün aynı anda gösterilmez.
 - Porsiyon seçimi gramajı otomatik doldurur. Kaydı açarak protein, karbonhidrat, yağ, lif, şeker, sodyum ve diğer ölçümlerin 100 g değerleri görüntülenebilir. Tam mikrobesin dosyası yalnızca ayrıntı açılınca yüklenir.
 - İsteyen kullanıcı, **ayrı düğmeyle** Open Food Facts paketli ürünlerini internetten arar ve bulunan uygun kayıtları cihazına ekler. Yazarak arama API'ye otomatik istek göndermez.

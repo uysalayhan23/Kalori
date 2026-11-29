@@ -10,12 +10,16 @@
 <script src="food-catalog.js"></script><script src="packaged-foods.js"></script><script src="usda-foods.js"></script><script src="food-quality.js"></script><script src="food-search.js"></script><script src="food-nutrition-ui.js"></script><script src="food-discovery.js"></script><script>
 (()=>{'use strict';const $=x=>document.getElementById(x);const KEY='kalori_food_library_v1';
 const seed=[...globalThis.KaloriFoodCatalog.foods,...(globalThis.KaloriPackagedFoods||[]),...(globalThis.KaloriUSDAFoods?.foods||[])];
-let custom=[],foodUnreadable=false;try{const arr=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(arr)||arr.length>20000||arr.some(x=>!x||typeof x.name!=='string'||!Number.isFinite(x.kcal)||x.kcal<0||x.kcal>1000))throw Error('Kayıt bozuk');custom=arr}catch{foodUnreadable=true}
-const label=f=>f.name+([f.brand,f.store].filter(Boolean).length?' ('+[f.brand,f.store].filter(Boolean).join(', ')+')':'');const all=()=>{const excluded=new Set();for(const c of custom){if(c.replaces)excluded.add(c.replaces);if(c.deleted)excluded.add(c.deleted)}return [...seed.filter(s=>!excluded.has(s.id)),...custom.filter(c=>!c.deleted)]};const persist=next=>{if(foodUnreadable){$('status').textContent='Önceki yiyecek kayıtları okunamadı. Veri kaybını önlemek için kaydetme durduruldu.';return false}try{if(localStorage.getItem('kalori_restore_pending_v1')!==null)throw Error('Geri yükleme bekliyor');localStorage.setItem(KEY,JSON.stringify(next));custom=next;$('status').textContent='Kaydedildi.';return true}catch{$('status').textContent='Depolama dolu veya geri yükleme bekliyor. Önceki kayıtlar korunuyor.';return false}};
+let custom=[],foodUnreadable=false,libraryRaw=null;try{libraryRaw=localStorage.getItem(KEY);const arr=JSON.parse(libraryRaw||'[]');if(!Array.isArray(arr)||arr.length>20000||arr.some(x=>!x||typeof x.name!=='string'||!Number.isFinite(x.kcal)||x.kcal<0||x.kcal>1000))throw Error('Kayıt bozuk');custom=arr}catch{foodUnreadable=true}
+const label=f=>f.name+([f.brand,f.store].filter(Boolean).length?' ('+[f.brand,f.store].filter(Boolean).join(', ')+')':'');
+let catalogCache=null,categoriesDirty=true;
+const invalidateCatalog=()=>{catalogCache=null;categoriesDirty=true};
+const all=()=>{if(catalogCache)return catalogCache;const excluded=new Set();for(const c of custom){if(c.replaces)excluded.add(c.replaces);if(c.deleted)excluded.add(c.deleted)}catalogCache=[...seed.filter(s=>!excluded.has(s.id)),...custom.filter(c=>!c.deleted)];return catalogCache};
+const persist=next=>{if(foodUnreadable){$('status').textContent='Önceki yiyecek kayıtları okunamadı. Veri kaybını önlemek için kaydetme durduruldu.';return false}try{if(localStorage.getItem('kalori_restore_pending_v1')!==null)throw Error('Geri yükleme bekliyor');if(localStorage.getItem(KEY)!==libraryRaw){$('status').textContent='Yiyeceklerin başka sekmede değişti. Kayıtları korumak için sayfayı yeniden aç.';return false}if(next.length>20000)throw Error('Yiyecek kütüphanesi dolu');const saved=JSON.stringify(next);localStorage.setItem(KEY,saved);libraryRaw=saved;custom=next;invalidateCatalog();$('status').textContent='Kaydedildi.';return true}catch{$('status').textContent='Depolama dolu veya geri yükleme bekliyor. Önceki kayıtlar korunuyor.';return false}};
 const searchKey=value=>String(value??'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
 const ranked=(list,q,limit)=>globalThis.KaloriFoodSearch?KaloriFoodSearch.search(list,q,limit):list.filter(f=>searchKey(label(f)).includes(searchKey(q))||(f.barcode||'').includes(q)).slice(0,limit);
 const perPage=8;let page=0;
-function categories(){const val=$('category').value;const names=[...new Set(all().map(f=>f.category))].sort((a,b)=>a.localeCompare(b,'tr'));$('category').replaceChildren(new Option('Tüm kategoriler',''),...names.map(s=>new Option(s,s)));$('category').value=val}
+function categories(){if(!categoriesDirty)return;const val=$('category').value;const names=[...new Set(all().map(f=>f.category))].sort((a,b)=>a.localeCompare(b,'tr'));$('category').replaceChildren(new Option('Tüm kategoriler',''),...names.map(s=>new Option(s,s)));$('category').value=names.includes(val)?val:'';categoriesDirty=false}
 function render(){
   categories();const q=$('search').value.trim(),cat=$('category').value;
   const pool=all().filter(f=>!cat||f.category===cat);
@@ -61,7 +65,7 @@ $('onlineSearch').addEventListener('click',async()=>{
       const summary=document.createElement('p');summary.textContent=product.kcal+(KaloriFoodQuality.blocksGrams(product)?' kcal / 100 g veya 100 ml (birim belirsiz)':' kcal / 100 g')+' · Topluluk verisi'+(product.quantity?' · '+product.quantity:'');
       const add=document.createElement('button');add.type='button';add.className='secondary';add.textContent='Yiyeceklerime ekle';
       add.addEventListener('click',()=>{
-        try{custom=KaloriFoodDiscovery.save(localStorage,product);foodUnreadable=false;page=0;render();add.disabled=true;add.textContent='Kaydedildi';
+        try{if(localStorage.getItem(KEY)!==libraryRaw)throw Error('Başka sekmede değişti');custom=KaloriFoodDiscovery.save(localStorage,product);libraryRaw=localStorage.getItem(KEY);foodUnreadable=false;invalidateCatalog();page=0;render();add.disabled=true;add.textContent='Kaydedildi';
           const toMeal=document.createElement('a');toMeal.href='meal-builder.html?foodId='+encodeURIComponent(product.id);toMeal.textContent='Öğüne ekle →';item.append(toMeal);
           $('onlineStatus').textContent=product.name+' kaydedildi. Öğününe ekleyebilirsin.';
         }catch{$('onlineStatus').textContent='Ürün kaydedilemedi. Cihazdaki eski yiyecek kayıtları korunuyor.';}

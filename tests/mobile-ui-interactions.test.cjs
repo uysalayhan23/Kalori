@@ -63,6 +63,15 @@ pendingFoods.get('editor').events.submit({preventDefault(){}});
 assert.equal(pendingFoods.memory.has('kalori_food_library_v1'),false,'custom food edits cannot write during pending restore');
 assert.match(pendingFoods.get('status').textContent,/korunuyor/);
 
+const staleFoods=makeContext(sample);
+vm.runInNewContext(foodInline,staleFoods.ctx,{timeout:5000});
+const newerFoods=JSON.stringify([{id:'user-added-elsewhere',name:'Başka sekme yiyeceği',category:'Ev',kcal:80}]);
+staleFoods.memory.set('kalori_food_library_v1',newerFoods);
+staleFoods.get('name').value='Eski sekmenin yiyeceği';staleFoods.get('cat').value='Ev';staleFoods.get('kcal').value='100';
+staleFoods.get('editor').events.submit({preventDefault(){}});
+assert.equal(staleFoods.memory.get('kalori_food_library_v1'),newerFoods,'stale foods UI must not erase another tab\'s new food');
+assert.match(staleFoods.get('status').textContent,/değişti|yenile/);
+
 const egg={id:'seed-egg',name:'Yumurta, haşlanmış',category:'Yumurta',kcal:143,source:'USDA FNDDS 2021-2023',
   portions:[{label:'1 adet',grams:50}]};
 const builder=makeContext([egg]);

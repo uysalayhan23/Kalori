@@ -52,9 +52,10 @@
     if(storage.getItem('kalori_restore_pending_v1')!==null)throw Error('Combined restore pending');
     const raw=storage.getItem(STORE_KEY);
     const existing=raw===null?[]:JSON.parse(raw);
-    if(!Array.isArray(existing)||existing.length>20000)throw Error('Food library unreadable');
+    if(!Array.isArray(existing)||existing.length>20000||existing.some(item=>!item||typeof item.id!=='string'||!item.id||typeof item.name!=='string'||!item.name.trim()||!Number.isFinite(item.kcal)))throw Error('Food library unreadable');
     const next=existing.filter(item=>item&&item.id!==product.id&&item.barcode!==product.barcode);
     next.push(product);
+    if(next.length>20000)throw Error('Food library full (20000 records)');
     storage.setItem(STORE_KEY,JSON.stringify(next));
     return next;
   }

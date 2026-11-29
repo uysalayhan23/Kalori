@@ -79,12 +79,12 @@ const templates=[
 [['Kahvaltı','Beyaz peynir',50],['Kahvaltı','Tam buğday ekmeği',70],['Kahvaltı','Salatalık',100],['Öğle','Makarna, pişmiş',200],['Öğle','Yoğurt, sade',150],['Akşam','Mercimek köftesi',180],['Akşam','Domates çorbası',220],['Ara öğün','Çilek',150]],
 [['Kahvaltı','Menemen',180],['Kahvaltı','Beyaz ekmek',60],['Öğle','Nohut, pişmiş',170],['Öğle','Bulgur, pişmiş',160],['Akşam','Tavuk göğsü, pişmiş',160],['Akşam','Zeytinyağlı taze fasulye',200],['Ara öğün','Kefir, sade',200]]
 ];
-let plans={},plansUnreadable=false;try{const p=JSON.parse(localStorage.getItem(PLAN_KEY)||'{}');if(p&&typeof p==='object'&&!Array.isArray(p))plans=p;else plansUnreadable=true}catch{plansUnreadable=true}
+let plans={},plansUnreadable=false,plansRaw=null;try{plansRaw=localStorage.getItem(PLAN_KEY);const p=JSON.parse(plansRaw||'{}');if(p&&typeof p==='object'&&!Array.isArray(p))plans=p;else plansUnreadable=true}catch{plansUnreadable=true}
 const order=['Kahvaltı','Öğle','Akşam','Ara öğün','Atıştırmalık'];
 const energy=x=>x.kcal*x.grams/100;
 function createPlan(version){const day=$('day').value;const seed=[...day].reduce((n,c)=>n+c.charCodeAt(0),0);return {version,lines:templates[(seed+version)%templates.length].map(([meal,name,grams])=>{const f=foods.find(v=>v.name===name);return f?{meal,id:f.id,grams}:null}).filter(Boolean)}}
 function getPlan(){const day=$('day').value;if(!plans[day]||!Array.isArray(plans[day].lines))plans[day]=createPlan(0);return plans[day]}
-function persistPlan(){if(plansUnreadable){$('planStatus').textContent='Önceki menü planları okunamadı; veri kaybını önlemek için kayıt durduruldu.';return}try{if(localStorage.getItem('kalori_restore_pending_v1')!==null)throw Error('Geri yükleme bekliyor');localStorage.setItem(PLAN_KEY,JSON.stringify(plans));$('planStatus').textContent='Bu tarihin menüsü kaydedildi.'}catch{$('planStatus').textContent='Menü kaydedilemedi veya geri yükleme bekliyor. Önceki planlar korunuyor.'}}
+function persistPlan(){if(plansUnreadable){$('planStatus').textContent='Önceki menü planları okunamadı; veri kaybını önlemek için kayıt durduruldu.';return}try{if(localStorage.getItem('kalori_restore_pending_v1')!==null)throw Error('Geri yükleme bekliyor');if(localStorage.getItem(PLAN_KEY)!==plansRaw){$('planStatus').textContent='Menü planları başka sekmede değişti. Kayıtları korumak için sayfayı yeniden aç.';return}const next=JSON.stringify(plans);localStorage.setItem(PLAN_KEY,next);plansRaw=next;$('planStatus').textContent='Bu tarihin menüsü kaydedildi.'}catch{$('planStatus').textContent='Menü kaydedilemedi veya geri yükleme bekliyor. Önceki planlar korunuyor.'}}
 function menu(){const plan=getPlan(),box=$('menu');box.replaceChildren();let total=0;
 for(const meal of order){const lines=plan.lines.map((line,i)=>({...line,i})).filter(line=>line.meal===meal);if(!lines.length)continue;
 const heading=document.createElement('h3');heading.textContent=meal;box.append(heading);let subtotal=0;

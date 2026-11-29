@@ -80,9 +80,10 @@
     const $=id=>document.getElementById(id);
     const KEY='kalori_profile_v1';
     const initial=()=>({nickname:'',mode:'all',diet:'mixed',avoid:'',height:'',weight:'',measurements:[]});
-    let db=initial(),profileUnreadable=false;
+    let db=initial(),profileUnreadable=false,storedRaw=null;
     try {
       const raw=localStorage.getItem(KEY);
+      storedRaw=raw;
       if(raw!==null){
         const stored=JSON.parse(raw);
         if(!stored||typeof stored!=='object'||Array.isArray(stored)||!Array.isArray(stored.measurements)||stored.measurements.length>365)throw Error('Profil okunamadı');
@@ -106,7 +107,9 @@
       if(profileUnreadable){$('status').textContent='Önceki profil okunamadı. Veri kaybını önlemek için kayıt durduruldu.';return false;}
       try {
         if(localStorage.getItem('kalori_restore_pending_v1')!==null)throw Error('Geri yükleme bekliyor');
-        localStorage.setItem(KEY,JSON.stringify(db));
+        if(localStorage.getItem(KEY)!==storedRaw){$('status').textContent='Profil başka sekmede değişti. Kayıtları korumak için sayfayı yeniden aç.';return false;}
+        const next=JSON.stringify(db);
+        localStorage.setItem(KEY,next);storedRaw=next;
         $('status').textContent='Değişikliklerin cihazına kaydedildi.';
         return true;
       } catch {

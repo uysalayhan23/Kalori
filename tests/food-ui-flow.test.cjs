@@ -9,7 +9,7 @@ require('../food-catalog.js');
 const search=require('../food-search.js'),discovery=require('../food-discovery.js');
 class El{
   constructor(){this.value='';this.textContent='';this.children=[];this.events={};this.style={};this.disabled=false;this.open=false;this.className='';}
-  replaceChildren(...next){this.children=next;}
+  replaceChildren(...next){this.children=next;this.replaceCalls=(this.replaceCalls||0)+1;}
   append(...next){this.children.push(...next);}
   addEventListener(type,fn){this.events[type]=fn;}
   click(){return this.events.click?.({preventDefault(){}});}
@@ -40,7 +40,9 @@ assert.equal(get('prevPage').disabled,true);
 assert.equal(get('nextPage').disabled,false);
 get('nextPage').click();
 assert.equal(get('results').children.length,8);
+const categoriesBeforeTyping=get('category').replaceCalls;
 get('search').value='bisküvi';get('search').input();
+assert.equal(get('category').replaceCalls,categoriesBeforeTyping,'typing or paging must not recreate all 13k-food category options');
 assert.equal(fetched,0,'typing does not send a network search');
 assert.equal(get('onlineSearch').disabled,false);
 (async()=>{
@@ -55,6 +57,7 @@ assert.equal(get('onlineSearch').disabled,false);
   assert.equal(saved[0].name,'Bisküvi özel seri');
   assert.equal(add.disabled,true);
   assert.match(get('onlineStatus').textContent,/kaydedildi/);
+  assert.ok(get('category').children.some(option=>option.value==='Paketli market ürünleri'),'adding a new category refreshes category options');
   assert.ok(get('results').children.some(x=>x.children[0]?.children.some(y=>y.textContent?.includes('Bisküvi özel seri'))),'newly saved item appears in local search');
   console.log('PASS: paginated food screen, no network on typing, explicit remote search and safe product-to-library save.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

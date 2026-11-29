@@ -24,6 +24,11 @@ const quota={getItem:()=>null,setItem:()=>{throw Error('Full');}};
 assert.throws(()=>api.save(quota,normalized),/Full/);
 const pending={getItem:key=>key==='kalori_restore_pending_v1'?'pending':null,setItem:()=>{throw Error('must not overwrite during restore');}};
 assert.throws(()=>api.save(pending,normalized),/restore pending/);
+const fullRaw=JSON.stringify(Array.from({length:20000},(_,i)=>({id:'user-'+i,name:'Yiyecek '+i,kcal:100})));
+let wroteOverLimit=false;
+const full={getItem:key=>key===api.STORE_KEY?fullRaw:null,setItem:()=>{wroteOverLimit=true;}};
+assert.throws(()=>api.save(full,normalized),/limit|full|20.?000/i,'library must not exceed its own safe cap');
+assert.equal(wroteOverLimit,false,'over-capacity save must not poison the existing food library');
 (async()=>{
   const found=await api.search('peynirli',async url=>({ok:true,json:async()=>({products:[sample,sample,product('8691234567891','Bilinmeyen',null)]})}));
   assert.equal(found.length,1,'duplicates and records without kcal excluded');

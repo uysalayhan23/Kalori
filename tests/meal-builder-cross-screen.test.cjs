@@ -170,5 +170,12 @@ function open(name,query='',extra={}){
  const busyPlans=open('meal-builder.html');busyPlans.get('refresh').click();
  assert.equal(backing.get('kalori_daily_plans_v1'),validPlans,'plan writes blocked during combined restore');
  backing.delete('kalori_restore_pending_v1');
+ backing.set('kalori_daily_plans_v1',validPlans);
+ const stalePlans=open('meal-builder.html');
+ const latestPlans=JSON.stringify({'2026-11-29':{version:1,lines:[{meal:'Öğle',id:'food-test',grams:180}]}});
+ backing.set('kalori_daily_plans_v1',latestPlans);
+ stalePlans.get('refresh').click();
+ assert.equal(backing.get('kalori_daily_plans_v1'),latestPlans,'stale menu must not discard another tab\'s newer plan');
+ assert.match(stalePlans.get('planStatus').textContent,/değişti|yenile/);
  console.log('PASS: meal-builder selection/grams/save/quota, home delete, history reload, JSON restore, shared storage.');
 })().catch(e=>{console.error(e);process.exitCode=1});
