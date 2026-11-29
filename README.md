@@ -8,6 +8,7 @@ Türkçe, mobil uyumlu, ilk sürümü internet olmadan kullanılabilen beslenme 
 ## Sade mobil arayüz
 - Alt menüde **Bugün, Öğün ekle, Yiyecekler, Takip ve Profil** olmak üzere beş sekme bulunur. Kalori/günlük ana odaktır; **Takip** içinde öğün geçmişi, tansiyon ve isteğe bağlı adet takvimi vardır.
 - Ana sayfa yalnızca gün, öğün, su ve isteğe bağlı enerji özetini öne çıkarır; ayrıntılar açılır bölümlerdedir.
+- Bugün ve geçmiş ekranları bir seferde en fazla **8 öğün kaydı** gösterir; geçmişteki tarihleri uzun açılır liste yerine Android tarih seçicisiyle açabilirsin. Ana sayfadaki geçmiş özeti son 7 kayıtlı günle sınırlıdır, eski veriler saklanmaya devam eder.
 - Öğün eklerken yiyecek adı aranır, miktar ±25 g düğmeleriyle ayarlanır ve kayıt sonrasında günlüğe dönülebilir.
 - Yiyecek araması Türkçe harflerle, kelime sırası ve basit yazım hatalarıyla çalışır; uzun liste yerine 8'er sonuçluk sayfalar gösterilir.
 - Büyük yiyecek kataloğunda her harfte kategori listesinin yeniden hesaplanması engellenmiştir. Birden çok sekmede açık profil, kişisel yiyecek veya menü düzenleyicileri daha yeni kaydı sessizce ezmez.

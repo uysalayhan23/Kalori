@@ -1,0 +1,83 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const journal=require('../journal-data.js');
+const health=require('../health-records.js');
+const backup=require('../full-backup.js');
+
+const root=path.join(__dirname,'..');
+const page=name=>fs.readFileSync(path.join(root,name),'utf8');
+const script=html=>[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1])
+  .find(source=>source.includes('KaloriJournal.read(localStorage)'));
+const homeHTML=page('index.html'),historyHTML=page('history.html');
+assert.ok(homeHTML.indexOf('id="waterAdd"')<homeHTML.indexOf('id="entries"'),'one-tap water controls stay above lengthy meal lists');
+const localDate=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const today=localDate(new Date());
+const longDay=Array.from({length:25},(_,i)=>({id:'meal-'+i,day:today,food:'Yiyecek '+i,meal:'Öğle',time:String(10+Math.floor(i/60)).padStart(2,'0')+':'+String(i%60).padStart(2,'0'),kcal:100}));
+const priorDays=Array.from({length:80},(_,i)=>{const d=new Date();d.setDate(d.getDate()-i-1);
+  return {id:'past-'+i,day:localDate(d),food:'Eski öğün',meal:'Kahvaltı',time:'09:00',kcal:90};});
+const original={entries:[...longDay,...priorDays],water:{}};
+
+class Element{
+  constructor(){this.value='';this.textContent='';this.children=[];this.events={};this.style={};this.hidden=false;this.files=[];this.focused=false;}
+  append(...items){this.children.push(...items)}
+  replaceChildren(...items){this.children=items;this.replaceCalls=(this.replaceCalls||0)+1}
+  addEventListener(name,handler){this.events[name]=handler}
+  click(){return this.events.click?.({preventDefault(){}})}
+  focus(){this.focused=true}
+  scrollIntoView(){}
+  setAttribute(){}
+  reset(){}
+  get childNodes(){return this.children}
+  get childElementCount(){return this.children.length}
+}
+function mount(html){
+  const elements=new Map(),get=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id)};
+  const map=new Map([[journal.KEY,JSON.stringify(original)]]);
+  const localStorage={getItem:key=>map.get(key)??null,setItem:(key,value)=>map.set(key,value),removeItem:key=>map.delete(key)};
+  const ctx={document:{getElementById:get,createElement:()=>new Element()},localStorage,
+    KaloriJournal:journal,KaloriHealthRecords:health,KaloriFullBackup:backup,
+    KaloriFoodPackaged:[],KaloriPackagedFoods:[],KaloriFoodQuality:{warning:()=>null},
+    Date,Math,Number,String,Map,Set,JSON,console,confirm:()=>true,
+    Option:class{constructor(text,value){this.text=text;this.value=value}},
+    addEventListener:()=>{},crypto:{randomUUID:()=> 'test'},setTimeout:()=>{}};
+  ctx.globalThis=ctx;
+  vm.runInNewContext(script(html),ctx,{timeout:2500});
+  return {get,map,localStorage};
+}
+
+// One day may contain many individual foods; show eight per page, never an endless feed.
+const home=mount(homeHTML);
+assert.equal(home.get('count').textContent,25,'daily summary counts ALL records');
+assert.equal(home.get('entries').children.length,8,'home shows at most eight records');
+assert.equal(home.get('journalPageInfo').textContent,'1 / 4');
+const insightsDraws=home.get('history').replaceCalls;
+home.get('journalNextPage').click();
+assert.equal(home.get('journalPageInfo').textContent,'2 / 4');
+assert.equal(home.get('entries').children.length,8);
+assert.equal(home.get('history').replaceCalls,insightsDraws,'paging a long day must not recompute every historical summary');
+for(let i=0;i<2;i++)home.get('journalNextPage').click();
+assert.equal(home.get('entries').children.length,1,'last home page shows only remaining records');
+assert.equal(home.get('journalNextPage').disabled,true);
+home.get('prevDay').click();
+assert.equal(home.get('journalPageInfo').textContent,'1 / 1','changing date resets pagination');
+assert.equal(home.get('journalPager').hidden,true,'no useless pager for single meal');
+assert.ok(home.get('history').children.length<=8,'collapsed home insights cannot render sixty days of paragraphs');
+
+// Native date input allows every historical day without thousands of dropdown options.
+assert.match(historyHTML,/<input[^>]*id="day"[^>]*type="date"/);
+const history=mount(historyHTML);
+assert.equal(history.get('day').value,today);
+assert.equal(history.get('entries').children.length,8);
+assert.equal(history.get('historyPageInfo').textContent,'1 / 4');
+history.get('historyNextPage').click();
+assert.equal(history.get('historyPageInfo').textContent,'2 / 4');
+for(let i=0;i<2;i++)history.get('historyNextPage').click();
+assert.equal(history.get('entries').children.length,1);
+assert.equal(history.get('historyNextPage').disabled,true);
+history.get('day').value=priorDays[0].day;history.get('day').events.change();
+assert.equal(history.get('historyPageInfo').textContent,'1 / 1','history resets to first page after selecting date');
+assert.equal(history.get('historyPager').hidden,true);
+assert.equal(history.get('entries').children.length,1);
+console.log('PASS: home/history capped at 8 entries, 25-entry paging, date switching, native calendar and compact insights for long histories.');
