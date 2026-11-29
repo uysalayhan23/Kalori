@@ -10,6 +10,23 @@
   let nutrientData;
   const hasNumber=n=>typeof n==='number'&&Number.isFinite(n);
   const format=n=>hasNumber(n)?n.toLocaleString('tr-TR',{maximumFractionDigits:2}):'bilinmiyor';
+  const unspecifiedPortion=label=>/^(?:quantity|amount) not specified$/i.test(String(label||'').trim());
+  // Explain only unambiguous USDA measure names. Keep the *original English*
+  // label beside every translation; a US cup is never a Turkish drinking glass
+  // and no source mass is converted to a guessed milliliter volume.
+  function portionLabel(portion,food){
+    const original=String(portion?.label||'').trim();
+    if(!original||!/^USDA (?:FNDDS|SR Legacy) /.test(String(food?.source||'')))return original;
+    if(unspecifiedPortion(original))return 'Kaynakta miktar belirtilmemiş ('+original+')';
+    let translated='';let m;
+    if((m=original.match(/^(\d+(?:[.,]\d+)?(?:\/\d+)?) cups?$/i)))translated=m[1]+' ABD ölçü kabı';
+    else if((m=original.match(/^(\d+(?:[.,]\d+)?) cans? \((\d+(?:[.,]\d+)?) fl oz\)$/i)))translated=m[1]+' kutu ('+m[2]+' sıvı ons)';
+    else if((m=original.match(/^(\d+(?:[.,]\d+)?) large eggs?$/i)))translated=m[1]+' büyük yumurta';
+    else if((m=original.match(/^(\d+(?:[.,]\d+)?) pieces?$/i)))translated=m[1]+' parça';
+    else if((m=original.match(/^(\d+(?:[.,]\d+)?) rolls?$/i)))translated=m[1]+' rulo';
+    else if((m=original.match(/^(\d+(?:[.,]\d+)?) fl oz$/i)))translated=m[1]+' sıvı ons';
+    return translated?translated+' (kaynak: '+original+')':original;
+  }
   const describe=f=>{
     const metrics=[['Protein',f.protein,'g'],['Karbonhidrat',f.carbs,'g'],['Yağ',f.fat,'g'],['Lif',f.fiber,'g'],['Şeker',f.sugars,'g'],['Sodyum',f.sodium,'mg']];
     return metrics.filter(([,v])=>hasNumber(v)).map(([k,v,u])=>k+' '+format(v)+' '+u).join(' · ');
@@ -31,16 +48,19 @@
         'Sıvı ürünün 100 g / 100 ml temeli doğrulanmadı; enerji ve porsiyon hesabı yapılamaz. Etiketi kontrol et.'):
         'Tüm değerler 100 gram içindir. Porsiyon gramları kaynak veriden alınmıştır.';
       content.append(title);
-      const validPortions=Array.isArray(f.portions)?f.portions.filter(portion=>hasNumber(portion.grams)&&portion.grams>0):[];
+      const validPortions=Array.isArray(f.portions)?f.portions.filter(portion=>hasNumber(portion.grams)&&portion.grams>0&&typeof portion.label==='string'&&portion.label.trim()):[];
       if(validPortions.length){
         const heading=document.createElement('strong');heading.textContent='Kaynakta belirtilen porsiyonlar';content.append(heading);
         const portions=document.createElement('div');portions.className='kh-source-portions';
         const remaining=document.createElement('div');remaining.className='kh-source-portions';
         for(const [i,portion] of validPortions.entries()){
-          const link=document.createElement('a');link.className='kh-source-portion';
-          link.href='meal-builder.html?foodId='+encodeURIComponent(f.id)+'&grams='+encodeURIComponent(portion.grams);
-          link.textContent=portion.label+' · '+format(portion.grams)+' g'+(hasNumber(f.kcal)?' · '+format(f.kcal*portion.grams/100)+' kcal':'');
-          (i<6?portions:remaining).append(link);
+          const actionable=!liquid&&!unspecifiedPortion(portion.label)&&portion.grams<=10000;
+          const item=document.createElement(actionable?'a':'p');item.className='kh-source-portion'+(actionable?'':' kh-source-portion-readonly');
+          if(actionable)item.href='meal-builder.html?foodId='+encodeURIComponent(f.id)+'&grams='+encodeURIComponent(portion.grams);
+          item.textContent=portionLabel(portion,f)+' · '+format(portion.grams)+' g'+
+            (actionable&&hasNumber(f.kcal)?' · '+format(f.kcal*portion.grams/100)+' kcal':'')+
+            (actionable?'':' · Kaynak kaydı; doğrudan seçilemez');
+          (i<6?portions:remaining).append(item);
         }
         content.append(portions);
         if(validPortions.length>6){
@@ -82,6 +102,6 @@
     });
     return box;
   }
-  root.KaloriFoodNutrition=Object.freeze({details,describe,format});
+  root.KaloriFoodNutrition=Object.freeze({details,describe,format,portionLabel});
   if(typeof module==='object'&&module.exports)module.exports=root.KaloriFoodNutrition;
 })(globalThis);

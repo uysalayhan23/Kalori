@@ -22,6 +22,13 @@ const context={document,fetch:async url=>{
 vm.runInNewContext(source,context,{timeout:2000});
 const nutrition=context.KaloriFoodNutrition;
 const row={id:'usda-2705385',fdcId:2705385,name:'Milk, whole',source:'USDA FNDDS 2021-2023',sourceReference:'https://fdc.nal.usda.gov/food-details/2705385/nutrients',kcal:61,protein:3.27,portions:[{label:'1 cup',grams:244}]};
+assert.match(nutrition.portionLabel(row.portions[0],row),/ABD ölçü kabı.*1 cup/,'USDA cup is explained in Turkish without becoming a Turkish drinking glass');
+assert.match(nutrition.portionLabel({label:'1 large egg',grams:50},row),/büyük yumurta.*1 large egg/);
+const sourceCan={label:'1 can (12 fl oz)',grams:372};
+assert.match(nutrition.portionLabel(sourceCan,row),/kutu.*12 sıvı ons.*1 can \(12 fl oz\)/,'source fluid ounces are explained but never converted to guessed ml');
+assert.doesNotMatch(nutrition.portionLabel(sourceCan,row),/\bml\b/i,'source liquid mass cannot be presented as a guessed ml volume');
+assert.match(nutrition.portionLabel({label:'1/2 cup',grams:128},row),/1\/2 ABD ölçü kabı.*1\/2 cup/,'fractional source cup must stay an exact fraction, not a guessed household volume');
+assert.equal(nutrition.portionLabel(sourceCan,{source:'user'}),sourceCan.label,'personal portion names stay untouched');
 const walk=(element,tag)=>[...(element.tagName===tag?[element]:[]),...element.children.flatMap(child=>walk(child,tag))];
 (async()=>{
   const card=nutrition.details(row);
@@ -36,6 +43,7 @@ const walk=(element,tag)=>[...(element.tagName===tag?[element]:[]),...element.ch
   assert.equal(walk(card,'tr').length,2,'known numeric measures render, null is not silently zero');
   assert.ok(walk(card,'p').some(p=>p.textContent.includes('2 ölçüm')));
   assert.ok(walk(card,'a').some(a=>a.href==='meal-builder.html?foodId=usda-2705385&grams=244'));
+  assert.ok(walk(card,'a').some(a=>/ABD ölçü kabı.*1 cup.*244 g/.test(a.textContent)),'source detail links include Turkish guidance, original USDA quantity and exact mass');
   await card.toggle(false);await card.toggle(true);
   assert.equal(requested,2,'successful nutrient load is cached');
   assert.equal(walk(card,'tr').length,2,'reopening does not append duplicated measurements');
@@ -52,6 +60,22 @@ const walk=(element,tag)=>[...(element.tagName===tag?[element]:[]),...element.ch
   assert.equal(expanded.open,false,'long list starts collapsed to avoid endless mobile scroll');
   assert.match(walk(expanded,'summary')[0]?.textContent||'',/10/);
   assert.equal(walk(longPortions,'a').length,17,'all 16 sourced portions must stay available, not discarded');
+
+  const originalPortions=[{label:'Quantity not specified',grams:255},{label:'1 cup',grams:255}];
+  const mixed={...row,portions:originalPortions};const preserved=JSON.stringify(mixed);
+  const ambiguity=nutrition.details(mixed);await ambiguity.toggle(true);
+  assert.equal(walk(ambiguity,'a').filter(a=>a.href?.includes('meal-builder.html')).length,1,'unquantified source entry must not be a one-tap meal action');
+  assert.ok(walk(ambiguity,'p').some(p=>/Quantity not specified.*255 g/.test(p.textContent)),'source label and original grams remain visible but read-only');
+  assert.equal(JSON.stringify(mixed),preserved,'source portions and weights must remain unchanged');
+
+  const uncertainDrink={id:'off-juice',name:'Meyve suyu',source:'Open Food Facts',quantity:'500 ml',kcal:45,portions:[{label:'1 bottle',grams:500}]};
+  const offDetail=nutrition.details(uncertainDrink);await offDetail.toggle(true);
+  assert.equal(walk(offDetail,'a').filter(a=>a.href?.includes('meal-builder.html')).length,0,'unverified OFF gram mass cannot be offered as a liquid ml portion');
+  assert.ok(walk(offDetail,'p').some(p=>/1 bottle.*500 g/.test(p.textContent)),'OFF original gram mass stays visible for reference');
+  assert.ok(walk(offDetail,'p').every(p=>!p.textContent.includes('225 kcal')),'unknown mass/volume nutrition cannot become a fabricated portion calorie');
+  const oversized=nutrition.details({...row,portions:[{label:'1 source package',grams:10001}]});await oversized.toggle(true);
+  assert.equal(walk(oversized,'a').filter(a=>a.href?.includes('meal-builder.html')).length,0,'source packages larger than the meal entry limit cannot be directly added');
+  assert.ok(walk(oversized,'p').some(p=>/1 source package.*10\.001 g/.test(p.textContent)),'oversized source mass stays visible without truncation or conversion');
 
   const unsafe=nutrition.details({id:'user-1',name:'Ev yemeği',source:'user',kcal:120,sourceReference:'javascript:alert(1)',portions:[]});
   await unsafe.toggle(true);

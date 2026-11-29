@@ -93,6 +93,11 @@ remove.click();
 assert.match(builder.get('message').textContent,/öğünden çıkarıldı/,'removal is announced');
 
 const css=source('kalori-ui.css');
+assert.match(source('meal-builder.html'),/id="portionPreset"[^>]*aria-describedby="portionSource"/,'screen reader must hear source/portion warnings with the picker');
+assert.match(css,/\.kh-source-portions\{[^}]*max-height:none;overflow:visible/,'portion details should not hide a second nested scroll on narrow phones');
+assert.match(css,/\.kh-source-portions \.kh-source-portion\{[^}]*min-height:48px/,'source portion tap actions must be at least 48 px tall');
+assert.match(css,/\.kh-nutrient-details>summary\{[^}]*min-height:44px/,'source detail heading must be keyboard/touch reachable');
+assert.match(css,/#portionRow select\{[^}]*min-height:48px/,'native portion picker needs a 48 px touch target');
 assert.match(css,/@media\(max-width:420px\)/,'narrow phone-specific layout required');
 assert.match(css,/\.kh-food-add\{[^}]*min-height:44px/,'food add target must reach 44px');
 assert.match(css,/\.kh-item-actions summary\{[^}]*min-height:44px/,'actions must reach 44px');

@@ -216,11 +216,13 @@ summary:focus-visible{outline:3px solid #76a1ff;outline-offset:4px;border-radius
 .kh-food-add{display:inline-flex;align-items:center;min-height:44px;margin-top:6px;padding:7px 10px;border-radius:11px;background:#e8f5ec;color:#176b4c;text-decoration:none;font-size:.81rem;font-weight:750}
 .kh-food-macros{color:#59677f}
 .kh-nutrient-details{max-width:min(78vw,520px);margin-top:10px;border-top:1px solid #e8edf6;padding-top:8px}
-.kh-nutrient-details>summary{cursor:pointer;color:#2d60c0;font-size:.81rem;font-weight:750;padding:8px 0;min-height:36px}
+.kh-nutrient-details>summary{cursor:pointer;color:#2d60c0;font-size:.81rem;font-weight:750;padding:10px 0;min-height:44px}
 .kh-nutrient-content{font-size:.78rem;max-width:100%;overflow-wrap:anywhere}
 .kh-nutrient-content a{display:inline-block;color:#2559bd;max-width:100%;overflow-wrap:anywhere;margin-top:9px}
-.kh-source-portions{display:grid;grid-template-columns:1fr;gap:5px;max-height:190px;overflow:auto;padding-right:5px;margin:9px 0}
-.kh-source-portions .kh-source-portion{background:#edf4ff;padding:9px 10px;border-radius:10px;min-height:44px;margin:0;text-decoration:none}
+.kh-source-portions{display:grid;grid-template-columns:1fr;gap:6px;max-height:none;overflow:visible;padding-right:0;margin:9px 0}
+.kh-source-portions .kh-source-portion{display:block;background:#edf4ff;padding:11px 12px;border-radius:10px;min-height:48px;margin:0;text-decoration:none;line-height:1.4;overflow-wrap:anywhere}
+.kh-source-portions .kh-source-portion-readonly{background:#f5f6f9;color:#526078;border:1px solid #dee4ee;cursor:default}
+.kh-source-portions .kh-source-portion:focus-visible{outline:3px solid #76a1ff;outline-offset:2px}
 .kh-nutrient-scroll{max-height:220px;overflow:auto;margin-top:6px;border:1px solid #e1e8f4;border-radius:10px}
 .kh-nutrient-table{border-collapse:collapse;width:100%;font-size:.78rem}
 .kh-nutrient-table tr:not(:last-child){border-bottom:1px solid #e9edf3}
@@ -228,6 +230,7 @@ summary:focus-visible{outline:3px solid #76a1ff;outline-offset:4px;border-radius
 .kh-nutrient-table td{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:650}
 #portionRow[hidden]{display:none!important}
 #portionRow{border-radius:14px;background:#f4f7ff;padding:10px 12px;margin:5px 0}
+#portionRow select{min-height:48px;max-width:100%}
 #portionSource{font-size:.75rem;margin:5px 0 0}
 .kh-filter-details{margin-top:13px;padding:10px 0;border-bottom:1px solid var(--kh-border)}
 .kh-filter-details>summary{color:#315fc7;font-size:.88rem;font-weight:700;cursor:pointer;min-height:38px;padding:6px 0}

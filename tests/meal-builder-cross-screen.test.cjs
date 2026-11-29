@@ -4,6 +4,7 @@ const path=require('node:path');
 const vm=require('node:vm');
 const journal=require('../journal-data.js');
 const foodSearch=require('../food-search.js');
+const nutrition=require('../food-nutrition-ui.js');
 const health=require('../health-records.js');
 const backupModule=require('../full-backup.js');
 const pages=Object.fromEntries(['meal-builder.html','index.html','history.html'].map(n=>[n,fs.readFileSync(path.join(__dirname,'..',n),'utf8')]));
@@ -32,7 +33,7 @@ assert.ok(egg,'shipped food catalog must include boiled egg');
 function open(name,query='',extra={}){
  const map=new Map(),get=id=>{if(!map.has(id))map.set(id,new Element());return map.get(id)};
  const doc={getElementById:get,createElement:()=>new Element()};
- const ctx={document:doc,localStorage:extra.storage||storage,KaloriJournal:journal,KaloriHealthRecords:health,KaloriFullBackup:backupModule,KaloriFoodSearch:foodSearch,KaloriFoodCatalog:{foods:[food,accented,egg]},KaloriPackagedFoods:extra.packaged||[],KaloriUSDAFoods:{foods:extra.usda||[]},KaloriFoodQuality:extra.quality||{warning:()=>null,blocksGrams:()=>false},
+ const ctx={document:doc,localStorage:extra.storage||storage,KaloriJournal:journal,KaloriHealthRecords:health,KaloriFullBackup:backupModule,KaloriFoodSearch:foodSearch,KaloriFoodNutrition:nutrition,KaloriFoodCatalog:{foods:[food,accented,egg]},KaloriPackagedFoods:extra.packaged||[],KaloriUSDAFoods:{foods:extra.usda||[]},KaloriFoodQuality:extra.quality||{warning:()=>null,blocksGrams:()=>false},
   Date,Math,Number,String,Map,Set,URLSearchParams,location:{search:query},Option:class{constructor(text,value){this.text=text;this.value=value}},
   confirm:()=>true,crypto:{randomUUID:()=> 'home-generated'},setTimeout:()=>{},console};
  ctx.globalThis=ctx;
@@ -55,6 +56,7 @@ function open(name,query='',extra={}){
  assert.equal(colaBuilder.get('portionRow').hidden,false,'real bottle/can portion choices are available');
  assert.ok(!colaBuilder.get('portionPreset').children.some(p=>/Quantity not specified/.test(p.text)),'unspecified quantity labels must not be offered as meaningful portions');
  assert.ok(colaBuilder.get('portionPreset').children.some(p=>/1 can \(12 fl oz\)/.test(p.text)),'real source can portion must remain selectable');
+ assert.ok(colaBuilder.get('portionPreset').children.some(p=>/1 kutu.*1 can \(12 fl oz\).*372 g/.test(p.text)),'a real can must read naturally in Turkish while preserving fl oz and 372 g');
  assert.match(colaBuilder.get('portionSource').textContent,/USDA/,'real portion source appears beside selector');
  colaBuilder.get('portionPreset').value='372';colaBuilder.get('portionPreset').events.change();
  assert.equal(colaBuilder.get('grams').value,'372','USDA can mass is explicit grams, not invented ml');
@@ -74,7 +76,8 @@ function open(name,query='',extra={}){
  assert.equal(soupBuilder.get('food').value,sourcedSoup.id,'source selection does not silently choose the seed estimate');
  assert.match(soupBuilder.get('food').children.find(option=>option.value===sourcedSoup.id).text,/Mercimek çorbası.*Soup, lentil.*USDA/,'select keeps readable bilingual provenance');
  assert.equal(soupBuilder.get('grams').value,'','the search quantity never invents a cup or bowl gram conversion');
- assert.ok(soupBuilder.get('portionPreset').children.some(option=>/1 cup · 255 g/.test(option.text)),'source cup remains an explicit selectable 255 g portion');
+ assert.ok(soupBuilder.get('portionPreset').children.some(option=>/1 cup.*255 g/.test(option.text)),'source cup remains an explicit selectable 255 g portion');
+ assert.ok(soupBuilder.get('portionPreset').children.some(option=>/ABD ölçü kabı.*1 cup.*255 g/.test(option.text)),'source cup is explained without assuming a Turkish household glass');
  soupBuilder.get('portionPreset').value='255';soupBuilder.get('portionPreset').events.change();
  assert.equal(soupBuilder.get('grams').value,'255');
  soupBuilder.get('add').click();assert.match(soupBuilder.get('total').textContent,/153\.0 kcal/,'verified portion mass multiplies source 60 kcal/100g');
