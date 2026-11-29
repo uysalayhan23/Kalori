@@ -1,0 +1,61 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const api=require('../health-records.js');
+const code=fs.readFileSync(path.join(__dirname,'../health-ui.js'),'utf8');
+function screen(kind){
+  const values=new Map(),nodes=new Map(),printed=[];
+  const storage={getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>values.set(k,v)};
+  function element(tag){
+    return {tag,children:[],listeners:{},style:{},hidden:false,value:'',textContent:'',className:'',
+      addEventListener(event,fn){this.listeners[event]=fn;},
+      dispatch(event,extra={}){assert.ok(this.listeners[event],tag+' missing '+event);this.listeners[event]({preventDefault(){},...extra});},
+      replaceChildren(...children){this.children=children;},
+      append(...children){this.children.push(...children);},appendChild(child){this.children.push(child);},
+      setAttribute(){},scrollIntoView(){},focus(){},reset(){for(const node of nodes.values())if(node!==this&&node.value!==undefined)node.value='';}
+    };
+  }
+  for(const id of ['recordForm','records','status','day','time','sys','dia','pulse','note','start','end','flow','save','cancel','count','from','to','clearFilter','print','prevPage','nextPage','pageInfo'])nodes.set(id,element(id));
+  const document={body:{dataset:{kaloriKind:kind},appendChild(){}},getElementById:id=>nodes.get(id),createElement:element};
+  const window={addEventListener(){}};
+  const bridge={printReport:(html,title)=>printed.push({html,title})};
+  const context={document,window,localStorage:storage,KaloriHealthRecords:api,KaloriAndroid:bridge,confirm:()=>true,
+    Date,Math,setTimeout:()=>{},globalThis:null};
+  context.globalThis=context;
+  vm.runInNewContext(code,context,{timeout:1000});
+  return {nodes,printed,storage,click:id=>nodes.get(id).dispatch('click'),change:id=>nodes.get(id).dispatch('change'),
+    submit:()=>nodes.get('recordForm').dispatch('submit'),get:id=>nodes.get(id)};
+}
+{
+  const s=screen('bp');
+  s.get('day').value='2026-11-29';s.get('time').value='09:30';s.get('sys').value='120';s.get('dia').value='80';s.get('pulse').value='70';s.get('note').value='Evde';
+  s.get('sys').value='70';s.submit();
+  assert.equal(api.read(s.storage,'bp').records.length,0,'invalid blood pressure is rejected');
+  s.get('sys').value='120';
+  s.submit();
+  assert.equal(api.read(s.storage,'bp').records.length,1);
+  assert.equal(s.get('count').textContent,'1 / 1 kayıt');
+  assert.equal(s.get('status').textContent,'Kayıt kaydedildi.');
+  s.click('print');assert.equal(s.printed.length,1);assert.match(s.printed[0].html,/Evde/);
+  const first=s.get('records').children[0];first.children[1].children[0].dispatch('click');
+  assert.equal(s.get('sys').value,120);
+  s.get('sys').value='125';s.submit();
+  assert.equal(api.read(s.storage,'bp').records.length,1,'edit should not duplicate');
+  assert.equal(api.read(s.storage,'bp').records[0].sys,125);
+  s.get('from').value='2026-12-01';s.change('from');assert.equal(s.get('count').textContent,'0 / 1 kayıt');
+  s.click('clearFilter');assert.equal(s.get('count').textContent,'1 / 1 kayıt');
+  s.get('records').children[0].children[1].children[1].dispatch('click');
+  assert.equal(api.read(s.storage,'bp').records.length,0);
+  assert.equal(s.get('print').disabled,true);
+}
+{
+  const s=screen('period');
+  s.get('start').value='2026-11-24';s.get('end').value='2026-11-28';s.get('flow').value='Orta';s.get('note').value='Günlük';
+  s.submit();
+  assert.equal(api.read(s.storage,'period').records.length,1);
+  assert.match(s.get('records').children[0].children[0].children[1].textContent,/5 gün/);
+  s.click('print');assert.match(s.printed[0].html,/Adet takvimi kayıtlarım/);
+  s.click('clearFilter');
+}
+console.log('PASS: simulated blood pressure/period UI form saves, edits, deletes, date filters and Android PDF bridge.');

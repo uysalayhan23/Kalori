@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Kalori · Adet Takvimi</title><meta name="theme-color" content="#3569e8">
+  <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="kalori-ui.css">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+</head>
+<body data-kalori-kind="period">
+  <header class="kh-header"><a class="kh-back-link" href="tracking.html">← Takip</a><span class="kh-eyebrow">KALORİ · KİŞİSEL TAKVİMİM</span><h1>Adet takvimi</h1><p>Günlerini kaydet, geçmişini tek ekrandan gör.</p></header>
+  <main class="kh-health">
+    <section class="card">
+      <h2>Adet dönemi ekle</h2>
+      <form id="recordForm" autocomplete="off">
+        <div class="grid"><div><label for="start">Başlangıç günü</label><input id="start" type="date" required></div><div><label for="end">Bitiş günü (isteğe bağlı)</label><input id="end" type="date"></div></div>
+        <label for="flow">Yoğunluk (isteğe bağlı)</label>
+        <select id="flow"><option value="">Belirtmek istemiyorum</option><option>Hafif</option><option>Orta</option><option>Yoğun</option></select>
+        <label for="note">Kişisel not (isteğe bağlı)</label><textarea id="note" maxlength="500" rows="2" placeholder="Örn. ağrı, şişkinlik, genel his"></textarea>
+        <div class="kh-form-actions"><button id="save" type="submit">Günleri kaydet</button><button id="cancel" type="button" class="secondary" hidden>Düzenlemeyi bırak</button></div>
+      </form>
+      <p id="status" role="status" aria-live="polite"></p>
+    </section>
+    <section class="card">
+      <div class="kh-card-heading"><h2>Geçmiş dönemlerim</h2><span class="kh-count" id="count">0 kayıt</span></div>
+      <details class="kh-inline-details"><summary>Tarih aralığını seç</summary><div class="grid"><div><label for="from">Başlangıç</label><input id="from" type="date"></div><div><label for="to">Bitiş</label><input id="to" type="date"></div></div><button id="clearFilter" type="button" class="secondary">Filtreyi temizle</button></details>
+      <div id="records" class="kh-records" aria-live="polite"></div>
+      <div class="kh-pager"><button id="prevPage" class="secondary" type="button">← Önceki</button><span id="pageInfo" aria-live="polite">1 / 1</span><button id="nextPage" class="secondary" type="button">Sonraki →</button></div>
+      <button id="print" type="button" class="kh-print-button">PDF olarak kaydet</button>
+      <p class="muted">PDF tüm dönemlerini içerir. Bu kişisel bilgileri içeren dosyayı güvenli bir yerde sakla.</p>
+    </section>
+    <p class="muted kh-health-footnote">Yalnızca kayıt tutar; yumurtlama, gebelik olasılığı veya sonraki adet tarihini tahmin etmez. Tıbbi değerlendirme değildir.</p>
+  </main>
+  <script src="health-records.js"></script><script src="health-ui.js"></script><script src="kalori-nav.js"></script>
+  <script>if('serviceWorker' in navigator&&location.protocol!=='file:'&&location.hostname!=='appassets.androidplatform.net'){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}))}</script>
+</body>
+</html>

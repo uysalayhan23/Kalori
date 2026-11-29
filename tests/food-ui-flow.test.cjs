@@ -1,0 +1,60 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const source=fs.readFileSync(path.join(__dirname,'../foods.html'),'utf8');
+const script=[...source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>s.includes('kalori_food_library_v1'));
+assert.ok(script);
+require('../food-catalog.js');
+const search=require('../food-search.js'),discovery=require('../food-discovery.js');
+class El{
+  constructor(){this.value='';this.textContent='';this.children=[];this.events={};this.style={};this.disabled=false;this.open=false;this.className='';}
+  replaceChildren(...next){this.children=next;}
+  append(...next){this.children.push(...next);}
+  addEventListener(type,fn){this.events[type]=fn;}
+  click(){return this.events.click?.({preventDefault(){}});}
+  input(){return this.events.input?.({preventDefault(){}});}
+  focus(){}scrollIntoView(){}setAttribute(){}reset(){}
+}
+const store=new Map();
+const storage={getItem:key=>store.get(key)??null,setItem:(key,v)=>store.set(key,v)};
+const elements=new Map(),get=id=>{if(!elements.has(id))elements.set(id,new El());return elements.get(id);};
+let fetched=0;
+const sample={code:'8691234567890',product_name_tr:'Bisküvi özel seri',brands:'Örnek',quantity:'90 g',nutriments:{'energy-kcal_100g':410}};
+const ctx={
+  document:{getElementById:get,createElement:()=>new El()},localStorage:storage,
+  KaloriFoodCatalog:globalThis.KaloriFoodCatalog,KaloriPackagedFoods:[],
+  KaloriFoodQuality:{blocksGrams:()=>false,warning:()=>''},
+  KaloriFoodSearch:search,KaloriFoodDiscovery:discovery,
+  Option:class{constructor(text,value){this.text=text;this.value=value;}},
+  fetch:async()=>{fetched++;return {ok:true,json:async()=>({products:[sample]})};},
+  AbortController:class{constructor(){this.signal={};}abort(){}},
+  setTimeout:()=>1,clearTimeout:()=>{},
+  Date,Math,JSON,URLSearchParams,Number,String,Set,console,confirm:()=>true,
+  location:{search:''},globalThis:null
+};ctx.globalThis=ctx;
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../food-nutrition-ui.js'),'utf8'),ctx,{timeout:2000});
+vm.runInNewContext(script,ctx,{timeout:2000});
+assert.equal(get('results').children.length,8,'list must stop at eight per page');
+assert.equal(get('prevPage').disabled,true);
+assert.equal(get('nextPage').disabled,false);
+get('nextPage').click();
+assert.equal(get('results').children.length,8);
+get('search').value='bisküvi';get('search').input();
+assert.equal(fetched,0,'typing does not send a network search');
+assert.equal(get('onlineSearch').disabled,false);
+(async()=>{
+  await get('onlineSearch').click();
+  assert.equal(fetched,1,'explicit online button triggers exactly one search');
+  const result=get('onlineResults').children[0];
+  assert.ok(result,'online product visible');
+  const add=result.children.find(x=>x.textContent==='Yiyeceklerime ekle');
+  add.click();
+  const saved=JSON.parse(storage.getItem(discovery.STORE_KEY));
+  assert.equal(saved.length,1);
+  assert.equal(saved[0].name,'Bisküvi özel seri');
+  assert.equal(add.disabled,true);
+  assert.match(get('onlineStatus').textContent,/kaydedildi/);
+  assert.ok(get('results').children.some(x=>x.children[0]?.children.some(y=>y.textContent?.includes('Bisküvi özel seri'))),'newly saved item appears in local search');
+  console.log('PASS: paginated food screen, no network on typing, explicit remote search and safe product-to-library save.');
+})().catch(error=>{console.error(error);process.exitCode=1;});

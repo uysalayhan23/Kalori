@@ -1,0 +1,63 @@
+/* User-initiated Open Food Facts product lookup. No automatic search-as-you-type. */
+(function(root){
+  'use strict';
+  const STORE_KEY='kalori_food_library_v1';
+  const ENDPOINT='https://world.openfoodfacts.org/cgi/search.pl';
+  const FIELDS='code,product_name,product_name_tr,brands,nutriments,quantity,stores';
+  function url(query){
+    const q=String(query??'').trim();
+    if(q.length<3||q.length>80)throw Error('Arama 3–80 karakter olmalı.');
+    const params=new URLSearchParams({search_terms:q,search_simple:'1',action:'process',json:'1',page_size:'20',fields:FIELDS});
+    return ENDPOINT+'?'+params.toString();
+  }
+  function numeric(value,max){
+    if(value===null||value===undefined||value==='')return null;
+    const n=Number(value);
+    return Number.isFinite(n)&&n>=0&&n<=max?n:null;
+  }
+  function normalize(product){
+    if(!product||typeof product!=='object')return null;
+    const code=String(product.code||'').trim();
+    if(!/^\d{8,14}$/.test(code))return null;
+    const name=String(product.product_name_tr||product.product_name||'').trim();
+    const energy=numeric(product.nutriments?.['energy-kcal_100g'],900);
+    if(!name||energy===null)return null;
+    const nutrients=product.nutriments;
+    return {
+      id:'user-off-'+code,barcode:code,name:name.slice(0,120),
+      brand:String(product.brands||'').split(',')[0].trim().slice(0,80),store:'',
+      category:'Paketli market ürünleri',kcal:energy,
+      protein:numeric(nutrients.proteins_100g,100),carbs:numeric(nutrients.carbohydrates_100g,100),fat:numeric(nutrients.fat_100g,100),
+      quantity:String(product.quantity||'').slice(0,80),
+      source:'Open Food Facts',verification:'community_reported',
+      sourceReference:'https://world.openfoodfacts.org/product/'+code,
+      notes:'Topluluk kaydı. Besin değerlerini ambalajla karşılaştır.'
+    };
+  }
+  async function search(query,fetchFn,signal){
+    const address=url(query);
+    const result=await fetchFn(address,{method:'GET',headers:{Accept:'application/json'},signal});
+    if(!result.ok)throw Error('Search HTTP '+result.status);
+    const body=await result.json();
+    if(!body||!Array.isArray(body.products))throw Error('Unexpected product response');
+    const unique=new Set();
+    return body.products.map(normalize).filter(item=>{
+      if(!item||unique.has(item.barcode))return false;
+      unique.add(item.barcode);return true;
+    }).slice(0,20);
+  }
+  function save(storage,product){
+    if(!product||!/^user-off-\d{8,14}$/.test(product.id)||product.id!=='user-off-'+product.barcode||
+      typeof product.name!=='string'||!product.name||numeric(product.kcal,900)===null)throw Error('Invalid food');
+    const raw=storage.getItem(STORE_KEY);
+    const existing=raw===null?[]:JSON.parse(raw);
+    if(!Array.isArray(existing)||existing.length>20000)throw Error('Food library unreadable');
+    const next=existing.filter(item=>item&&item.id!==product.id&&item.barcode!==product.barcode);
+    next.push(product);
+    storage.setItem(STORE_KEY,JSON.stringify(next));
+    return next;
+  }
+  const api=Object.freeze({url,numeric,normalize,search,save,STORE_KEY});
+  root.KaloriFoodDiscovery=api;
+  if(typeof module==='object'&&module.exports)module.exports=api;
+})(globalThis);

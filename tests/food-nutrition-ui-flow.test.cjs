@@ -1,0 +1,51 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+
+const source=fs.readFileSync(path.join(__dirname,'../food-nutrition-ui.js'),'utf8');
+class Element {
+  constructor(tag){this.tagName=tag;this.children=[];this.events={};this.textContent='';this.isConnected=true;this.open=false;}
+  append(...children){this.children.push(...children);}
+  addEventListener(name,callback){this.events[name]=callback;}
+  async toggle(open){this.open=open;return this.events.toggle?.();}
+}
+const document={createElement:tag=>new Element(tag)};
+let requested=0;
+const payload={version:1,definitions:{'1003':{name:'Protein',unit:'g'},'1093':{name:'Sodium',unit:'mg'}},foods:{'2705385':{'1003':3.27,'1093':38,'9999':null}}};
+const context={document,fetch:async url=>{
+  assert.equal(url,'./usda-nutrients.json','nutrient file must be loaded only from the local app');
+  requested++;
+  if(requested===1)throw Error('temporary file access failure');
+  return {ok:true,json:async()=>payload};
+},console};context.globalThis=context;
+vm.runInNewContext(source,context,{timeout:2000});
+const nutrition=context.KaloriFoodNutrition;
+const row={id:'usda-2705385',fdcId:2705385,name:'Milk, whole',source:'USDA FNDDS 2021-2023',sourceReference:'https://fdc.nal.usda.gov/food-details/2705385/nutrients',kcal:61,protein:3.27,portions:[{label:'1 cup',grams:244}]};
+const walk=(element,tag)=>[...(element.tagName===tag?[element]:[]),...element.children.flatMap(child=>walk(child,tag))];
+(async()=>{
+  const card=nutrition.details(row);
+  assert.equal(requested,0,'closed details must not load 11MB nutrient data');
+  await card.toggle(true);
+  assert.equal(requested,1);
+  assert.ok(walk(card,'p').some(p=>p.textContent.includes('yeniden açarak tekrar')),'failed load offers retry');
+  assert.equal(walk(card,'a').length,2,'source and 1 official portion available despite fetch failure');
+  await card.toggle(false);
+  await card.toggle(true);
+  assert.equal(requested,2,'retry reloads only after another user open');
+  assert.equal(walk(card,'tr').length,2,'known numeric measures render, null is not silently zero');
+  assert.ok(walk(card,'p').some(p=>p.textContent.includes('2 ölçüm')));
+  assert.ok(walk(card,'a').some(a=>a.href==='meal-builder.html?foodId=usda-2705385&grams=244'));
+  await card.toggle(false);await card.toggle(true);
+  assert.equal(requested,2,'successful nutrient load is cached');
+  assert.equal(walk(card,'tr').length,2,'reopening does not append duplicated measurements');
+
+  const second=nutrition.details(row);await second.toggle(true);
+  assert.equal(requested,2,'two source foods share the same lazy nutrient data');
+
+  const unsafe=nutrition.details({id:'user-1',name:'Ev yemeği',source:'user',kcal:120,sourceReference:'javascript:alert(1)',portions:[]});
+  await unsafe.toggle(true);
+  assert.equal(walk(unsafe,'a').length,0,'untrusted URL cannot become a clickable link');
+  assert.ok(walk(unsafe,'p').some(p=>p.textContent.includes('bilinmiyor')));
+  console.log('PASS: lazy nutrient detail, local-only loading, retry, cached data, safe links, valid portions, and non-fabricated measurements.');
+})().catch(error=>{console.error(error);process.exitCode=1});

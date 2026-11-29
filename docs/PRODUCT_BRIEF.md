@@ -1,0 +1,41 @@
+# Kalori — kalıcı ürün ve geliştirme talimatı
+
+> Bu dosya, kullanıcı talebinin geliştirme karşılığıdır. Gelecek geliştirme turlarında önce kodu ve mevcut testleri incele; sonuçta uygulanan değişikliği doğrula. Hayali test, içerik ya da veri kapsamı bildirme.
+
+Manuel geliştirme ve saatlik otomasyonun çakışmadan devamı için [geliştirme devri protokolünü](DEVELOPMENT_HANDOFF.md) oku.
+
+## Ürün odağı
+
+Kalori, önce **kalori/beslenme/su günlüğü** olmak üzere Android'de kolay kullanılabilen kişisel kayıt uygulamasıdır. **Tansiyon** ve **adet takvimi** tek bir **Takip** alt sekmesinden açılan, isteğe bağlı ve birbirinden bağımsız modüllerdir.
+
+Beş alt menüden fazlasını açma: **Bugün · Öğün ekle · Yiyecekler · Takip · Profil**. İlk ekranda günlük özet, hızlı öğün/su kaydı ve geçmişe bağlantı kalır. Gelişmiş ayarlar, veri yönetimi ve uzun açıklamalar kapalı detay bölümlerinde tutulur.
+
+## Kabul ölçütleri
+
+1. Sık yapılan işlem (bugünü gör, su ekle, öğün kaydet, yiyecek ara) az dokunuşla başlatılabilsin; tek ekranda gereksiz seçenekler gösterilmesin.
+2. Arama sonuçları ve sağlık geçmişi **en fazla 6–8 kayıtlık sayfalar** halinde sunulsun; sonsuz liste, çok katmanlı menü ve gereksiz aşağı kaydırma olmasın.
+3. Besin araması Türkçe/İngilizce harf varyantlarını, kelime sırasını, bar kodunu ve makul yazım hatalarını işlesin. Öncelik cihazdaki hızlı aramadır.
+4. Paketli ürünler için **yalnızca kullanıcı isteğiyle** Open Food Facts araması yapılsın; yazarken sürekli API sorgulanmasın. Yanıtlar kaynak, belirsizlik ve birim bilgisiyle gösterilsin. Resmî sınırları, kullanım koşullarını, atıf ve lisansları ihlal etme.
+5. Hiçbir veri sağlayıcısının bütün yiyecekleri içerdiğini varsayma. Bulunmayan yemek **kalorisi bilinmeden de** günlüğe eklenebilsin. Eksik kcal, protein ve diğer sayılar asla 0 olarak uydurulmasın.
+6. Yiyecek bazında kaynak kimliği, 100 g/100 ml birimi, pişmiş/çiğ hâli ve besin değerlerinin güvenilirliği kayıtlı olsun. Şüpheli sıvı birimleriyle gram hesabı yapma; içecek miktarını ml olarak kaydet ama belirsiz besin değerini hesaplama.
+7. Tansiyon/menstrüasyon kayıtları tarih sıralı, düzenlenebilir, silinebilir, filtrelenebilir olsun; geçmiş raporu PDF'ye kaydedilebilsin. Bu iki modül tanı, tedavi, risk sınıflaması, gebelik veya doğurganlık tahmini yapmasın.
+8. Sağlık kayıtları ve öğün günlüğü cihazda saklanır; değişiklik veya güncelleme sırasında veri kaybı kabul edilmez. Bozuk depolamayı sessizce sıfırlama. PDF ve yedek içeriği hassastır; veri kaybı ve gizlilik uyarıları açık yazılsın.
+9. Android önceliklidir, gerçek cihaz testleri görülmeden cihazda test edildi denmez. iPhone testleri daha sonra. Aynı uygulama kimliği ve imza korunur, `versionCode` yalnızca son sürüm için artar.
+10. Her turda **bul → onar → otomatik test et → ilerlemeyi kaydet → sonraki açığı kapat**. GitHub Actions, workflow_dispatch, uzaktaki branch/main'e push, PR veya Pages dağıtımı **yapma**.
+11. **Ara APK yok, kullanıcıya ara cihaz testi yok.** Geliştirme devam ederken kaynak kodda ve otomatik testlerde ilerle; yalnız [son kabul kapılarının](RELEASE_GATES.md) tüm yapılabilir maddeleri başarıyla tamamlandığında tek APK çıkar ve kullanıcıdan yalnızca **bir kez** fiziksel Android kabul testi iste. Dahili derleme/emülatör kontrolleri kullanıcıdan test istemek sayılmaz; ancak araç bulunmadığında testi geçmiş gibi gösterme.
+
+## Besin veri tabanı büyütme stratejisi
+
+- **Cihaz içi:** Hızlı açılan, kaynağı açıkça belirtilen temel Türkiye yemekleri ve seçilmiş paketli ürünler. Tariflerin kcal değerleri *yaklaşık* etiketlidir.
+- **İsteğe bağlı çevrimiçi:** Open Food Facts ile kullanıcı tarafından başlatılan paketli ürün/barkod sorgusu; uygun sonuçlar kişisel kütüphaneye kaydedilir ve çevrimdışı bulunur.
+- **Genişleme:** USDA FoodData Central'ın kamu malı FNDDS ve SR Legacy veri kümelerinden **13.224 özgün İngilizce kayıt ve 12.964 kaydın porsiyon bilgileri** çevrimdışı entegre edildi. Her kayıt FDC kimliği, 100 g besin değerleri ve kaynak ağırlığı taşır; 474 tanımlı nutrient alanı ayrı ve isteğe bağlı yüklenir. Türkçe aramada sınırlı, açıkça eşlemeli terim sözlüğü vardır; tam/insan onaylı çeviri henüz yok. TürKomp yalnızca uygun yeniden kullanım lisansı/izni sağlanırsa dahil edilebilir.
+- **Her zaman çalışan kaçış yolu:** Hiçbir veri kaynağında bulunmayan yemek isimle, kcal bilinmiyor olarak eklenir; kullanıcı isterse sonradan besin bilgisi girer.
+
+## Sonraki geliştirme işleri (APK istemeden)
+
+- Yiyecek araması, paketli ürün sorgusu, su/öğün kayıt akışı ve PDF çıktısını mümkün olduğunca otomatik tarayıcı/Android testleriyle doğrulama; fiziksel cihaz testi yalnızca son kabul adımı.
+- Birleşik **beslenme + su + tansiyon + adet** JSON yedeğinin artık var olan sürümlü/geri uyumlu davranışını Android ve tarayıcı koşullarında denetleme; özel yiyecek, profil ve menü planlarının bir sonraki doğrulamalı yedeğe dahil edilmesini değerlendirme.
+- Veri kaynağı lisans ve atıf kontrolü, daha geniş yerel katalog, ürün başına açık güvenilirlik ve sıvı/porsiyon birimlerinin gözden geçirilmesi.
+- Erişilebilirlik (ekran okuyucu, 200% yazı boyutu, küçük Android ekran), düşük hızlı cihazlar ve uzun kayıt geçmişi performans testleri.
+
+**Gerçekçi başarı ölçüsü:** Hiçbir yiyeceğe erişememe durumunda kullanıcı kilitlenmez; varsayılan ekranlar az ve anlaşılırdır; her kayıt hem saklanır hem de güvenle yeniden açılır.

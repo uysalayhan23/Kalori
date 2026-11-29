@@ -3,6 +3,8 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const journal=require('../journal-data.js');
+const health=require('../health-records.js');
+const backupModule=require('../full-backup.js');
 const pages=Object.fromEntries(['meal-builder.html','index.html','history.html'].map(n=>[n,fs.readFileSync(path.join(__dirname,'..',n),'utf8')]));
 const scripts=Object.fromEntries(Object.entries(pages).map(([n,s])=>[n,[...s.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>s.includes('KaloriJournal.read(localStorage)'))]));
 for(const [n,s] of Object.entries(scripts))assert.ok(s,n+' missing journal script');
@@ -19,13 +21,17 @@ class Element {
  submit(){return this.events.submit?.({preventDefault(){}})}
 }
 const backing=new Map();let writable=true;
-const storage={getItem:key=>backing.get(key)??null,setItem(key,value){if(!writable)throw Error('quota');backing.set(key,value)}};
+const storage={getItem:key=>backing.get(key)??null,setItem(key,value){if(!writable)throw Error('quota');backing.set(key,value)},removeItem:key=>backing.delete(key)};
 const food={id:'food-test',name:'Deneme yiyeceği',kcal:120,protein:6,carbs:17,fat:3,category:'sample'};
-function open(name){
+const accented={id:'accent-test',name:'Yoğurt, sade',kcal:60,protein:4,carbs:5,fat:3,category:'sample'};
+require('../food-catalog.js');
+const egg=globalThis.KaloriFoodCatalog.foods.find(f=>f.name==='Yumurta, haşlanmış');
+assert.ok(egg,'shipped food catalog must include boiled egg');
+function open(name,query='',extra={}){
  const map=new Map(),get=id=>{if(!map.has(id))map.set(id,new Element());return map.get(id)};
  const doc={getElementById:get,createElement:()=>new Element()};
- const ctx={document:doc,localStorage:storage,KaloriJournal:journal,KaloriFoodCatalog:{foods:[food]},KaloriPackagedFoods:[],KaloriFoodQuality:{warning:()=>null,blocksGrams:()=>false},
-  Date,Math,Number,String,Map,Set,Option:class{constructor(text,value){this.text=text;this.value=value}},
+ const ctx={document:doc,localStorage:storage,KaloriJournal:journal,KaloriHealthRecords:health,KaloriFullBackup:backupModule,KaloriFoodCatalog:{foods:[food,accented,egg]},KaloriPackagedFoods:extra.packaged||[],KaloriUSDAFoods:{foods:extra.usda||[]},KaloriFoodQuality:extra.quality||{warning:()=>null,blocksGrams:()=>false},
+  Date,Math,Number,String,Map,Set,URLSearchParams,location:{search:query},Option:class{constructor(text,value){this.text=text;this.value=value}},
   confirm:()=>true,crypto:{randomUUID:()=> 'home-generated'},setTimeout:()=>{},console};
  ctx.globalThis=ctx;
  vm.runInNewContext(scripts[name],ctx,{timeout:2000});
@@ -33,6 +39,35 @@ function open(name){
 }
 (async()=>{
  const builder=open('meal-builder.html');
+ const linked=open('meal-builder.html','?foodId='+food.id);
+ const usdaSample={id:'usda-123',name:'Egg, whole, boiled or poached',category:'Eggs',source:'USDA FNDDS 2021-2023',kcal:143,protein:12.5,carbs:0.7,fat:10,portions:[{label:'1 large egg',grams:50},{label:'2 eggs',grams:100}]};
+ const portioned=open('meal-builder.html','?foodId=usda-123&grams=50',{usda:[usdaSample]});
+ assert.equal(portioned.get('food').value,usdaSample.id,'USDA deep link preselects official entry');
+ assert.equal(portioned.get('portionRow').hidden,false,'official portion selector is visible');
+ assert.equal(portioned.get('grams').value,'50','deep link portion sets correct gram amount');
+ portioned.get('portionPreset').value='100';portioned.get('portionPreset').events.change();
+ assert.equal(portioned.get('grams').value,'100','source portion updates grams');
+ portioned.get('grams').value='73';portioned.get('grams').events.input();
+ assert.equal(portioned.get('portionPreset').value,'','manual grams unselects portion preset');
+ assert.equal(linked.get('food').value,food.id,'food catalog deep link must preselect a food');
+ assert.equal(builder.get('food').value,'','food must start unselected');
+ builder.get('add').click();
+ assert.match(builder.get('message').textContent,/Yiyecek ve geçerli miktar seçin/,'empty food is not added');
+ builder.get('foodSearch').value='YOGURT';builder.get('foodSearch').events.input();
+ assert.ok(builder.get('food').children.some(option=>option.value===accented.id),'accent-insensitive search works on screen');
+ assert.ok(builder.get('quickMatches').children.length>=1,'tap-ready search suggestions rendered');
+ builder.get('quickMatches').children[0].click();
+ assert.equal(builder.get('food').value,accented.id,'tapping suggestion selects food');
+ assert.match(builder.get('foodSearchStatus').textContent,/seçildi/);
+ builder.get('foodSearch').value='yumurta';builder.get('foodSearch').events.input();
+ assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes('Yumurta, haşlanmış')),'real catalog egg is offered as a quick result');
+ builder.get('quickMatches').children.find(button=>button.textContent.includes('Yumurta, haşlanmış')).click();
+ assert.equal(builder.get('food').value,egg.id);
+ builder.get('foodSearch').value='';builder.get('foodSearch').events.input();
+ builder.get('grams').value='100';builder.get('gramsDown').click();assert.equal(builder.get('grams').value,'75');
+ builder.get('gramsUp').click();assert.equal(builder.get('grams').value,'100');
+ builder.get('grams').value='1';builder.get('gramsDown').click();assert.equal(builder.get('grams').value,'0.1','decrement clamps to minimum');
+ builder.get('grams').value='9990';builder.get('gramsUp').click();assert.equal(builder.get('grams').value,'10000','increment clamps to maximum');
  const date='2026-10-12';
  builder.get('day').value=date;builder.get('time').value='12:30';
  builder.get('meal').value='Öğle';builder.get('food').value=food.id;builder.get('grams').value='150';
@@ -56,6 +91,7 @@ function open(name){
  assert.equal(reentered,true,'simulate rapid nested double save');
  assert.equal(journal.read(storage).entries.length,1,'double-save must not duplicate meal');
  assert.match(builder.get('message').textContent,/kaydedildi/);
+ assert.equal(builder.get('viewJournal').hidden,false,'saved journal link is shown');
  assert.equal(builder.get('items').children.length,1,'empty meal placeholder after save');
  let rows=journal.read(storage).entries;
  assert.equal(rows.length,1);
@@ -103,5 +139,26 @@ function open(name){
  const restoredHistory=open('history.html');
  restoredHistory.get('day').value=date;restoredHistory.get('day').events.change();
  assert.ok(restoredHistory.get('entries').children.some(row=>row.children.some(child=>child.textContent.includes(food.name))));
+ const unknown=open('meal-builder.html');
+ unknown.get('foodSearch').value='Ev yapımı nadir bir yemek';unknown.get('foodSearch').events.input();
+ assert.equal(unknown.get('addUnknown').hidden,false,'missing item can be logged without invented nutrients');
+ unknown.get('grams').value='175';unknown.get('addUnknown').click();
+ assert.match(unknown.get('total').textContent,/Enerji bilgisi bilinmiyor/);
+ unknown.get('day').value=date;unknown.get('time').value='14:00';unknown.get('save').click();
+ const last=journal.read(storage).entries.at(-1);
+ assert.equal(last.food,'Ev yapımı nadir bir yemek');
+ assert.equal(last.kcal,null,'unknown kcal must remain null, not zero');
+ require('../food-quality.js');
+ const beverage={id:'liquid-test',name:'Meyve suyu, şişe',kcal:45,quantity:'500 ml',source:'Open Food Facts',category:'İçecekler'};
+ const liquid=open('meal-builder.html','',{packaged:[beverage],quality:globalThis.KaloriFoodQuality});
+ liquid.get('foodSearch').value='Meyve suyu';liquid.get('foodSearch').events.input();
+ liquid.get('food').value=beverage.id;liquid.get('food').events.change();
+ assert.match(liquid.get('amountLabel').textContent,/ml/);
+ liquid.get('grams').value='250';liquid.get('add').click();
+ assert.match(liquid.get('total').textContent,/Enerji bilgisi bilinmiyor/);
+ liquid.get('day').value=date;liquid.get('time').value='15:00';liquid.get('save').click();
+ const savedLiquid=journal.read(storage).entries.at(-1);
+ assert.equal(savedLiquid.portion,'250 ml');
+ assert.equal(savedLiquid.kcal,null,'unknown 100ml basis must not be treated as 100g kcal');
  console.log('PASS: meal-builder selection/grams/save/quota, home delete, history reload, JSON restore, shared storage.');
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const journal=require('../journal-data.js');
-function storage(initial=null,failWrite=false){let value=initial;return {getItem(){return value},setItem(k,v){if(failWrite)throw Error('quota');value=v},snapshot(){return value}}}
+function storage(initial=null,failWrite=false){let value=initial;return {getItem(k){return k===journal.KEY?value:null},setItem(k,v){assert.equal(k,journal.KEY);if(failWrite)throw Error('quota');value=v},snapshot(){return value}}}
 const day='2026-10-12',entry={id:'e1',day,food:'Peynirli sandviç',kcal:250,protein:null,carbs:20,fat:10};
 const disk=storage();
 let data=journal.read(disk);

@@ -9,11 +9,26 @@ STUBS={
 import android.os.Bundle;import android.content.Intent;import android.content.ContentResolver;
 public class Activity {
  public static final int RESULT_OK=-1;
+ public static final int MODE_PRIVATE=0;
  protected void onCreate(Bundle b){} protected void onSaveInstanceState(Bundle b){} protected void onPause(){} protected void onResume(){} protected void onActivityResult(int req,int result,Intent data){} protected void onDestroy(){}
  public void onBackPressed(){} public void setContentView(Object v){} public void runOnUiThread(Runnable r){} public void startActivity(Intent i){} public void startActivityForResult(Intent i,int r){}
  public ContentResolver getContentResolver(){return null;}
+ public Object getSystemService(String name){return null;}
+ public android.content.SharedPreferences getSharedPreferences(String name,int mode){return null;}
+}""",
+"android/content/SharedPreferences.java":"""package android.content;
+public interface SharedPreferences {
+ boolean getBoolean(String key,boolean defaultValue);
+ String getString(String key,String defaultValue);
+ boolean contains(String key);
+ Editor edit();
+ interface Editor {Editor putBoolean(String key,boolean value);Editor putString(String key,String value);Editor remove(String key);void apply();}
 }""",
 "android/os/Bundle.java":"""package android.os; public class Bundle {public Bundle getBundle(String key){return null;} public void putBundle(String key,Bundle val){}}""",
+"android/content/Context.java":"""package android.content;public class Context{public static final String PRINT_SERVICE="print";}""",
+"android/print/PrintAttributes.java":"""package android.print;public class PrintAttributes{public static class Builder{public PrintAttributes build(){return new PrintAttributes();}}}""",
+"android/print/PrintDocumentAdapter.java":"""package android.print;public class PrintDocumentAdapter{}""",
+"android/print/PrintManager.java":"""package android.print;public class PrintManager{public void print(String name,PrintDocumentAdapter adapter,PrintAttributes attrs){}}""",
 "android/content/Intent.java":"""package android.content;import android.net.Uri;
 public class Intent {
  public static final String ACTION_VIEW="view",ACTION_OPEN_DOCUMENT="open",ACTION_CREATE_DOCUMENT="create",CATEGORY_OPENABLE="openable",EXTRA_TITLE="title";
@@ -32,25 +47,41 @@ public class Toast {public static final int LENGTH_LONG=1,LENGTH_SHORT=0;public 
 "android/webkit/ValueCallback.java":"""package android.webkit;public interface ValueCallback<T>{void onReceiveValue(T value);}""",
 "android/webkit/WebSettings.java":"""package android.webkit;public class WebSettings {
  public static final int MIXED_CONTENT_NEVER_ALLOW=1;
+ public static String getDefaultUserAgent(android.app.Activity a){return "TestWebView";}
+ public void setUserAgentString(String s){}
  public void setJavaScriptEnabled(boolean b){}public void setDomStorageEnabled(boolean b){}public void setAllowFileAccess(boolean b){}public void setAllowContentAccess(boolean b){}
  public void setAllowFileAccessFromFileURLs(boolean b){}public void setAllowUniversalAccessFromFileURLs(boolean b){}public void setMixedContentMode(int m){}public void setJavaScriptCanOpenWindowsAutomatically(boolean b){}
+ public void setBlockNetworkLoads(boolean b){}
 }""",
 "android/webkit/WebChromeClient.java":"""package android.webkit;import android.net.Uri;
 public class WebChromeClient {public static class FileChooserParams{} public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> callback,FileChooserParams params){return false;}}""",
 "android/webkit/WebResourceRequest.java":"""package android.webkit;import android.net.Uri;
 public interface WebResourceRequest {Uri getUrl();boolean isForMainFrame();}""",
+"android/webkit/WebResourceResponse.java":"""package android.webkit;public class WebResourceResponse {}""",
 "android/webkit/WebViewClient.java":"""package android.webkit;public class WebViewClient {
- public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest request){return false;}}""",
+ public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest request){return false;}
+ public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){return null;}
+ public void onPageFinished(WebView v,String url){}
+}""",
 "android/webkit/WebView.java":"""package android.webkit;import android.app.Activity;import android.os.Bundle;
 public class WebView {public WebView(Activity a){}public WebSettings getSettings(){return new WebSettings();}
  public void addJavascriptInterface(Object obj,String name){}public void removeJavascriptInterface(String name){}
  public void setWebChromeClient(WebChromeClient c){}public void setWebViewClient(WebViewClient c){}
- public void loadUrl(String u){}public Object restoreState(Bundle b){return null;}public Object saveState(Bundle b){return null;}
+ public void loadUrl(String u){}public void reload(){}public void clearHistory(){}public void evaluateJavascript(String script,ValueCallback<String> callback){}
+ public void loadDataWithBaseURL(String base,String data,String mime,String encoding,String history){}public android.print.PrintDocumentAdapter createPrintDocumentAdapter(String name){return null;}
+ public Object restoreState(Bundle b){return null;}public Object saveState(Bundle b){return null;}
  public void onPause(){}public void onResume(){}public boolean canGoBack(){return false;}public void goBack(){}
  public void stopLoading(){}public void destroy(){}
 }""",
-"org/json/JSONArray.java":"""package org.json;public class JSONArray {}""",
-"org/json/JSONObject.java":"""package org.json;public class JSONObject {public JSONObject(String s){}public Object opt(String key){return null;}}"""
+"org/json/JSONArray.java":"""package org.json;public class JSONArray {public JSONArray(String s){}public Object get(int index){return null;}}""",
+"org/json/JSONObject.java":"""package org.json;public class JSONObject {public JSONObject(String s){}public Object opt(String key){return null;}public JSONObject put(String key,Object value){return this;}public static String quote(String value){return value;}}""",
+"androidx/webkit/WebViewAssetLoader.java":"""package androidx.webkit;
+import android.app.Activity;import android.net.Uri;import android.webkit.WebResourceResponse;
+public class WebViewAssetLoader {
+ public WebResourceResponse shouldInterceptRequest(Uri uri){return null;}
+ public static class Builder {public Builder addPathHandler(String path,AssetsPathHandler handler){return this;} public WebViewAssetLoader build(){return new WebViewAssetLoader();}}
+ public static class AssetsPathHandler {public AssetsPathHandler(Activity activity){}}
+}"""
 }
 def main():
     if not SOURCE.is_file():raise SystemExit("Missing MainActivity.java")

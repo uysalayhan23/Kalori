@@ -1,0 +1,10 @@
+# Generated files and local toolchains are not project source.
+__pycache__/
+*.py[cod]
+.DS_Store
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+.gradle/
+build/

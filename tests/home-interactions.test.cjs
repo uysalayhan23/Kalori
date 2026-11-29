@@ -4,6 +4,8 @@ const path=require('node:path');
 const vm=require('node:vm');
 const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 const journal=require('../journal-data.js');
+const health=require('../health-records.js');
+const backup=require('../full-backup.js');
 const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
 assert.ok(scripts.length>=1);
 const main=scripts.find(s=>s.includes('KaloriJournal.read(localStorage)'));
@@ -19,16 +21,16 @@ class El{
  setAttribute(){}
  reset(){}
 }
-async function scenario(failWrite=false,initial=null,restoreFile=null){
+async function scenario(failWrite=false,initial=null,restoreFile=null,confirmResult=true){
  const els=new Map(),backing=new Map();
  if(initial!==null)backing.set(journal.KEY,JSON.stringify(initial));
  const get=id=>{if(!els.has(id))els.set(id,new El());return els.get(id)};
- const store={getItem:k=>backing.get(k)??null,setItem(k,v){if(failWrite)throw Error('quota');backing.set(k,v)}};
+ const store={getItem:k=>backing.get(k)??null,setItem(k,v){if(failWrite)throw Error('quota');backing.set(k,v)},removeItem:k=>backing.delete(k)};
  const document={getElementById:get,createElement:()=>new El()};
  const windowEvents={};
- const context={KaloriJournal:journal,localStorage:store,document,console,Date,Math,Number,String,Map,Set,
+ const context={KaloriJournal:journal,KaloriHealthRecords:health,KaloriFullBackup:backup,localStorage:store,document,console,Date,Math,Number,String,Map,Set,
   addEventListener:(type,handler)=>{windowEvents[type]=handler},
-  confirm:()=>true,crypto:{randomUUID:()=> 'browser-test-'+Math.random()},navigator:{},location:{protocol:'file:'},
+  confirm:()=>confirmResult,crypto:{randomUUID:()=> 'browser-test-'+Math.random()},navigator:{},location:{protocol:'file:'},
   Blob:class{},URL:{createObjectURL:()=>'',revokeObjectURL(){}},setTimeout:()=>{}};
  context.globalThis=context;
  vm.runInNewContext(main,context,{timeout:1500});
@@ -39,6 +41,10 @@ async function scenario(failWrite=false,initial=null,restoreFile=null){
 }
 (async()=>{
  const s=await scenario();
+ s.get('day').value='2024-03-01';s.get('prevDay').click();assert.equal(s.get('day').value,'2024-02-29','previous day handles leap years');
+ s.get('nextDay').click();assert.equal(s.get('day').value,'2024-03-01','next day handles month boundaries');
+ s.get('todayDay').click();assert.notEqual(s.get('day').value,'2024-03-01','today button returns to current date');
+ s.get('day').value='2026-10-12';s.get('day').events.change();
  assert.equal(journal.read(s.store).entries.length,1,'meal persisted');
  assert.equal(s.get('count').textContent,1,'meal shown');
  const snapshot=s.backing.get(journal.KEY);
@@ -52,10 +58,14 @@ async function scenario(failWrite=false,initial=null,restoreFile=null){
  assert.equal(s.backing.get(journal.KEY),snapshot,'failed deletion must preserve disk');
  s.store.setItem=(k,v)=>s.backing.set(k,v);
  s.get('waterAdd').click();assert.equal(s.get('water').textContent,1);
+ assert.match(s.get('feedback').textContent,/Su eklendi/,'water success must be visible');
  s.get('waterRemove').click();assert.equal(s.get('water').textContent,0);
  s.get('entries').children[0].children[1].click();
  assert.equal(s.get('count').textContent,0,'successful deletion reflected');
  assert.equal(journal.read(s.store).entries.length,0,'successful deletion persisted');
+ const canceled=await scenario(false,{entries:[{id:'protected',day:'2026-10-12',food:'Korunan öğün'}],water:{}},null,false);
+ canceled.get('entries').children[0].children[1].click();
+ assert.equal(journal.read(canceled.store).entries.length,2,'canceled delete preserves entries including new meal');
  const blocked=await scenario(true);
  assert.equal(blocked.get('count').textContent,0,'failed meal save must preserve UI');
  assert.equal(blocked.backing.has(journal.KEY),false,'failed meal save must not write');
@@ -66,7 +76,7 @@ async function scenario(failWrite=false,initial=null,restoreFile=null){
  restored.get('restoreFile').files=[{size:12,text:async()=>'{not json'}];
  await restored.get('restore').click();
  assert.equal(restored.backing.get(journal.KEY),restoreBaseline);
- assert.match(restored.get('feedback').textContent,/değiştirilmedi/);
+ assert.match(restored.get('feedback').textContent,/korundu/);
  restored.get('restoreFile').files=[{size:12,text:async()=>JSON.stringify({entries:[],water:{}})}];
  await restored.get('restore').click();
  assert.equal(journal.read(restored.store).entries.length,0,'valid restore persisted');
@@ -78,7 +88,7 @@ async function scenario(failWrite=false,initial=null,restoreFile=null){
  await failedRestore.get('restore').click();
  assert.equal(failedRestore.backing.get(journal.KEY),previous,'failed restore preserves disk');
  assert.equal(failedRestore.get('count').textContent,2,'failed restore preserves UI'); // one existing plus scenario meal
- assert.match(failedRestore.get('feedback').textContent,/değiştirilmedi/);
+ assert.match(failedRestore.get('feedback').textContent,/korundu/);
  const tabs=await scenario(false);
  const date='2026-10-12';
  const second=journal.add(journal.read(tabs.store),{id:'tab-2',day:date,food:'Diğer sekme'});
@@ -102,6 +112,6 @@ async function scenario(failWrite=false,initial=null,restoreFile=null){
  resolveFile(JSON.stringify({entries:[],water:{}}));
  await pendingRestore;
  assert.equal(racing.backing.get(journal.KEY),afterConcurrent,'restore race must preserve newer record');
- assert.match(racing.get('feedback').textContent,/başka bir ekranda değişti/);
+ assert.match(racing.get('feedback').textContent,/kayıtlar değişti/);
  console.log('PASS: UI meal add/delete, water, invalid/valid/failed restore and quota consistency.');
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -6,6 +6,7 @@ const manifest=fs.readFileSync(path.join(root,'android/app/src/main/AndroidManif
 const gradle=fs.readFileSync(path.join(root,'android/app/build.gradle.kts'),'utf8');
 const top=fs.readFileSync(path.join(root,'android/build.gradle.kts'),'utf8');
 const settings=fs.readFileSync(path.join(root,'android/settings.gradle.kts'),'utf8');
+const properties=fs.readFileSync(path.join(root,'android/gradle.properties'),'utf8');
 const java=fs.readFileSync(path.join(root,'android/app/src/main/java/com/kalori/journal/MainActivity.java'),'utf8');
 assert.match(manifest,/<manifest\b/);
 assert.match(manifest,/android:name="\.MainActivity"/);
@@ -15,9 +16,17 @@ assert.match(manifest,/android:usesCleartextTraffic="false"/);
 assert.match(gradle,/compileSdk\s*=\s*35/);
 assert.match(gradle,/minSdk\s*=\s*26/);
 assert.match(gradle,/targetSdk\s*=\s*35/);
+assert.match(gradle,/versionCode\s*=\s*5/);
+assert.match(gradle,/androidx\.webkit:webkit:1\.12\.1/);
+assert.match(properties,/android\.useAndroidX=true/);
 assert.match(gradle,/JavaVersion\.VERSION_17/);
-assert.match(gradle,/assets\.srcDir\(syncKaloriWebAssets\)/);
-for(const filename of ['index.html','history.html','journal-data.js','packaged-foods.js','food-quality.js'])
+assert.match(gradle,/assets\.srcDir\(generatedKaloriWebAssets\)/);
+assert.match(gradle,/dependsOn\(syncKaloriWebAssets\)/);
+assert.match(manifest,/android:icon="@drawable\/kalori_icon"/);
+const installedIcon=fs.readFileSync(path.join(root,'android/app/src/main/res/drawable/kalori_icon.png'));
+const originalIcon=fs.readFileSync(path.join(root,'icon-192.png'));
+assert.ok(installedIcon.equals(originalIcon),'Android launcher icon must match bundled app icon');
+for(const filename of ['index.html','history.html','journal-data.js','full-backup.js','packaged-foods.js','usda-foods.js','usda-nutrients.json','food-nutrition-ui.js','food-quality.js'])
   assert.ok(gradle.includes('"'+filename+'"'),filename+' missing from generated assets');
 assert.match(top,/com\.android\.application/);
 assert.match(settings,/include\(":app"\)/);

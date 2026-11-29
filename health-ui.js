@@ -1,0 +1,131 @@
+/* Simple, optional and device-local health journals. */
+(function(){
+  'use strict';
+  const api=globalThis.KaloriHealthRecords;
+  const kind=document.body&&document.body.dataset.kaloriKind;
+  if(!api||!['bp','period'].includes(kind))return;
+  const $=id=>document.getElementById(id);
+  const form=$('recordForm'),records=$('records'),status=$('status');
+  const isBP=kind==='bp';
+  const dayNow=()=>{
+    const d=new Date();
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  };
+  const timeNow=()=>{
+    const d=new Date();
+    return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  };
+  let data={records:[]},editing='',blocked=false,page=0;
+  const perPage=6;
+  const feedback=(message,error=false)=>{status.textContent=message;status.className=error?'kh-error':'kh-success';};
+  function reload(){
+    try{data=api.read(localStorage,kind);blocked=false;feedback('');}
+    catch(error){blocked=true;feedback('Kayıtlar açılamadı. Var olan veriler korunuyor; cihaz depolamasını kontrol et.',true);}
+    render();
+  }
+  function reset(){
+    editing='';form.reset();
+    if(isBP){$('day').value=dayNow();$('time').value=timeNow();}
+    else $('start').value=dayNow();
+    $('save').textContent=isBP?'Ölçümü kaydet':'Günleri kaydet';
+    $('cancel').hidden=true;
+  }
+  function button(label,kindName,onClick){
+    const el=document.createElement('button');
+    el.type='button';el.textContent=label;el.className=kindName;
+    el.addEventListener('click',onClick);
+    return el;
+  }
+  function edit(row){
+    editing=row.id;
+    const fields=isBP?['day','time','sys','dia','pulse','note']:['start','end','flow','note'];
+    for(const field of fields)$(field).value=row[field]===null?'':row[field];
+    $('save').textContent='Değişiklikleri kaydet';$('cancel').hidden=false;
+    form.scrollIntoView({behavior:'smooth',block:'start'});
+    $(isBP?'sys':'start').focus();
+    feedback('Kaydı düzenliyorsun.');
+  }
+  function remove(row){
+    if(!confirm('Bu kaydı silmek istediğine emin misin?'))return;
+    try{data=api.removeRow(localStorage,kind,row.id);if(editing===row.id)reset();render();feedback('Kayıt silindi.');}
+    catch(error){feedback('Silme işlemi tamamlanamadı. Kayıt korunuyor.',true);}
+  }
+  function render(){
+    records.replaceChildren();
+    const start=$('from').value,end=$('to').value;
+    const visible=data.records.filter(row=>{
+      const day=isBP?row.day:row.start;
+      return (!start||day>=start)&&(!end||day<=end);
+    }).sort((a,b)=>{
+      const first=isBP?b.day+' '+b.time:b.start;
+      const second=isBP?a.day+' '+a.time:a.start;
+      return first.localeCompare(second);
+    });
+    const pages=Math.max(1,Math.ceil(visible.length/perPage));page=Math.min(page,pages-1);
+    $('pageInfo').textContent=page+1+' / '+pages;
+    $('prevPage').disabled=page===0;$('nextPage').disabled=page>=pages-1;
+    $('count').textContent=visible.length+' / '+data.records.length+' kayıt';
+    $('print').disabled=blocked||!data.records.length;
+    if(blocked)return;
+    if(!visible.length){
+      const empty=document.createElement('p');empty.className='kh-empty';
+      empty.textContent=data.records.length?'Bu tarih aralığında kayıt yok.':'Henüz kayıt yok. Yukarıdan ilk kaydını ekleyebilirsin.';
+      records.appendChild(empty);return;
+    }
+    for(const row of visible.slice(page*perPage,(page+1)*perPage)){
+      const item=document.createElement('article');item.className='kh-record';
+      const info=document.createElement('div');info.className='kh-record-info';
+      const heading=document.createElement('strong');
+      heading.textContent=isBP?row.day+' · '+row.time:row.start+(row.end?' → '+row.end:' · Devam ediyor');
+      const main=document.createElement('p');
+      main.textContent=isBP?row.sys+' / '+row.dia+' mmHg'+(row.pulse===null?'':' · Nabız '+row.pulse):
+        (row.end?api.periodDays(row.start,row.end)+' gün':'Bitiş kaydedilmedi')+(row.flow?' · '+row.flow:'');
+      info.append(heading,main);
+      if(row.note){const note=document.createElement('small');note.textContent=row.note;info.appendChild(note);}
+      const actions=document.createElement('div');actions.className='kh-record-actions';
+      actions.append(button('Düzenle','secondary',()=>edit(row)),button('Sil','danger',()=>remove(row)));
+      item.append(info,actions);records.appendChild(item);
+    }
+  }
+  form.addEventListener('submit',event=>{
+    event.preventDefault();
+    if(blocked){feedback('Veriler okunamadığı için yeni kayıt yapılmadı; önce depolamayı kontrol et.',true);return;}
+    const id=editing||('k'+Date.now().toString(36)+Math.random().toString(36).slice(2,10));
+    const row=isBP?{
+      id,day:$('day').value,time:$('time').value,sys:Number($('sys').value),dia:Number($('dia').value),
+      pulse:$('pulse').value===''?null:Number($('pulse').value),note:$('note').value
+    }:{id,start:$('start').value,end:$('end').value,flow:$('flow').value,note:$('note').value};
+    if(!api.validRecord(kind,row)){
+      feedback(isBP?'Ölçüm değerlerini kontrol et. Büyük tansiyon, küçük tansiyondan yüksek olmalı.':'Tarihleri kontrol et. Bitiş günü başlangıçtan önce olamaz.',true);
+      return;
+    }
+    try{data=api.saveRow(localStorage,kind,row);reset();render();feedback('Kayıt kaydedildi.');}
+    catch(error){feedback('Kayıt kaydedilemedi. Cihaz depolamasını kontrol et; önceki veriler korunuyor.',true);}
+  });
+  $('cancel').addEventListener('click',()=>{reset();feedback('Düzenleme iptal edildi.');});
+  $('from').addEventListener('change',()=>{page=0;render();});
+  $('to').addEventListener('change',()=>{page=0;render();});
+  $('clearFilter').addEventListener('click',()=>{$('from').value='';$('to').value='';page=0;render();});
+  $('prevPage').addEventListener('click',()=>{if(page>0){page--;render();}});
+  $('nextPage').addEventListener('click',()=>{page++;render();});
+  $('print').addEventListener('click',()=>{
+    if(blocked||!data.records.length)return;
+    let html;
+    try{html=api.reportHtml(kind,data.records);}
+    catch(error){feedback('PDF raporu hazırlanamadı.',true);return;}
+    if(typeof globalThis.KaloriAndroid?.printReport==='function'){
+      globalThis.KaloriAndroid.printReport(html,isBP?'Kalori-Tansiyon':'Kalori-Adet-Takvimi');
+      feedback('Yazdırma ekranında “PDF olarak kaydet” seçeneğini seç.');return;
+    }
+    // The browser's print-to-PDF option is used when outside the Android shell.
+    const frame=document.createElement('iframe');
+    frame.setAttribute('title','Yazdırılabilir kayıt raporu');
+    frame.style.cssText='position:absolute;width:1px;height:1px;left:-9999px;border:0';
+    frame.onload=()=>{try{frame.contentWindow.focus();frame.contentWindow.print();}catch(error){feedback('Yazdırma ekranı açılamadı.',true);}
+      setTimeout(()=>frame.remove(),60000);
+    };
+    document.body.appendChild(frame);frame.srcdoc=html;
+  });
+  window.addEventListener('storage',event=>{if(event.key===api.KEYS[kind])reload();});
+  reset();reload();
+})();

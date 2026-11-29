@@ -1,0 +1,83 @@
+/* Optional, offline-only health journals. No diagnosis, goals or predictions. */
+(function(root){
+  'use strict';
+  const KEYS={bp:'kalori_bp_v1',period:'kalori_period_v1'};
+  const own=(value,key)=>Object.prototype.hasOwnProperty.call(value,key);
+  function dateOk(value){
+    if(typeof value!=='string'||!/^(19|20)\d\d-\d\d-\d\d$/.test(value))return false;
+    const [y,m,d]=value.split('-').map(Number),check=new Date(Date.UTC(y,m-1,d));
+    return check.getUTCFullYear()===y&&check.getUTCMonth()===m-1&&check.getUTCDate()===d;
+  }
+  const timeOk=value=>typeof value==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+  const safeNote=value=>typeof value==='string'&&value.length<=500;
+  const integer=(value,min,max)=>Number.isInteger(value)&&value>=min&&value<=max;
+  function validRecord(type,record){
+    if(!own(KEYS,type)||!record||typeof record!=='object'||Array.isArray(record)||
+      typeof record.id!=='string'||!record.id||record.id.length>160)return false;
+    if(type==='bp')return dateOk(record.day)&&timeOk(record.time)&&
+      integer(record.sys,30,350)&&integer(record.dia,20,250)&&record.sys>record.dia&&
+      (record.pulse===null||integer(record.pulse,20,250))&&safeNote(record.note);
+    return dateOk(record.start)&&(!record.end||(dateOk(record.end)&&record.end>=record.start))&&
+      ['','Hafif','Orta','Yoğun'].includes(record.flow)&&safeNote(record.note);
+  }
+  function validData(type,data){
+    if(!own(KEYS,type)||!data||typeof data!=='object'||Array.isArray(data)||
+      !Array.isArray(data.records)||data.records.length>10000)return false;
+    const ids=new Set();
+    for(const row of data.records){
+      if(!validRecord(type,row)||ids.has(row.id))return false;
+      ids.add(row.id);
+    }
+    return true;
+  }
+  function read(storage,type){
+    if(!own(KEYS,type))throw TypeError('Unknown record type');
+    const raw=storage.getItem(KEYS[type]);
+    if(raw===null)return {records:[]};
+    const data=JSON.parse(raw);
+    if(!validData(type,data))throw Error('Health records invalid');
+    return data;
+  }
+  function write(storage,type,data){
+    if(!validData(type,data))throw Error('Health records invalid');
+    if(storage.getItem('kalori_restore_pending_v1')!=null)throw Error('Combined restore pending; open the home screen to recover before writing');
+    storage.setItem(KEYS[type],JSON.stringify(data));
+    return data;
+  }
+  function saveRow(storage,type,record){
+    if(!validRecord(type,record))throw Error('Record invalid');
+    const original=read(storage,type);
+    const exists=original.records.some(row=>row.id===record.id);
+    return write(storage,type,{records:exists?original.records.map(row=>row.id===record.id?record:row):[...original.records,record]});
+  }
+  function removeRow(storage,type,id){
+    const original=read(storage,type);
+    return write(storage,type,{records:original.records.filter(row=>row.id!==id)});
+  }
+  function periodDays(start,end){
+    if(!dateOk(start)||!dateOk(end)||end<start)return null;
+    const a=Date.parse(start+'T00:00:00Z'),b=Date.parse(end+'T00:00:00Z');
+    return Math.round((b-a)/86400000)+1;
+  }
+  function escapeHtml(value){
+    return String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+  function reportHtml(type,rows){
+    if(!own(KEYS,type)||!Array.isArray(rows)||rows.some(row=>!validRecord(type,row)))throw Error('Invalid report');
+    const bp=type==='bp',title=bp?'Tansiyon kayıtlarım':'Adet takvimi kayıtlarım';
+    const sorted=[...rows].sort((a,b)=>(bp?b.day+' '+b.time:b.start).localeCompare(bp?a.day+' '+a.time:a.start));
+    const columns=bp?['Tarih','Saat','Büyük','Küçük','Nabız','Not']:['Başlangıç','Bitiş','Süre','Yoğunluk','Not'];
+    const body=sorted.map(row=>{
+      const fields=bp?[row.day,row.time,row.sys,row.dia,row.pulse===null?'—':row.pulse,row.note]:
+        [row.start,row.end||'Devam ediyor',row.end?periodDays(row.start,row.end)+' gün':'—',row.flow||'—',row.note];
+      return '<tr>'+fields.map(field=>'<td>'+escapeHtml(field)+'</td>').join('')+'</tr>';
+    }).join('');
+    return '<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>'+escapeHtml(title)+
+      '</title><style>@page{size:A4;margin:15mm}body{font:12px Arial,sans-serif;color:#182943}h1{font-size:20px}p{color:#52627a}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #dae1ed;padding:8px 5px;text-align:left;overflow-wrap:anywhere}th{background:#eef3fc}tr{break-inside:avoid}footer{margin-top:18px;font-size:10px;color:#52627a}</style></head><body><h1>'+escapeHtml(title)+
+      '</h1><p>Toplam '+rows.length+' kayıt · '+new Date().toLocaleDateString('tr-TR')+'</p><table><thead><tr>'+columns.map(x=>'<th>'+x+'</th>').join('')+
+      '</tr></thead><tbody>'+body+'</tbody></table><footer>Kişisel kayıt dökümüdür; tıbbi değerlendirme veya tanı içermez. Dosyayı güvenli bir yerde saklayın.</footer></body></html>';
+  }
+  const api={KEYS,dateOk,timeOk,validRecord,validData,read,write,saveRow,removeRow,periodDays,escapeHtml,reportHtml};
+  root.KaloriHealthRecords=api;
+  if(typeof module==='object'&&module.exports)module.exports=api;
+})(globalThis);

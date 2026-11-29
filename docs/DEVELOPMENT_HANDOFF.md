@@ -1,0 +1,35 @@
+# Kalori — eşzamanlı geliştirme ve saatlik otomasyon devri
+
+Bu dosya, bu sohbet ve mevcut **Kalori Güvenli Geliştirme** saatlik otomasyonunun çakışmadan çalışması içindir. Ana ürün belgesi [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md), final kalite kapıları [RELEASE_GATES.md](RELEASE_GATES.md).
+
+## Başlama ve devralma protokolü
+
+1. Her çalışmada önce `git status --short`, `git log -3 --oneline`, yerel dal ve **canlı uzak `main` SHA** değerini oku. Daha önce bu belgede veya otomasyonda yazan SHA'yı tek gerçek kaynak sayma.
+2. Kirli çalışma alanı varsa kullanıcıya ait veya başka oturumun değişiklikleri olabilir: bunların üzerine yazma, reset/checkout/force-push yapma. Ayrı görev dosyalarında çalış veya mevcut oturumun bitmesini bekle.
+3. Uzak ve yerel kaynak farklıysa dosya değişikliğinin son tarihine değil **commit ilişkisine ve içerik farkına** bak. Önce testle doğrula, sonra dikkatli birleştir; eski çalışmayı sessizce düşürme.
+4. Her turda bir veya birkaç gerçek hata/eksiklik için **test → kod onarımı → regresyon → commit** tamamla. Sadece analiz listesi üretme. Test araçlarının yokluğunu "geçti" olarak kaydetme.
+5. Otomasyon tamamlanan turun commit kimliğini, düzeltme özetini, kalan kalite kapılarını ve güvenli kurtarma konumunu sonraki turun devrine taşır. Manuel sohbet de en güncel turu devralır; önceki sürüme dönmez.
+
+## GitHub Actions yasağı ve güvenli yayın
+
+- **Actions, workflow_dispatch, re-run, PR, otomatik Pages yayımlaması ve workflow dosyası değiştirme yok.** Bu kural kullanıcı iptal edene kadar geçerlidir.
+- Uzak `main` değişmeden önce en yeni SHA'yı yeniden doğrula. Kodun tamamı otomatik testlerden geçmediyse GitHub'a yükleme; yarım veya çalışmayan ara sürüm bırakma.
+- Repo erişimi yetkiliyse yalnız mevcut `main` için doğrulanmış fast-forward/lease güncellemesi yap; yeni branch'in `create` olayı otomatik iş akışı başlatabilir. Mevcut `.github/workflows/` tetikleyicilerini **her teslimde yeniden kontrol et**. Actions tetiklenme riski varsa dur ve yerel + kalıcı kurtarma paketiyle devam et.
+- Kod yükleme sırasında Git kimlik doğrulaması yoksa güvenlik kısıtlarını aşma; mevcut yetkili GitHub bağlayıcısını değerlendir. Hiçbir aktarım kanalında erişim yoksa bunu açıkça bildir, source/bundle ile güvenli checkpoint bırak.
+
+## Kalite odakları ve sınırlar
+
+- Kalori/yiyecek/su ana modüller, **Takip** altında tansiyon ve adet isteğe bağlı alt modüllerdir. Beş alt menü korunur. Az dokunuş, küçük ekran ve erişilebilirlik önce gelir.
+- USDA FNDDS + SR Legacy resmî kaynak verileri aynen korunur; yanlış/eksik besin değeri uydurulmaz. Çok çeşitli Türkçe sorguların USDA'daki özgün İngilizce adlara eşleşmesi kaynak kaydını değiştirmez.
+- Yeni birleşik JSON yedeği öğün/su/tansiyon/adet için vardır; **profil, özel yiyecekler ve günlük menü planları henüz buna dahil değildir.** Veri kaybı ve bozuk yerel saklama engelleri ile test edilmeye devam edilmelidir.
+- **Ara APK veya tekrar tekrar fiziksel telefon testi istenmez.** Dahili birim/entegrasyon/Android/erişilebilirlik testleri ve [son kabul kapıları](RELEASE_GATES.md) tamamlanmadan kullanıcıya APK verilip test görevi devredilmez. Sonunda tek final cihaz kabul turu vardır.
+- iPhone testleri Android son kabulünden sonradır. Kullanıcıdan yeni onay istemeden kapsam dışına çıkma.
+
+## Önerilen sonraki teknik açıklar
+
+1. Birleşik yedeğe profil, özel yiyecekler ve menü planlarını doğrulamalı, geriye uyumlu sürüm göçüyle dahil etme.
+2. Android emülatör/gerçek Chrome otomasyon ortamında 320–430 px ve 200% yazı boyutuyla ekrana taşma, WebView ve çevrimdışı açılış denetimi. Araç yoksa dürüstçe açık bırak.
+3. Türkçe yiyecek isimlerinin bilimsel kaynaklı eşleşmeleri ve Türkiye marka/tarif içeriklerinin lisanslı genişlemesi.
+4. Uzun geçmiş, büyük arama kataloğu, kısmi JSON/depolama hatası ve yinelenen dokunma performans testleri.
+
+Bu liste tamamlanmadan "her şey bitti" veya "fiziksel Android testleri geçti" denmez.

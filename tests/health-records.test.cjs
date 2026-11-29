@@ -1,0 +1,56 @@
+const assert=require('node:assert/strict');
+const api=require('../health-records.js');
+const mem=()=>{
+  const values=new Map();
+  return {values,getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>values.set(k,v)};
+};
+const bp=(id,extra={})=>({id,day:'2026-11-29',time:'08:40',sys:120,dia:80,pulse:70,note:'İyi',...extra});
+const period=(id,extra={})=>({id,start:'2026-11-24',end:'2026-11-28',flow:'Orta',note:'',...extra});
+
+assert.equal(api.dateOk('2024-02-29'),true);
+for(const bad of ['2025-02-29','2026-13-10','2026-00-05','2026-11-31','not-a-date'])assert.equal(api.dateOk(bad),false);
+assert.equal(api.periodDays('2026-11-24','2026-11-28'),5);
+assert.equal(api.periodDays('2026-11-28','2026-11-24'),null);
+assert.equal(api.validRecord('bp',bp('a')),true);
+assert.equal(api.validRecord('bp',bp('a',{sys:70,dia:90})),false);
+assert.equal(api.validRecord('bp',bp('a',{pulse:0})),false);
+assert.equal(api.validRecord('bp',bp('a',{day:'2026-02-30'})),false);
+assert.equal(api.validRecord('bp',bp('a',{time:'27:00'})),false);
+assert.equal(api.validRecord('period',period('p')),true);
+assert.equal(api.validRecord('period',period('p',{end:'2026-11-23'})),false);
+assert.equal(api.validRecord('period',period('p',{end:''})),true);
+assert.equal(api.validRecord('period',period('p',{flow:'Riskli'})),false);
+const store=mem();
+assert.equal(api.read(store,'bp').records.length,0);
+api.saveRow(store,'bp',bp('a'));
+api.saveRow(store,'bp',bp('b',{pulse:null}));
+api.saveRow(store,'bp',bp('a',{sys:124}));
+assert.equal(api.read(store,'bp').records.length,2,'update replaces instead of duplicating');
+assert.equal(api.read(store,'bp').records[0].sys,124);
+api.saveRow(store,'period',period('one'));
+assert.equal(api.read(store,'period').records.length,1,'health categories are independent');
+api.removeRow(store,'bp','a');
+assert.deepEqual(api.read(store,'bp').records.map(x=>x.id),['b']);
+
+const badStorage=mem();
+badStorage.setItem(api.KEYS.bp,'{"records":[{"id":"damaged"}]}');
+assert.throws(()=>api.read(badStorage,'bp'),/invalid/i);
+const before=badStorage.getItem(api.KEYS.bp);
+assert.throws(()=>api.saveRow(badStorage,'bp',bp('new')),/invalid/i);
+assert.equal(badStorage.getItem(api.KEYS.bp),before,'corrupt records are never silently overwritten');
+const quota={getItem:()=>null,setItem:()=>{throw Error('Quota exceeded');}};
+assert.throws(()=>api.saveRow(quota,'bp',bp('new')),/Quota/);
+
+const nasty='<script>alert(1)</script> & "sensitive"';
+const html=api.reportHtml('bp',[bp('a',{note:nasty}),bp('b',{day:'2026-11-27'})]);
+assert.match(html,/<title>Tansiyon kayıtlarım<\/title>/);
+assert.match(html,/120/);
+assert.match(html,/Toplam 2 kayıt/);
+assert.doesNotMatch(html,/<script>/);
+assert.match(html,/&lt;script&gt;alert\(1\)&lt;\/script&gt; &amp;/);
+const pdfPeriod=api.reportHtml('period',[period('p',{end:'',note:nasty})]);
+assert.match(pdfPeriod,/Devam ediyor/);
+assert.match(pdfPeriod,/Adet takvimi kayıtlarım/);
+assert.doesNotMatch(pdfPeriod,/<script>/);
+assert.throws(()=>api.reportHtml('period',[{invalid:1}]),/Invalid/);
+console.log('PASS: health journal validation, independent persistence, editing/deletion, fail-closed reads, inclusive durations and escaped print reports.');

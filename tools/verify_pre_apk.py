@@ -7,20 +7,21 @@ ROOT=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser(description="Local pre-APK checks; never builds APK")
 parser.add_argument("--release",action="store_true",help="Block if real packaged catalog is empty")
 args=parser.parse_args()
-required=["index.html","foods.html","meal-builder.html","profile.html","barcode.html","history.html",
-          "food-catalog.js","packaged-foods.js","food-quality.js","journal-data.js","kalori-ui.css","kalori-nav.js","apple-touch-icon.png","icon-192.png","icon-512.png","manifest.webmanifest","service-worker.js",
-          "tools/import_openfoodfacts.py","tools/import_usda.py","tools/audit_packaged.py"]
+required=["index.html","foods.html","meal-builder.html","profile.html","barcode.html","history.html","tracking.html","blood-pressure.html","period-tracker.html",
+          "food-catalog.js","packaged-foods.js","usda-foods.js","usda-nutrients.json","food-nutrition-ui.js","food-quality.js","food-search.js","food-discovery.js","journal-data.js","full-backup.js","health-records.js","health-ui.js","kalori-ui.css","kalori-nav.js","apple-touch-icon.png","icon-192.png","icon-512.png","manifest.webmanifest","service-worker.js",
+          "tools/import_openfoodfacts.py","tools/import_usda.py","tools/build_usda_bulk.py","tools/audit_packaged.py"]
 failures=[]
 android_files=[
- "android/settings.gradle.kts", "android/build.gradle.kts",
+ "android/settings.gradle.kts", "android/build.gradle.kts", "android/gradle.properties",
  "android/app/build.gradle.kts", "android/app/src/main/AndroidManifest.xml",
- "android/app/src/main/java/com/kalori/journal/MainActivity.java"
+ "android/app/src/main/java/com/kalori/journal/MainActivity.java",
+ "android/app/src/main/res/drawable/kalori_icon.png"
 ]
 for name in android_files:
     if not (ROOT/name).is_file():failures.append("Missing Android source "+name)
 try:
     gradle=(ROOT/"android/app/build.gradle.kts").read_text(encoding="utf-8")
-    if "syncKaloriWebAssets" not in gradle or 'assets.srcDir(syncKaloriWebAssets)' not in gradle:
+    if "syncKaloriWebAssets" not in gradle or 'assets.srcDir(generatedKaloriWebAssets)' not in gradle or 'dependsOn(syncKaloriWebAssets)' not in gradle:
         failures.append("Android HTML assets not wired to Gradle")
 except OSError:pass
 
@@ -30,7 +31,7 @@ try:
     manifest=json.loads((ROOT/"manifest.webmanifest").read_text(encoding="utf-8"))
     if manifest.get("start_url")!="./index.html":failures.append("Unexpected start_url")
 except (ValueError,OSError) as exc:failures.append("Manifest invalid: "+str(exc))
-pages=["index.html","foods.html","meal-builder.html","profile.html","barcode.html","history.html"]
+pages=["index.html","foods.html","meal-builder.html","profile.html","barcode.html","history.html","tracking.html","blood-pressure.html","period-tracker.html"]
 for name in pages:
     try:
         html=(ROOT/name).read_text(encoding="utf-8")
@@ -41,7 +42,7 @@ command=[sys.executable,"-m","unittest","discover","-s","tests","-p","test_*.py"
 proc=subprocess.run(command,cwd=ROOT)
 if proc.returncode:failures.append("Python unittest failed")
 if shutil.which("node"):
-    for file in ["food-catalog.js","packaged-foods.js","food-quality.js","journal-data.js","service-worker.js","tests/catalog.test.cjs","tests/food-quality.test.cjs","tests/service-worker.test.cjs","tests/journal-data.test.cjs","tests/page-integration.test.cjs","tests/interaction-contract.test.cjs","tests/android-backup.test.cjs","tests/android-webview-security.test.cjs","tests/android-lifecycle.test.cjs","tests/android-prebuild.test.cjs","tests/android-recreation.test.cjs","tests/android-stub-tool.test.cjs","tests/backup-invalid-json.test.cjs","tests/journal-restart-storage.test.cjs","tests/home-interactions.test.cjs","tests/cross-screen-history.test.cjs","tests/meal-builder-cross-screen.test.cjs","tests/journal-locks.test.cjs"]:
+    for file in ["food-catalog.js","packaged-foods.js","usda-foods.js","food-nutrition-ui.js","food-quality.js","food-search.js","food-discovery.js","journal-data.js","full-backup.js","health-records.js","health-ui.js","kalori-nav.js","service-worker.js","tests/catalog.test.cjs","tests/usda-database.test.cjs","tests/food-nutrition-ui-flow.test.cjs","tests/food-quality.test.cjs","tests/food-search.test.cjs","tests/food-discovery.test.cjs","tests/food-ui-flow.test.cjs","tests/mobile-ui-interactions.test.cjs","tests/backup-combined.test.cjs","tests/backup-ui-flow.test.cjs","tests/service-worker.test.cjs","tests/journal-data.test.cjs","tests/health-records.test.cjs","tests/health-ui-contract.test.cjs","tests/health-ui-flow.test.cjs","tests/page-integration.test.cjs","tests/interaction-contract.test.cjs","tests/android-backup.test.cjs","tests/android-webview-security.test.cjs","tests/android-storage-migration.test.cjs","tests/android-lifecycle.test.cjs","tests/android-prebuild.test.cjs","tests/android-recreation.test.cjs","tests/android-stub-tool.test.cjs","tests/backup-invalid-json.test.cjs","tests/journal-restart-storage.test.cjs","tests/home-interactions.test.cjs","tests/cross-screen-history.test.cjs","tests/meal-builder-cross-screen.test.cjs","tests/journal-locks.test.cjs","tests/navigation.test.cjs","tests/ui-simplicity.test.cjs","tests/turkish-search.test.cjs","tests/profile-and-barcode.test.cjs"]:
         if file.endswith(".test.cjs"):
             cmd=["node",file]
         else:

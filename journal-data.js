@@ -23,6 +23,7 @@
   }
   function write(storage,value){
     if(!valid(value))throw Error('Journal invalid');
+    if(storage.getItem('kalori_restore_pending_v1')!=null)throw Error('Combined restore pending; open the home screen to recover before writing');
     storage.setItem(KEY,JSON.stringify(value));
     return value;
   }
@@ -53,7 +54,56 @@
       return backup;
     });
   }
-  const api={KEY,valid,read,write,add,remove,water,lockedUpdate,lockedRestore};
+  // Android 0.1.0 used file:// pages. Those pages may each have different storage
+  // origins. Merge valid copies without overwriting new-origin records.
+  function mergeLegacySnapshots(snapshots){
+    if(!snapshots||typeof snapshots!=='object'||Array.isArray(snapshots))return {};
+    const pages=['index.html','meal-builder.html','foods.html','history.html','profile.html','barcode.html'];
+    const originals=pages.map(page=>snapshots[page]).filter(page=>page&&typeof page==='object'&&!Array.isArray(page));
+    const parsed=(source,key)=>{
+      try{return typeof source[key]==='string'?JSON.parse(source[key]):null}catch{return null}
+    };
+    const merged={};
+    let foundJournal=false;
+    const journal={entries:[],water:{}};
+    const seenIds=new Set();
+    for(const source of originals){
+      const data=parsed(source,KEY);
+      if(!valid(data))continue;
+      foundJournal=true;
+      for(const entry of data.entries){
+        if(seenIds.has(entry.id)||journal.entries.length>=100000)continue;
+        seenIds.add(entry.id);journal.entries.push(entry);
+      }
+      for(const [day,count] of Object.entries(data.water)){
+        journal.water[day]=Math.max(journal.water[day]||0,count);
+      }
+    }
+    if(foundJournal&&valid(journal))merged[KEY]=JSON.stringify(journal);
+    const foods=[];const foodIds=new Set();let foundFoods=false;
+    for(const source of [snapshots['foods.html'],snapshots['meal-builder.html'],...originals].filter(Boolean)){
+      const data=parsed(source,'kalori_food_library_v1');
+      if(!Array.isArray(data))continue;
+      foundFoods=true;
+      for(const item of data){
+        if(!item||typeof item.id!=='string'||foodIds.has(item.id)||typeof item.name!=='string'||!Number.isFinite(item.kcal)||foods.length>=20000)continue;
+        foodIds.add(item.id);foods.push(item);
+      }
+    }
+    if(foundFoods)merged.kalori_food_library_v1=JSON.stringify(foods);
+    for(const key of ['kalori_profile_v1','kalori_daily_plans_v1']){
+      const preferred=key==='kalori_profile_v1'?snapshots['profile.html']:snapshots['meal-builder.html'];
+      const copies=[preferred,...originals].filter(Boolean);
+      for(const source of copies){
+        const value=parsed(source,key);
+        if(value&&typeof value==='object'&&!Array.isArray(value)){
+          merged[key]=JSON.stringify(value);break;
+        }
+      }
+    }
+    return merged;
+  }
+  const api={KEY,valid,read,write,add,remove,water,lockedUpdate,lockedRestore,mergeLegacySnapshots};
   root.KaloriJournal=api;
   if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);

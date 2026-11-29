@@ -15,12 +15,13 @@ for(const name of files){
 const home=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const meals=fs.readFileSync(path.join(root,'meal-builder.html'),'utf8');
 const history=fs.readFileSync(path.join(root,'history.html'),'utf8');
-assert.match(home,/KaloriJournal\.add\(db,entry\)/);
-assert.match(home,/KaloriJournal\.remove\(db,e\.id\)/);
-assert.match(home,/KaloriJournal\.water\(db,d,1\)/);
-assert.match(home,/KaloriJournal\.water\(db,d,-1\)/);
-assert.match(home,/KaloriJournal\.valid\(restored\)/);
-assert.match(home,/if\(!saveData\(next\)\)return/);
+assert.match(home,/KaloriJournal\.add\(latest,entry\)/);
+assert.match(home,/KaloriJournal\.remove\(latest,e\.id\)/);
+assert.match(home,/KaloriJournal\.water\(latest,d,1\)/);
+assert.match(home,/KaloriJournal\.water\(latest,d,-1\)/);
+assert.match(home,/KaloriFullBackup\.identify\(restored\)/);
+assert.match(home,/KaloriFullBackup\.restore\(localStorage,restored,beforeRestore\)/);
+assert.match(home,/saveData\(latest=>/);
 assert.match(meals,/KaloriJournal\.read\(localStorage\)/);
 assert.match(meals,/KaloriJournal\.write\(localStorage,data\)/);
 assert.match(history,/KaloriJournal\.read\(localStorage\)/);
@@ -32,4 +33,4 @@ const android=fs.readFileSync(path.join(root,'android/app/src/main/java/com/kalo
 assert.match(android,/setJavaScriptEnabled\(true\)/);
 assert.match(android,/setDomStorageEnabled\(true\)/);
 assert.match(android,/setAllowUniversalAccessFromFileURLs\(false\)/);
-console.log('PASS: three-screen inline syntax, journal interactions, offline assets and Android source contracts.');
+console.log('PASS: three-screen inline syntax, transactional journal interactions, offline assets and Android contracts.');

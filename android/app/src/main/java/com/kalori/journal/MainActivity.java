@@ -8,30 +8,121 @@ import android.webkit.ValueCallback;
 import android.webkit.WebViewClient;
 import android.webkit.WebSettings;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.Context;
 import android.net.Uri;
 import android.webkit.JavascriptInterface;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
 import java.io.OutputStream;
 import java.io.IOException;
 import android.widget.Toast;
 import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
 import org.json.JSONArray;
+import androidx.webkit.WebViewAssetLoader;
 
 public class MainActivity extends Activity {
     private WebView view;
+    private WebView printView;
     private static final int FILE_PICKER_REQUEST=301;
     private static final int BACKUP_SAVE_REQUEST=302;
+    private static final int MAX_BACKUP_BYTES=10_000_000;
     private String pendingBackup;
     private ValueCallback<Uri[]> uploadCallback;
-    private static final String ASSET_ORIGIN = "file:///android_asset/";
+    private static final String ASSET_ORIGIN = "https://appassets.androidplatform.net/assets/";
+    private static final String LEGACY_ORIGIN = "file:///android_asset/";
+    private static final String[] LEGACY_PAGES = {
+        "index.html", "meal-builder.html", "foods.html", "profile.html", "history.html", "barcode.html"
+    };
+    private static final String LEGACY_PREFS = "kalori_legacy_migration_v1";
+    private static final String LEGACY_PENDING = "pending_json";
+    private static final String LEGACY_CAPTURE_DONE = "capture_complete";
+    private static final String LEGACY_DONE = "complete";
+    private static final String[] LEGACY_KEYS = {
+        "kalori_journal_v1", "kalori_food_library_v1", "kalori_profile_v1", "kalori_daily_plans_v1"
+    };
     private static final String WEBVIEW_STATE = "kalori_webview_state";
+    private SharedPreferences migrationPrefs;
+    private boolean migrationInProgress;
+    private boolean legacyCaptureBusy;
+    private int legacyPageIndex;
+    private void backupError(String message) {
+        runOnUiThread(()->Toast.makeText(MainActivity.this,message,Toast.LENGTH_LONG).show());
+    }
+    private void readLegacyStorage(WebView browser){
+        String script="(function(){var data={};var keys=['kalori_journal_v1','kalori_food_library_v1','kalori_profile_v1','kalori_daily_plans_v1'];"+
+                "for(var i=0;i<keys.length;i++){try{var value=localStorage.getItem(keys[i]);if(value!==null)data[keys[i]]=value;}catch(error){}}"+
+                "return JSON.stringify(data);})()";
+        browser.evaluateJavascript(script,result->{
+            if(browser!=view || migrationPrefs==null)return;
+            String payload="{}";
+            try {
+                Object decoded=new JSONArray("["+result+"]").get(0);
+                if(!(decoded instanceof String))throw new IllegalArgumentException("Migration response not text");
+                payload=(String)decoded;
+                JSONObject legacy=new JSONObject(payload);
+                if(payload.getBytes(StandardCharsets.UTF_8).length>MAX_BACKUP_BYTES)throw new IllegalArgumentException("Migration too large");
+                for(String key:LEGACY_KEYS){
+                    Object value=legacy.opt(key);
+                    if(value!=null && !(value instanceof String))throw new IllegalArgumentException("Invalid migration value");
+                }
+            } catch(Exception error){
+                android.util.Log.e("Kalori","Legacy migration read failed",error);
+                Toast.makeText(this,"Eski kayıtlar henüz aktarılamadı. Lütfen yedeğinizi koruyun.",Toast.LENGTH_LONG).show();
+                payload="{}";
+            }
+            try {
+                JSONObject copies=new JSONObject(migrationPrefs.getString(LEGACY_PENDING,"{}"));
+                copies.put(LEGACY_PAGES[legacyPageIndex],new JSONObject(payload));
+                migrationPrefs.edit().putString(LEGACY_PENDING,copies.toString()).apply();
+            } catch(Exception error){
+                android.util.Log.e("Kalori","Legacy migration snapshot failed",error);
+                Toast.makeText(this,"Eski kayıtların bir bölümü aktarılamadı; kaynağı silinmedi.",Toast.LENGTH_LONG).show();
+            }
+            legacyPageIndex++;
+            legacyCaptureBusy=false;
+            if(legacyPageIndex<LEGACY_PAGES.length){
+                browser.loadUrl(LEGACY_ORIGIN+LEGACY_PAGES[legacyPageIndex]);
+            } else {
+                migrationPrefs.edit().putBoolean(LEGACY_CAPTURE_DONE,true).apply();
+                browser.getSettings().setAllowFileAccess(false);
+                browser.loadUrl(ASSET_ORIGIN+"index.html");
+            }
+        });
+    }
+    private void restoreLegacyStorage(WebView browser){
+        if(migrationInProgress || migrationPrefs.getBoolean(LEGACY_DONE,false))return;
+        migrationInProgress=true;
+        final String payload=migrationPrefs.getString(LEGACY_PENDING,"{}");
+        final String quoted=JSONObject.quote(payload);
+        String script="(function(){try{var copies=JSON.parse("+quoted+"),saved=KaloriJournal.mergeLegacySnapshots(copies);"+
+                "var keys=['kalori_journal_v1','kalori_food_library_v1','kalori_profile_v1','kalori_daily_plans_v1'];"+
+                "for(var i=0;i<keys.length;i++){var key=keys[i],value=saved[key];"+
+                "if(typeof value==='string'&&localStorage.getItem(key)===null)localStorage.setItem(key,value);}"+
+                "return true;}catch(error){return false;}})()";
+        browser.evaluateJavascript(script,result->{
+            if(browser!=view)return;
+            migrationInProgress=false;
+            if("true".equals(result)){
+                migrationPrefs.edit().putBoolean(LEGACY_DONE,true).apply();
+                browser.clearHistory();
+                browser.reload();
+            } else {
+                Toast.makeText(this,"Kayıt aktarımı tamamlanamadı. Eski veriler silinmedi.",Toast.LENGTH_LONG).show();
+            }
+        });
+    }
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        migrationPrefs=getSharedPreferences(LEGACY_PREFS,MODE_PRIVATE);
         view = new WebView(this);
         view.getSettings().setJavaScriptEnabled(true);
+        view.getSettings().setUserAgentString(WebSettings.getDefaultUserAgent(this)+" Kalori/0.3.0 (+https://github.com/uysalayhan23/Kalori)");
         view.getSettings().setDomStorageEnabled(true);
-        view.getSettings().setAllowFileAccess(true);
+        view.getSettings().setAllowFileAccess(!migrationPrefs.getBoolean(LEGACY_DONE,false) && !migrationPrefs.getBoolean(LEGACY_CAPTURE_DONE,false));
         view.getSettings().setAllowContentAccess(true);
         view.getSettings().setAllowFileAccessFromFileURLs(false);
         view.getSettings().setAllowUniversalAccessFromFileURLs(false);
@@ -39,13 +130,18 @@ public class MainActivity extends Activity {
         view.getSettings().setJavaScriptCanOpenWindowsAutomatically(false);
         view.addJavascriptInterface(new Object() {
             @JavascriptInterface public void saveBackup(String json) {
-                if(json==null || json.length()>5_000_000)return;
+                if(json==null || json.length()>MAX_BACKUP_BYTES || json.getBytes(StandardCharsets.UTF_8).length>MAX_BACKUP_BYTES){
+                    backupError("Yedek 10 MB sınırını aşıyor veya boş.");
+                    return;
+                }
                 try {
                     JSONObject value=new JSONObject(json);
-                    if(!(value.opt("entries") instanceof JSONArray) || !(value.opt("water") instanceof JSONObject))return;
-                } catch(Exception error){return;}
+                    if(!(value.opt("entries") instanceof JSONArray) || !(value.opt("water") instanceof JSONObject)){
+                        backupError("Yedek verisi geçerli değil.");return;
+                    }
+                } catch(Exception error){backupError("Yedek verisi okunamadı.");return;}
                 runOnUiThread(()->{
-                    if(pendingBackup!=null)return;
+                    if(pendingBackup!=null){backupError("Önce açık yedekleme işlemini tamamlayın.");return;}
                     pendingBackup=json;
                     Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
                     intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -53,6 +149,38 @@ public class MainActivity extends Activity {
                     intent.putExtra(Intent.EXTRA_TITLE,"kalori-kayitlarim.json");
                     try {startActivityForResult(intent,BACKUP_SAVE_REQUEST);}
                     catch(android.content.ActivityNotFoundException error){pendingBackup=null;Toast.makeText(MainActivity.this,"Dosya kaydetme ekranı açılamadı.",Toast.LENGTH_LONG).show();}
+                });
+            }
+            @JavascriptInterface public void printReport(String html,String name){
+                if(html==null || html.isEmpty() || html.getBytes(StandardCharsets.UTF_8).length>3_000_000){
+                    backupError("PDF raporu çok büyük veya boş.");return;
+                }
+                final String jobName="Kalori-Tansiyon".equals(name)?"Kalori-Tansiyon":"Kalori-Adet-Takvimi";
+                runOnUiThread(()->{
+                    try{
+                        if(printView!=null){printView.destroy();printView=null;}
+                        WebView printable=new WebView(MainActivity.this);
+                        printable.getSettings().setJavaScriptEnabled(false);
+                        printable.getSettings().setBlockNetworkLoads(true);
+                        printable.setWebViewClient(new WebViewClient(){
+                            @Override public void onPageFinished(WebView loaded,String url){
+                                if(loaded!=printView)return;
+                                try{
+                                    PrintManager manager=(PrintManager)getSystemService(Context.PRINT_SERVICE);
+                                    if(manager==null)throw new IllegalStateException("Print service missing");
+                                    manager.print(jobName,loaded.createPrintDocumentAdapter(jobName),new PrintAttributes.Builder().build());
+                                }catch(Exception error){
+                                    android.util.Log.e("Kalori","Print dialog unavailable",error);
+                                    Toast.makeText(MainActivity.this,"PDF kaydetme ekranı açılamadı.",Toast.LENGTH_LONG).show();
+                                }
+                            }
+                        });
+                        printView=printable;
+                        printable.loadDataWithBaseURL("https://appassets.androidplatform.net/assets/print/",html,"text/html","UTF-8",null);
+                    }catch(Exception error){
+                        android.util.Log.e("Kalori","Print report failed",error);
+                        Toast.makeText(MainActivity.this,"PDF raporu hazırlanamadı.",Toast.LENGTH_LONG).show();
+                    }
                 });
             }
         },"KaloriAndroid");
@@ -67,20 +195,37 @@ public class MainActivity extends Activity {
                 catch(android.content.ActivityNotFoundException error){uploadCallback=null;callback.onReceiveValue(null);return false;}
             }
         });
+        final WebViewAssetLoader assetLoader=new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/",new WebViewAssetLoader.AssetsPathHandler(this)).build();
         view.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest request){
+                return assetLoader.shouldInterceptRequest(request.getUrl());
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
                 Uri uri=request.getUrl();
-                if ("file".equals(uri.getScheme()) && uri.toString().startsWith(ASSET_ORIGIN)) return false;
+                if (uri.toString().startsWith(ASSET_ORIGIN))return false;
+                for(String page:LEGACY_PAGES)if((LEGACY_ORIGIN+page).equals(uri.toString()))return false;
                 if (request.isForMainFrame() && "https".equals(uri.getScheme())) {
                     try {startActivity(new Intent(Intent.ACTION_VIEW,uri));}
                     catch(android.content.ActivityNotFoundException error){android.util.Log.w("Kalori","No HTTPS handler");}
                 }
                 return true;
             }
+            @Override public void onPageFinished(WebView browser,String url){
+                if(legacyPageIndex<LEGACY_PAGES.length && url.equals(LEGACY_ORIGIN+LEGACY_PAGES[legacyPageIndex])){
+                    if(!legacyCaptureBusy){legacyCaptureBusy=true;readLegacyStorage(browser);}
+                    return;
+                }
+                if(url.startsWith(ASSET_ORIGIN))restoreLegacyStorage(browser);
+            }
         });
         setContentView(view);
-        Bundle previous=savedInstanceState==null?null:savedInstanceState.getBundle(WEBVIEW_STATE);
-        if(previous==null || view.restoreState(previous)==null){view.loadUrl(ASSET_ORIGIN+"index.html");}
+        if(!migrationPrefs.getBoolean(LEGACY_DONE,false)){
+            view.loadUrl(migrationPrefs.getBoolean(LEGACY_CAPTURE_DONE,false)?ASSET_ORIGIN+"index.html":LEGACY_ORIGIN+LEGACY_PAGES[0]);
+        } else {
+            Bundle previous=savedInstanceState==null?null:savedInstanceState.getBundle(WEBVIEW_STATE);
+            if(previous==null || view.restoreState(previous)==null){view.loadUrl(ASSET_ORIGIN+"index.html");}
+        }
     }
     @Override protected void onSaveInstanceState(Bundle outState) {
         if(view!=null){
@@ -133,6 +278,7 @@ public class MainActivity extends Activity {
         pendingBackup=null;
         if(uploadCallback!=null){uploadCallback.onReceiveValue(null);uploadCallback=null;}
         if(view != null){view.stopLoading();view.removeJavascriptInterface("KaloriAndroid");view.destroy();view=null;}
+        if(printView!=null){printView.destroy();printView=null;}
         super.onDestroy();
     }
 }

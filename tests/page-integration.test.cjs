@@ -18,7 +18,7 @@ let db={entries:[],water:{}};
 db=journal.add(db,row);
 db=journal.add(db,second);
 db=journal.water(db,date,2);
-const store={value:null,getItem(){return this.value},setItem(k,v){this.value=v}};
+const store={value:null,getItem(k){return k===journal.KEY?this.value:null},setItem(k,v){assert.equal(k,journal.KEY);this.value=v}};
 journal.write(store,db);
 const reloaded=journal.read(store);
 assert.equal(reloaded.entries.filter(e=>e.day===date).length,2);

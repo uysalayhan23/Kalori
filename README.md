@@ -3,36 +3,68 @@
 Türkçe, mobil uyumlu, ilk sürümü internet olmadan kullanılabilen beslenme günlüğü.
 
 ## Çalıştırma
-`index.html` dosyasını tarayıcıda açın. Kurulum, sunucu, GitHub Actions veya API anahtarı gerekmez.
+`index.html` dosyasını tarayıcıda açın. Kurulum, sunucu, GitHub Actions veya API anahtarı gerekmez. Android için aşağıdaki yerel derleme adımlarını kullanın.
+
+## Sade mobil arayüz
+- Alt menüde **Bugün, Öğün ekle, Yiyecekler, Takip ve Profil** olmak üzere beş sekme bulunur. Kalori/günlük ana odaktır; **Takip** içinde öğün geçmişi, tansiyon ve isteğe bağlı adet takvimi vardır.
+- Ana sayfa yalnızca gün, öğün, su ve isteğe bağlı enerji özetini öne çıkarır; ayrıntılar açılır bölümlerdedir.
+- Öğün eklerken yiyecek adı aranır, miktar ±25 g düğmeleriyle ayarlanır ve kayıt sonrasında günlüğe dönülebilir.
+- Yiyecek araması Türkçe harflerle, kelime sırası ve basit yazım hatalarıyla çalışır; uzun liste yerine 8'er sonuçluk sayfalar gösterilir.
+- **13.224 resmî USDA FoodData Central kaydı** (FNDDS 2021–2023 + SR Legacy 2018) uygulamayla birlikte çevrimdışı gelir. Bunların **12.964'ünde en az bir kaynak porsiyon ağırlığı** bulunur. İlk ekranda yalnızca kısa bir örnek listesi vardır; 13 bin ürün aynı anda gösterilmez.
+- Porsiyon seçimi gramajı otomatik doldurur. Kaydı açarak protein, karbonhidrat, yağ, lif, şeker, sodyum ve diğer ölçümlerin 100 g değerleri görüntülenebilir. Tam mikrobesin dosyası yalnızca ayrıntı açılınca yüklenir.
+- İsteyen kullanıcı, **ayrı düğmeyle** Open Food Facts paketli ürünlerini internetten arar ve bulunan uygun kayıtları cihazına ekler. Yazarak arama API'ye otomatik istek göndermez.
+- Yiyecek bulunmazsa **enerjisi bilinmiyor** şeklinde isimle öğün kaydedilebilir; eksik enerji 0 sayılmaz.
+- Profil, gelişmiş besin bilgileri, ölçümler ve veri silme seçenekleri gerektiğinde açılır.
 
 ## İlk sürüm
 - Kahvaltı, öğle, akşam ve ara öğünlere yemek ekleme
 - Besin başına enerji (kcal), protein, karbonhidrat ve yağ bilgisini isteğe bağlı kaydetme
 - Tarihe göre öğün günlüğü; kayıt silme
 - Su içme hatırlatma amacıyla gün içi bardak kaydı
+- Tarih/saat, büyük ve küçük tansiyon, isteğe bağlı nabız ve not kaydı; geçmişi görüntüleme, düzeltme, silme ve tarihe göre filtreleme
+- İsteğe bağlı adet dönemi başlangıç/bitiş günleri, yoğunluk ve not kaydı; geçmişe dönük listeleme, düzenleme ve filtreleme
+- Tansiyon ve adet kayıtlarını ayrı ayrı Android sistem yazdırma ekranından PDF olarak kaydetme
 - Yedi günlük dengeli öğün fikirleri (sabit örnekler)
-- Verileri yalnızca cihazdaki `localStorage` içinde tutma ve JSON dışa aktarma
+- Verileri yalnızca cihazdaki `localStorage` içinde tutma; öğün, su, tansiyon ve adet kayıtlarını birleşik JSON olarak dışa aktarma / güvenli geri yükleme (eski yalnız beslenme JSON yedekleri desteklenir)
 
 ## Ürün ilkeleri
 - Kalori sayısı hedef, limit veya başarı puanı değildir; yalnızca isteğe bağlı besin bilgisidir.
 - Kilo, yaş, boy veya kilo verme hedefi istemez; otomatik enerji kısıtlaması yapmaz.
 - Haftalık plan bir tıbbi diyet değil, düzenli ve çeşitli beslenmeye yönelik örnek fikirlerdir.
 - Alerji, hastalık ya da özel gereksinimler için uzman değerlendirmesi gerekir.
-- Bulut senkronizasyonu, doğrulanmış besin veri tabanı, barkod ve fotoğraf tanıma **henüz yok**.
+- Bulut senkronizasyonu, fotoğraf tanıma ve bütün dünya yemek/markalarını eksiksiz kapsayan bir veri tabanı **henüz yok**. Kaynak veride olmayan besin değerleri/gramlar uydurulmaz. Barkod numarasıyla Open Food Facts araması vardır; ağ ve topluluk verisi doğruluğuna bağlıdır.
 - Saklama cihaz/tarayıcıya özeldir; tarayıcı verisi temizlenirse kayıtlar silinir. Dışa aktarılan JSON dosyasını güvenli saklayın.
+- Ürün yönü ve ölçülebilir kabul maddeleri: [Kalıcı ürün geliştirme talimatı](docs/PRODUCT_BRIEF.md).
+- Sağlık kayıtları ayrıca yerel ve isteğe bağlıdır; hiçbir tanı, risk sınıflaması, döngü/gebelik tahmini ya da tıbbi öneri yapılmaz. **Yeni birleşik JSON yedeği** öğün/su/tansiyon/adet kayıtlarını içerir; profil, özel yiyecekler ve menü planları henüz kapsam dışındadır. PDF ve JSON dosyaları kişisel sağlık bilgileri içerir ve güvenli tutulmalıdır.
 
 ## Yol haritası
-1. PWA ve IndexedDB
-2. Doğrulanmış besin veritabanı, porsiyon ölçüleri, kaynak gösterimi
-3. Alerji ve beslenme tercihleriyle filtrelenen planlayıcı
-4. İsteğe bağlı hesap/senkronizasyon, gizlilik ve veri silme kontrolleri
-5. Erişilebilirlik ve otomatik testler
+1. Android cihazda WebView, çevrimdışı kullanım, dışa/geri yedekleme ve barkod aramasını doğrulama
+2. Resmî USDA veritabanının Türkçe karşılıklarının insan denetimi, Türkiye'ye özgü marka/tariflerin lisanslı kaynaklarla genişlemesi
+3. Yerel saklama güvenilirliği ve erişilebilirlik iyileştirmeleri
+4. İsteğe bağlı hesap/senkronizasyon; veriler cihazlar arasında otomatik taşınmaz
+5. iPhone/PWA testi (Android'den sonra)
 
-Geliştirme: normal GitHub akışı; Actions çalıştırılmadan, commitlerde [skip ci].
+Geliştirme: GitHub Actions çalıştırılmadan, commitlerde [skip ci]. Saatlik otomasyon ve manuel çalışma [geliştirme devri protokolünü](docs/DEVELOPMENT_HANDOFF.md) izler.
+
+**Test ve teslim kuralı:** Geliştirme boyunca kullanıcıdan APK yüklemesi veya test yapması istenmez. Tüm yapılabilir otomatik fonksiyon, ekran, Android ve veri bütünlüğü kontrolleri tamamlanınca **tek bir son kabul APK'sı** sunulur. Uygulanacak denetlenebilir kapılar: [Tek son kabul kontrol listesi](docs/RELEASE_GATES.md).
+
+## Besin verilerinin kaynağı ve yeniden üretimi
+
+- `usda-foods.js`: USDA FoodData Central [FNDDS 2021–2023](https://fdc.nal.usda.gov/) ve **SR Legacy 2018** kayıtlarından üretilmiş, özgün İngilizce isimleri ve FDC kimliklerini koruyan **13.224 besin**. Tüm değerler 100 g yiyecek başınadır; kaynağın birebir yayımladığı porsiyon gramlarıyla yeniden hesaplanır. Ölçülen 12 temel alan doğrudan aramada görülebilir. Veri kamu malıdır (**CC0**). Bu veriler tek tek üretici etiketi veya laboratuvar sonucu olarak onaylanmış sayılmaz.
+- `usda-nutrients.json`: aynı 13.224 kaydın **474 ayrı besin öğesi tanımı** ve kaynağında yayımlanmış tüm nümerik ölçümlerini içerir. Yalnızca detay açılınca yüklenir; 474 ayrı besin öğesinin her yiyecekte ölçüldüğü anlamına gelmez. Değeri olmayan alanlar **bilinmiyor** olarak kalır.
+- `food-catalog.js`: 195 Türkçe yemek/yiyecekten oluşan **yaklaşık örnek** katalog. Kaynağı/ölçümü doğrulanmış USDA kaydı gibi sunulmaz. `packaged-foods.js`: 85 Open Food Facts **topluluk** kaydı; [ODbL lisansına](https://opendatacommons.org/licenses/odbl/) tabidir. Açık arama sonucunu ayrıca kullanıcı kaydederse cihazına eklenir.
+- Kullanıcı Türkçe aradığında küçük bir anahtar sözcük sözlüğü özgün İngilizce USDA adlarını da bulmaya yardımcı olur. Bu **profesyonel Türkçe çeviri değildir**. Yemeğin çiğ/pişmiş durumu ve gramaj etiketi kaydın orijinal adından/portions alanından anlaşılır; ev tarifi için farklar olabilir. **TürKomp verileri lisans izni alınmadan kopyalanıp paketlenmemiştir.**
+- USDA'nın iki orijinal ZIP arşivi proje kaynak kodunda tutulmaz; büyük veriler şu resmî bağlantılardan indirilip yeniden üretilir:
+  - `https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_survey_food_json_2024-10-31.zip`
+    - SHA-256: `dfb06ae7ddc397ccd570b91c14b75438ab2ba39f64f22d321f61d4a52a77f3eb`
+  - `https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_2018-04.zip`
+    - SHA-256: `b80817294b8850530aaedf2e515c02593b1824f763a0ff356e5c2081643e6fd0`
+  - `python3 tools/build_usda_bulk.py --fndds /path/FoodData_Central_survey_food_json_2024-10-31.zip --sr /path/FoodData_Central_sr_legacy_food_csv_2018-04.zip --output usda-foods.js`
+- Kullanıcı tarafından değiştirilmiş/silinmiş yiyecekler yalnızca kişisel kayıt olarak saklanır; büyük resmî kataloğun dosyaları değiştirilmez. Hatalı veriyi düzeltirken eski kişisel kayıtların kaybolmamasına dikkat edilir.
 
 ## Android ve iOS kurulumu
 
-- **Android:** Kaynaklardan çevrimdışı çalışan WebView APK derlenebilir; güncel APK ayrıca oluşturulmalıdır.
+- **Android:** `cd android && gradle assembleDebug` komutu, Android SDK 35, Java 17 ve Gradle 8.9 kurulu yerel ortamda hata ayıklama APK'sı üretir. `app/build/outputs/apk/debug/app-debug.apk` dosyasını kullanın. Bu komut GitHub Actions çalıştırmaz.
 - **iPhone/iPad:** Aynı arayüz, HTTPS üzerinden yayımlandığında Safari'den Ana Ekrana Ekle ile PWA olarak kullanılabilir; bu IPA/App Store uygulaması değildir.
 - **Veriler:** Android ve iPhone kayıtları otomatik eşitlenmez. Geçiş için JSON yedeği kullanılır.
 - Kurulum adımları: [Android ve iOS kurulum kılavuzu](docs/ANDROID_IOS_KURULUM.md).

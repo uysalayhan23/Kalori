@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Kalori · Tansiyon Takibi</title><meta name="theme-color" content="#3569e8">
+  <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="kalori-ui.css">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+</head>
+<body data-kalori-kind="bp">
+  <header class="kh-header"><a class="kh-back-link" href="tracking.html">← Takip</a><span class="kh-eyebrow">KALORİ · SAĞLIK KAYITLARIM</span><h1>Tansiyon</h1><p>Ölçümünü kaydet, geçmişine tek ekrandan bak.</p></header>
+  <main class="kh-health">
+    <section class="card">
+      <h2>Yeni ölçüm</h2>
+      <form id="recordForm" autocomplete="off">
+        <div class="kh-bp-numbers">
+          <div><label for="sys">Büyük (sistolik)</label><input id="sys" type="number" inputmode="numeric" min="30" max="350" step="1" placeholder="120" required></div>
+          <div><label for="dia">Küçük (diyastolik)</label><input id="dia" type="number" inputmode="numeric" min="20" max="250" step="1" placeholder="80" required></div>
+          <div><label for="pulse">Nabız (isteğe bağlı)</label><input id="pulse" type="number" inputmode="numeric" min="20" max="250" step="1" placeholder="75"></div>
+        </div>
+        <p class="muted">Tansiyon değerlerini mmHg, nabzını dakikadaki atım olarak yaz.</p>
+        <div class="grid"><div><label for="day">Ölçüm tarihi</label><input id="day" type="date" required></div><div><label for="time">Saat</label><input id="time" type="time" required></div></div>
+        <label for="note">Not (isteğe bağlı)</label><textarea id="note" maxlength="500" rows="2" placeholder="Örn. dinlenme sonrası"></textarea>
+        <div class="kh-form-actions"><button id="save" type="submit">Ölçümü kaydet</button><button id="cancel" class="secondary" type="button" hidden>Düzenlemeyi bırak</button></div>
+      </form>
+      <p id="status" role="status" aria-live="polite"></p>
+    </section>
+    <section class="card">
+      <div class="kh-card-heading"><h2>Ölçüm geçmişim</h2><span class="kh-count" id="count">0 kayıt</span></div>
+      <details class="kh-inline-details"><summary>Tarih aralığını seç</summary><div class="grid"><div><label for="from">Başlangıç</label><input id="from" type="date"></div><div><label for="to">Bitiş</label><input id="to" type="date"></div></div><button id="clearFilter" class="secondary" type="button">Filtreyi temizle</button></details>
+      <div id="records" class="kh-records" aria-live="polite"></div>
+      <div class="kh-pager"><button id="prevPage" class="secondary" type="button">← Önceki</button><span id="pageInfo" aria-live="polite">1 / 1</span><button id="nextPage" class="secondary" type="button">Sonraki →</button></div>
+      <button id="print" type="button" class="kh-print-button">PDF olarak kaydet</button>
+      <p class="muted">Android'de açılan yazdırma ekranında “PDF olarak kaydet” seçeneğini kullan. PDF bütün ölçümlerini içerir.</p>
+    </section>
+    <p class="muted kh-health-footnote">Bu sayfa ölçüm günlüğüdür; tanı, tansiyon sınıflaması veya tedavi tavsiyesi vermez.</p>
+  </main>
+  <script src="health-records.js"></script><script src="health-ui.js"></script><script src="kalori-nav.js"></script>
+  <script>if('serviceWorker' in navigator&&location.protocol!=='file:'&&location.hostname!=='appassets.androidplatform.net'){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}))}</script>
+</body>
+</html>

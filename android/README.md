@@ -1,15 +1,37 @@
-# Kalori Android kaynak taslağı — APK build YASAK
+# Kalori Android — yerel APK derleme
 
-Bu dizin Android WebView temelli **başlangıç kaynak iskeletidir**. Tamamlanmış/derlenmiş/cihazda test edilmiş Android uygulaması değildir.
+Android uygulaması, aynı Türkçe web arayüzünü Android WebView içinde cihazda açar. Web dosyaları APK'ya kopyalanır; günlük verileri WebView'un yerel depolamasında kalır.
 
-- Android SDK, Gradle, Java 17 ve uygun Android Gradle Plugin sürümüyle ileride derlenebilir.
-- Build/assemble/install/Actions çalıştırılması kullanıcı açık iznine kadar yasaktır.
-- Statik dosyaları hazırlamak için proje kökünde `python tools/sync_android_assets.py` komutunu kullanın; bu komut derleme yapmaz.
-- Android 8+ hedeflenmiştir (`minSdk 26`), ancak cihaz uyumluluğu **test edilmemiştir**.
-- Dosyalar `file:///android_asset/index.html` üzerinden açılır. Service Worker güvenli bağlamı sağlamadığı için bu pakette çalışmaz; dosyalar zaten `assets` içinde çevrimdışıdır.
-- WebView veri saklama davranışı ve Open Food Facts API'nin `file://` kaynağından CORS erişimi gerçek cihaz üzerinde test edilmelidir.
-- Paket `applicationId=com.kalori.journal` sadece taslak olup yayınlama öncesi kesinleşmelidir.
-- Uygulama içindeki görseller, ikonlar, ekran okuyucu davranışları, veri yedekleme, Android 15 edge-to-edge, hata yönetimi ve ağ izinleri için QA gerekir.
-- Besin kaynakları henüz doğrulanmadığından sağlık açısından güvenilir bir sürüm olduğu iddia edilmez.
-- Güvenlik: local HTML sayfalarında `file:` güvenlik sınırları sınırlıdır; uzak linkler harici tarayıcıda açılır. İçerik dışarıdan yüklenmeden yayınlanmamalıdır.
-- GitHub Actions kullanılmaz; commitlerde `[skip ci]`.
+## Gereksinimler
+
+- Java JDK 17
+- Android SDK `platforms;android-35` ve `build-tools;35.0.0`
+- Gradle 8.9
+- AndroidX WebKit 1.12.1 bağımlılığı (yerel derlemede alınır)
+- İnternet bağlantısı yalnızca ilk bağımlılık/SDK indirme adımlarında (ve barkod sorgusunda)
+
+## Derleme
+
+1. Android SDK'nın yolunu `ANDROID_HOME` ile belirtin.
+2. Proje kökünden `gradle -p android assembleDebug` çalıştırın.
+3. APK `android/app/build/outputs/apk/debug/app-debug.apk` yolunda oluşur.
+
+Bu işlem **yereldir**. GitHub Actions kullanılmaz. APK'yı Android cihazınıza yüklemeden önce günlük/geri yükleme, gezinme ve internetli barkod aramasını test edin.
+
+## Doğrulama
+
+Proje kökünden `python tools/verify_pre_apk.py --release` komutuyla Python, Node.js ve Java 17 yüklüyse Java kaynak testlerini çalıştırın. Bu test paketi kendi başına APK derlemez.
+
+## Sınırlar
+
+- `minSdk 26` (Android 8+), `targetSdk 35`; gerçek Android cihaz uyumluluğu henüz doğrulanmadı.
+- 0.3.0 sürümünde ekranlar AndroidX `WebViewAssetLoader` ile `https://appassets.androidplatform.net/assets/` güvenli yerel kaynağından açılır; dosyalar yine APK içindedir ve temel ekranlar çevrimdışı çalışır.
+- Ana odak kalori/günlüktür; **Takip** altında tansiyon ve adet kayıtları bulunur. Yiyecek sonuçları sayfalıdır, basit yazım hataları aranabilir ve kullanıcı isterse ayrı düğmeyle Open Food Facts üzerinden paketli ürün sorgular. Kullanıcı başlatmadıkça sorgu gönderilmez; internet araması için bağlantı gerekir.
+- **Takip → Tansiyon takibi** bölümünden ölçümleri, **Takip → Adet takvimi** bölümünden dönemleri kaydedip düzeltebilir, silebilir ve geçmişe bakabilirsiniz. PDF düğmesi Android'in sistem yazdırma ekranını açar; hedef olarak **PDF olarak kaydet** seçin. Yazdırma WebView'ında JavaScript ve ağ erişimi kapalıdır.
+- Sağlık takibi ayrı cihaz-içi verilerde tutulur. Beslenme JSON yedeği bu yeni kayıtları kapsamaz; PDF kopyalarını kendiniz güvenli saklayın. Uygulamayı kaldırmak veya uygulama verilerini temizlemek sağlık kayıtlarını da silebilir.
+- Önceki 0.1.0 uygulamasının `file://` depolama anahtarları ilk açılışta yalnızca yeni anahtarda veri yoksa aktarılmaya çalışılır. Eski veriler otomatik olarak silinmez.
+- Open Food Facts internetli sorgu ve mobil ağ senaryoları fiziksel cihazda ayrıca test edilmelidir.
+- **Verileri korumak için** mevcut uygulamayı kaldırmadan aynı imzayla üretilmiş güncel APK'yı üzerine yükleyin. APK imzası farklıysa yükleme başarısız olabilir; önce eski sürümden JSON yedeği alın.
+- WebView depolaması tarayıcı verisinden ayrıdır; JSON yedeği uygulama üzerinden dosyaya dışa aktarılabilir.
+- Uygulama otomatik kalori hedefi ve tıbbi beslenme önerisi vermez. Kullanıcı katkılı yiyecek bilgileri kesin ölçüm olarak görülmemelidir.
+- Yerel hata ayıklama APK'sı üretim yayın paketi, imzalı mağaza sürümü veya cihazda test edilmiş dağıtım olarak sunulmamalıdır.

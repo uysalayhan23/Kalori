@@ -1,0 +1,109 @@
+/* Fast, deterministic, Turkish-aware search for the offline food catalogue. */
+(function(root){
+  'use strict';
+  function normalize(text){
+    return String(text??'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+      .replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
+  }
+  function distanceOne(a,b){
+    if(Math.abs(a.length-b.length)>1)return false;
+    let x=0,y=0,changes=0;
+    while(x<a.length&&y<b.length){
+      if(a[x]===b[y]){x++;y++;continue;}
+      if(++changes>1)return false;
+      if(a.length>=b.length)x++;
+      if(a.length<=b.length)y++;
+    }
+    return changes+(a.length-x)+(b.length-y)<=1;
+  }
+  function label(food){return food.name+([food.brand,food.store].filter(Boolean).length?' ('+[food.brand,food.store].filter(Boolean).join(', ')+')':'');}
+  const cache=new WeakMap();
+  const aliases=Object.freeze({
+    yumurta:'egg',haslanmis:'boiled',sut:'milk',peynir:'cheese',su:'water',pirinc:'rice',
+    ekmek:'bread',tavuk:'chicken',balik:'fish',sogan:'onion',domates:'tomato',patates:'potato',
+    elma:'apple',muz:'banana',cilek:'strawberry',yogurt:'yogurt',cay:'tea',kahve:'coffee',
+    kofte:'meatball',mercimek:'lentil',fasulye:'bean',nohut:'chickpea',yulaf:'oat',
+    seker:'sugar',tuz:'salt',yag:['oil','fat'],tereyagi:'butter',findik:'hazelnut',badem:'almond',
+    salatalik:'cucumber',limon:'lemon',portakal:'orange',uzum:'grape',ceviz:'walnut',
+    makarna:'pasta',kirmizi:'red',et:['meat','beef','lamb'],taze:'fresh',corba:'soup',tatli:'dessert',
+    patlican:'eggplant',kabak:['zucchini','squash','pumpkin'],ispanak:'spinach',havuc:'carrot',mantar:'mushroom',
+    cig:'raw',pismis:'cooked',firinda:'baked',izgara:'grilled',buharda:'steamed',
+    kizarmis:'fried',kaynamis:'boiled',kurutulmus:'dried',donmus:'frozen',beyaz:'white',
+    yesil:'green',siyah:'black',kabuklu:'shell',tam:'whole',
+    dana:'beef',kuzu:'lamb',hindi:'turkey',somon:'salmon',sardalya:'sardine',
+    uskumru:'mackerel',hamsi:'anchovy',karides:'shrimp',midye:'mussel',
+    armut:'pear',seftali:'peach',kayisi:'apricot',erik:'plum',karpuz:'watermelon',
+    kavun:'melon',ananas:'pineapple',avokado:'avocado',nar:'pomegranate',
+    misir:'corn',bulgur:'bulgur',irmik:'semolina',un:'flour',bal:'honey',
+    sarimsak:'garlic',brokoli:'broccoli',marul:'lettuce',zeytin:'olive',
+    gogus:'breast',gogsu:'breast',sarisi:'yolk',aki:'white',pilav:'pilaf',pilavi:'pilaf',
+    maden:'mineral',soda:'soda'
+  });
+  function correctedAlias(word){
+    if(word.length<5)return null;
+    const matches=Object.keys(aliases).filter(key=>key.length>=5&&distanceOne(word,key));
+    return matches.length===1?aliases[matches[0]]:null;
+  }
+  function expansions(words,fuzzy=false){
+    let rows=[{tokens:[],strict:[],changed:false}];
+    for(const word of words){
+      const mapping=aliases[word]||(fuzzy?correctedAlias(word):null);
+      const targets=mapping?(Array.isArray(mapping)?mapping:[mapping]):[word];
+      const next=[];
+      for(const row of rows){
+        for(const target of targets){
+          if(next.length>=24)break;
+          next.push({tokens:[...row.tokens,target],strict:[...row.strict,target!==word],changed:row.changed||target!==word});
+        }
+      }
+      rows=next;
+    }
+    return rows.filter(row=>row.changed);
+  }
+  function indexed(food){
+    let found=cache.get(food);
+    if(!found){const title=normalize(food.name),full=normalize(label(food));found={title,full,tokens:full.split(' ')};cache.set(food,found);}
+    return found;
+  }
+  function search(foods,query,limit=30){
+    const q=normalize(query),words=q.split(' ').filter(Boolean);
+    if(!words.length)return foods.slice(0,Math.max(0,limit));
+    const ranking=[],seen=new Set();
+    function collect(tokens,penalty,strict=[]){
+      const phrase=tokens.join(' ');
+      for(const food of foods){
+        if(seen.has(food))continue;
+        const {title,full,tokens:terms}=indexed(food),barcode=String(food.barcode||'');
+        if(!penalty&&food.language==='en'&&tokens.some(word=>aliases[word]&&aliases[word]!==word))continue;
+        // A Turkish translation is a complete food term. Do not turn "egg" into
+        // "eggplant", "milk" into "milkshake", or "water" into "watercress".
+        if(!tokens.every((word,i)=>terms.some(token=>strict[i]?
+          (token===word||token===word+'s'||token===word+'es'):token.startsWith(word))||
+          (!strict[i]&&barcode.includes(word))))continue;
+        const exactTerms=tokens.every(word=>terms.includes(word));
+        // Default to a recognizable basic ingredient rather than a recipe
+        // ("egg" -> whole egg before egg burrito; "water" -> tap water).
+        const basic=tokens.length===1&&((tokens[0]==='egg'&&title.startsWith('egg whole '))||
+          (tokens[0]==='milk'&&title.startsWith('milk whole'))||
+          (tokens[0]==='water'&&title.startsWith('water tap')));
+        const score=(title===phrase?0:title.startsWith(phrase)?1:full.includes(phrase)?2:3)+penalty+(exactTerms?0:2)-(basic?1:0);
+        ranking.push({food,score});seen.add(food);
+      }
+    }
+    collect(words,0);
+    for(const row of expansions(words))collect(row.tokens,2,row.strict);
+    // Typo suggestions are deliberately considered only when there is no exact/prefix match.
+    if(!ranking.length&&q.length>=4){
+      for(const food of foods){
+        const tokens=indexed(food).tokens;
+        if(words.every(word=>tokens.some(token=>word.length>=4&&distanceOne(word,token))))ranking.push({food,score:10});
+      }
+      for(const row of expansions(words,true))collect(row.tokens,12,row.strict);
+    }
+    ranking.sort((a,b)=>a.score-b.score||((a.food.language==='en'&&b.food.language==='en')?a.food.name.length-b.food.name.length:0)||a.food.name.localeCompare(b.food.name,'tr'));
+    return ranking.slice(0,Math.max(0,limit)).map(({food})=>food);
+  }
+  const api=Object.freeze({normalize,label,search});
+  root.KaloriFoodSearch=api;
+  if(typeof module==='object'&&module.exports)module.exports=api;
+})(globalThis);

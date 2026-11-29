@@ -8,8 +8,8 @@ val syncKaloriWebAssets by tasks.registering(Sync::class) {
     from(webRoot) {
         include(
             "index.html", "foods.html", "meal-builder.html", "profile.html",
-            "barcode.html", "history.html", "food-catalog.js",
-            "packaged-foods.js", "food-quality.js", "journal-data.js", "kalori-ui.css", "kalori-nav.js", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "manifest.webmanifest", "service-worker.js"
+            "barcode.html", "history.html", "tracking.html", "blood-pressure.html", "period-tracker.html", "health-records.js", "health-ui.js", "food-search.js", "food-discovery.js", "food-catalog.js",
+            "packaged-foods.js", "usda-foods.js", "usda-nutrients.json", "food-nutrition-ui.js", "food-quality.js", "journal-data.js", "full-backup.js", "kalori-ui.css", "kalori-nav.js", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "manifest.webmanifest", "service-worker.js"
         )
     }
     into(generatedKaloriWebAssets)
@@ -22,14 +22,18 @@ android {
         applicationId = "com.kalori.journal"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 5
+        versionName = "0.4.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     sourceSets.getByName("main").assets.srcDir(generatedKaloriWebAssets)
+}
+
+dependencies {
+    implementation("androidx.webkit:webkit:1.12.1")
 }
 
 // The generated source directory by itself does not reliably schedule the Sync task.

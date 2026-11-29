@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const journal=require('../journal-data.js');
 const original={entries:[{id:'saved-1',day:'2026-10-12',food:'Öğün',kcal:null}],water:{'2026-10-12':1}};
 let stored=JSON.stringify(original);
-const storage={getItem:()=>stored,setItem:(key,val)=>{stored=val}};
+const storage={getItem:key=>key===journal.KEY?stored:null,setItem:(key,val)=>{assert.equal(key,journal.KEY);stored=val}};
 const before=stored;
 for(const invalid of [
   '{broken json',

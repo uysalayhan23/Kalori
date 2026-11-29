@@ -7,6 +7,7 @@ Her iki platformun ortak kaynakları depo kökündeki altı HTML sayfası, `kalo
 - Güncel kaynaklardan **yeni APK üretmek gerekir**; önceki APK'lar son kaynak değişikliklerini içermez.
 - Debug APK derlemek için Android SDK 35, Java 17, Gradle 8.9 ve Android Gradle Plugin 8.7.3 gerekir.
 - Daha önce başarıyla oluşturulan bir APK, yalnızca derlendiği commit'teki ekranları içerir.
+- Android 0.1.1 sürümü `WebViewAssetLoader` ile yerel HTTPS kaynağı kullanır. Önceki 0.1.0 dosya kaynağındaki yerel kayıtlar, yeni alanda aynı anahtar boşsa tek seferlik aktarılır. Eski uygulamayı kaldırmayın; önce yedek alın ve aynı imzalı yeni APK'yı üzerine yükleyin.
 - Android için de HTTPS üzerinden yayımlanan PWA, destekleyen tarayıcılarda ana ekrana eklenebilir.
 
 ## iPhone / iPad: bilgisayarsız web uygulaması

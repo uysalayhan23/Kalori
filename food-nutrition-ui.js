@@ -1,0 +1,72 @@
+/* FoodData Central provenance, portion and nutrient details; loaded only on request. */
+(function(root){
+  'use strict';
+  const known=Object.freeze({
+    '1003':'Protein','1004':'Toplam yağ','1005':'Karbonhidrat','1008':'Enerji (kcal)',
+    '1079':'Lif','2000':'Toplam şeker','1093':'Sodyum','1092':'Potasyum',
+    '1087':'Kalsiyum','1089':'Demir','1162':'C vitamini','1253':'Kolesterol',
+    '1258':'Doymuş yağ','2047':'Enerji (Atwater genel)','2048':'Enerji (Atwater özel)'
+  });
+  let nutrientData;
+  const hasNumber=n=>typeof n==='number'&&Number.isFinite(n);
+  const format=n=>hasNumber(n)?n.toLocaleString('tr-TR',{maximumFractionDigits:2}):'bilinmiyor';
+  const describe=f=>{
+    const metrics=[['Protein',f.protein,'g'],['Karbonhidrat',f.carbs,'g'],['Yağ',f.fat,'g'],['Lif',f.fiber,'g'],['Şeker',f.sugars,'g'],['Sodyum',f.sodium,'mg']];
+    return metrics.filter(([,v])=>hasNumber(v)).map(([k,v,u])=>k+' '+format(v)+' '+u).join(' · ');
+  };
+  function details(f){
+    const box=document.createElement('details');box.className='kh-nutrient-details';
+    const summary=document.createElement('summary');summary.textContent='Porsiyon ve besin değerleri';box.append(summary);
+    const content=document.createElement('div');content.className='kh-nutrient-content';box.append(content);
+    let initialized=false,loading=false,loaded=false,status;
+    box.addEventListener('toggle',async()=>{
+      if(!box.open||loaded||loading)return;
+      if(!initialized){
+      initialized=true;
+      const title=document.createElement('p');title.className='muted';title.textContent='Tüm değerler 100 gram içindir. Porsiyon gramları kaynak veriden alınmıştır.';content.append(title);
+      if(Array.isArray(f.portions)&&f.portions.length){
+        const heading=document.createElement('strong');heading.textContent='Kaynakta belirtilen porsiyonlar';content.append(heading);
+        const portions=document.createElement('div');portions.className='kh-source-portions';
+        for(const portion of f.portions){
+          if(!hasNumber(portion.grams)||portion.grams<=0)continue;
+          const link=document.createElement('a');link.className='kh-source-portion';
+          link.href='meal-builder.html?foodId='+encodeURIComponent(f.id)+'&grams='+encodeURIComponent(portion.grams);
+          link.textContent=portion.label+' · '+format(portion.grams)+' g'+(hasNumber(f.kcal)?' · '+format(f.kcal*portion.grams/100)+' kcal':'');
+          portions.append(link);
+        }
+        content.append(portions);
+      }else{
+        const noPortion=document.createElement('p');noPortion.className='muted';noPortion.textContent='Bu kayıt için doğrulanmış porsiyon ağırlığı yayımlanmamış. Gram girerek hesaplayabilirsin.';content.append(noPortion);
+      }
+      if(typeof f.sourceReference==='string'&&/^https:\/\/[a-z0-9.-]+(?:\/|$)/i.test(f.sourceReference)){const link=document.createElement('a');link.href=f.sourceReference;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Kaynak kaydını aç: '+(f.source||'Bilinmiyor');content.append(link)}
+      else{const source=document.createElement('p');source.className='muted';source.textContent='Kaynak: '+(f.source||'Kullanıcı kaydı');content.append(source)}
+      if(!f.fdcId){const note=document.createElement('p');note.className='muted';note.textContent='Bu kaynağın sunduğu besin alanları: '+(describe(f)||'enerji')+'. Diğer besin değerleri bilinmiyor.';content.append(note);loaded=true;return;}
+      status=document.createElement('p');status.className='muted';content.append(status);
+      }
+      loading=true;status.textContent='Tüm besin değerleri yükleniyor…';
+      try{
+        if(!nutrientData)nutrientData=fetch('./usda-nutrients.json').then(r=>{if(!r.ok)throw Error('Veri dosyası bulunamadı');return r.json()}).catch(err=>{nutrientData=null;throw err});
+        const data=await nutrientData;
+        if(!box.isConnected)return;
+        const nutrients=data.foods[String(f.fdcId)];
+        if(!nutrients){status.textContent='Bu kaydın ayrıntılı ölçümleri mevcut değil.';return;}
+        const table=document.createElement('table');table.className='kh-nutrient-table';
+        let count=0;
+        for(const [id,value] of Object.entries(nutrients)){
+          if(!hasNumber(value))continue;
+          const definition=data.definitions[id]||{};
+          const row=document.createElement('tr'),name=document.createElement('th'),amount=document.createElement('td');
+          name.scope='row';name.textContent=known[id]||definition.name||('Besin '+id);
+          amount.textContent=format(value)+' '+(definition.unit||'');row.append(name,amount);table.append(row);count++;
+        }
+        status.textContent=count+' ölçüm · 100 gram ürün için';
+        const scroller=document.createElement('div');scroller.className='kh-nutrient-scroll';scroller.append(table);content.append(scroller);
+        loaded=true;
+      }catch{status.textContent='Ayrıntılı besin değerleri yüklenemedi. Temel bilgiler korunuyor; bölümü kapatıp yeniden açarak tekrar deneyebilirsin.';}
+      finally{loading=false;}
+    });
+    return box;
+  }
+  root.KaloriFoodNutrition=Object.freeze({details,describe,format});
+  if(typeof module==='object'&&module.exports)module.exports=root.KaloriFoodNutrition;
+})(globalThis);

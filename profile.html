@@ -1,1 +1,168 @@
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Kalori · Profil</title><style>body{margin:0;background:#f5f8f4;color:#224632;font:16px system-ui,sans-serif}header{background:#175139;color:white;padding:23px max(18px,calc((100vw - 700px)/2))}header h1{margin:0}main{max-width:700px;margin:22px auto;padding:0 16px}.card{background:white;border:1px solid #dae7dc;border-radius:17px;padding:21px;margin-bottom:15px}h2{font-size:1.15rem;margin-top:0}label{display:block;margin:10px 0 4px;font-weight:600}input,select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #abc6b6;border-radius:8px;font:inherit}button{border:0;border-radius:9px;background:#27754c;color:white;padding:11px 14px;font-weight:600;cursor:pointer}.muted{color:#597265;line-height:1.5;font-size:.92rem}.warning{padding:12px;border-radius:9px;background:#edf5ed}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:13px 0}a{color:inherit}@media(max-width:500px){.grid{grid-template-columns:1fr}}</style><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#3569e8"><link rel="stylesheet" href="kalori-ui.css"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kalori"><meta name="apple-mobile-web-app-status-bar-style" content="default"></head><body><header><h1>Profil ve tercihler</h1><a href="index.html">← Günlüğe dön</a></header><main><section class="card"><h2>Görünüm ve kişiselleştirme</h2><form id="form"><label for="nickname">Takma ad (isteğe bağlı)</label><input id="nickname" maxlength="40" autocomplete="off"><label for="mode">Yiyecek arama görünümü</label><select id="mode"><option value="all">Tüm kategoriler</option><option value="tr">Türk mutfağına öncelik ver</option></select><h2 style="margin-top:20px">Beslenme tercihleri</h2><label for="diet">Beslenme tercihim</label><select id="diet"><option value="mixed">Karışık</option><option value="vegetarian">Vejetaryen</option><option value="vegan">Vegan</option></select><label for="avoid">Kaçınmak istediğim yiyecekler / alerjenler</label><input id="avoid" maxlength="250" placeholder="Örn. fındık, süt, yumurta"><p class="muted">Bu alan menülerde yalnız sözcük tabanlı filtre önerir. Alerji güvenliği garantilemez: çapraz bulaşma, içerik ve etiket ayrıca kontrol edilmelidir.</p><h2 style="margin-top:20px">İsteğe bağlı ölçümler</h2><p class="muted">Bu bilgileri kaydetmek zorunda değilsiniz. Kilo ve boy verileri yalnızca cihazınızda tutulur; hedef, kıyaslama veya otomatik kilo verme önerisi oluşturmaz.</p><div class="grid"><div><label for="height">Boy (cm)</label><input id="height" type="number" min="40" max="250" step=".1" placeholder="İsteğe bağlı"></div><div><label for="weight">Kilo (kg)</label><input id="weight" type="number" min="2" max="400" step=".1" placeholder="İsteğe bağlı"></div></div><label for="measureDate">Ölçüm tarihi</label><input id="measureDate" type="date"><p id="bmi" class="muted" aria-live="polite">VKİ hesaplaması için boy ve kilo isteğe bağlıdır.</p><div class="actions"><button type="submit">Profili kaydet</button><button type="button" id="add">Ölçümü geçmişe ekle</button></div></form><p id="status" role="status"></p><p class="muted warning">Vücut kitle endeksi (VKİ) yalnızca tek başına sağlık ölçütü değildir. Çocuk ve ergenlerde değerlendirme yaşa ve büyümeye özgüdür; bu uygulama yetişkin VKİ sınıflarını uygulamaz veya tıbbi yorum sunmaz.</p></section><section class="card"><h2>Ölçüm geçmişim</h2><div id="history"></div><div class="actions"><button id="erase" type="button">Profil ve ölçümleri sil</button></div></section></main><script>(()=>{'use strict';const $=x=>document.getElementById(x),KEY='kalori_profile_v1';let db={nickname:'',mode:'all',diet:'mixed',avoid:'',height:'',weight:'',measurements:[]};try{const x=JSON.parse(localStorage.getItem(KEY)||'null');if(x&&typeof x==='object'&&Array.isArray(x.measurements))db={...db,...x}}catch{}const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};$('measureDate').value=today();function fill(){$('nickname').value=db.nickname||'';$('mode').value=db.mode==='tr'?'tr':'all';$('height').value=db.height||'';$('weight').value=db.weight||'';$('diet').value=['mixed','vegetarian','vegan'].includes(db.diet)?db.diet:'mixed';$('avoid').value=db.avoid||''}function save(){try{localStorage.setItem(KEY,JSON.stringify(db));$('status').textContent='Cihaza kaydedildi.'}catch{$('status').textContent='Kaydedilemedi: tarayıcı depolamasını kontrol edin.'}}function bmi(){const h=Number($('height').value),w=Number($('weight').value);$('bmi').textContent=h>0&&w>0?'Matematiksel VKİ: '+(w/Math.pow(h/100,2)).toFixed(1).replace('.',',')+' kg/m². Tek başına sağlık değerlendirmesi değildir.':'VKİ hesaplaması için boy ve kilo isteğe bağlıdır.'}function capture(){db.nickname=$('nickname').value.trim();db.mode=$('mode').value;db.diet=$('diet').value;db.avoid=$('avoid').value.trim();db.height=$('height').value;db.weight=$('weight').value}function render(){const c=$('history');c.replaceChildren();if(!db.measurements.length){const p=document.createElement('p');p.className='muted';p.textContent='Henüz kayıt yok.';c.append(p)}for(const m of [...db.measurements].sort((a,b)=>b.date.localeCompare(a.date))){const p=document.createElement('p');p.className='muted';p.textContent=m.date+' · '+(m.height?m.height+' cm':'Boy girilmemiş')+' · '+(m.weight?m.weight+' kg':'Kilo girilmemiş');c.append(p)}}$('height').addEventListener('input',bmi);$('weight').addEventListener('input',bmi);$('form').addEventListener('submit',e=>{e.preventDefault();capture();save();render()});$('add').addEventListener('click',()=>{capture();if(!db.height&&!db.weight){$('status').textContent='Önce en az bir ölçüm girin.';return}db.measurements.push({date:$('measureDate').value||today(),height:db.height,weight:db.weight});db.measurements=db.measurements.slice(-365);save();render()});$('erase').addEventListener('click',()=>{if(confirm('Profil ve ölçüm geçmişi silinsin mi?')){db={nickname:'',mode:'all',height:'',weight:'',measurements:[]};save();fill();render()}});fill();bmi();render()})();</script><script>if('serviceWorker' in navigator && location.protocol!=='file:'){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}))}</script><script src="kalori-nav.js"></script></body></html>
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Kalori · Profil</title>
+  <meta name="theme-color" content="#3569e8">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="kalori-ui.css">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Kalori">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+</head>
+<body>
+  <header class="kh-header">
+    <a class="kh-back-link" href="index.html">← Bugüne dön</a>
+    <span class="kh-eyebrow">KALORİ · BANA ÖZEL</span>
+    <h1>Profilim</h1>
+    <p>Küçük tercihlerle günlüğünü kendine göre düzenle.</p>
+  </header>
+  <main class="kh-profile">
+    <form id="form">
+      <section class="card">
+        <h2>Bana nasıl seslenelim?</h2>
+        <p class="muted">İsmin isteğe bağlı. Buradaki bilgiler cihazında saklanır.</p>
+        <label for="nickname">Adım veya takma adım</label>
+        <input id="nickname" maxlength="40" autocomplete="nickname" placeholder="Örneğin Ayhan">
+        <label for="mode">Yiyecek listem</label>
+        <select id="mode">
+          <option value="all">Tüm yiyecekler</option>
+          <option value="tr">Türk mutfağına öncelik ver</option>
+        </select>
+        <button type="submit" class="kh-profile-save">Değişiklikleri kaydet</button>
+        <p id="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <details class="card kh-collapsible">
+        <summary>Beslenme tercihlerim</summary>
+        <label for="diet">Beslenme biçimim</label>
+        <select id="diet">
+          <option value="mixed">Karışık</option>
+          <option value="vegetarian">Vejetaryen</option>
+          <option value="vegan">Vegan</option>
+        </select>
+        <label for="avoid">Kaçındığım yiyecekler ve alerjenler</label>
+        <input id="avoid" maxlength="250" placeholder="Örn. fındık, süt, yumurta">
+        <p class="muted">Öneriler yalnızca yazılı kelimeleri filtreler. Alerji güvenliği sağlamaz; ürün etiketini ve çapraz bulaşma riskini ayrıca kontrol et.</p>
+        <p class="muted">Bu tercihler için de üstteki “Değişiklikleri kaydet” düğmesini kullan.</p>
+      </details>
+
+      <details class="card kh-collapsible">
+        <summary>İsteğe bağlı ölçümlerim</summary>
+        <p class="muted">Boy ve kilo eklemek zorunda değilsin. Uygulama kilo hedefi veya otomatik kilo verme önerisi oluşturmaz.</p>
+        <div class="grid">
+          <div><label for="height">Boy (cm)</label><input id="height" type="number" min="40" max="250" step="0.1" placeholder="İsteğe bağlı"></div>
+          <div><label for="weight">Kilo (kg)</label><input id="weight" type="number" min="2" max="400" step="0.1" placeholder="İsteğe bağlı"></div>
+        </div>
+        <label for="measureDate">Ölçüm tarihi</label>
+        <input id="measureDate" type="date">
+        <p id="bmi" class="muted" aria-live="polite">VKİ hesabı isteğe bağlıdır.</p>
+        <button type="button" id="add" class="secondary">Ölçümü geçmişime ekle</button>
+        <p class="muted">VKİ tek başına sağlık göstergesi değildir. Uygulama çocuk ve ergenlerde VKİ sınıflaması veya tıbbi yorum yapmaz.</p>
+      </details>
+    </form>
+
+    <details class="card kh-collapsible">
+      <summary>Ölçüm geçmişim</summary>
+      <div id="history"></div>
+      <details class="kh-danger-zone">
+        <summary>Profil verilerini sil</summary>
+        <p class="muted">Yalnızca profil bilgilerin ve ölçümler silinir. Öğün günlüğün etkilenmez.</p>
+        <button id="erase" type="button" class="danger">Profili ve ölçümleri sil</button>
+      </details>
+    </details>
+  </main>
+  <script>
+  (()=>{
+    'use strict';
+    const $=id=>document.getElementById(id);
+    const KEY='kalori_profile_v1';
+    const initial=()=>({nickname:'',mode:'all',diet:'mixed',avoid:'',height:'',weight:'',measurements:[]});
+    let db=initial();
+    try {
+      const stored=JSON.parse(localStorage.getItem(KEY)||'null');
+      if(stored&&typeof stored==='object'&&Array.isArray(stored.measurements)) db={...db,...stored};
+    } catch {}
+    const today=()=>{
+      const d=new Date();
+      return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+    };
+    $('measureDate').value=today();
+    function fill(){
+      $('nickname').value=db.nickname||'';
+      $('mode').value=db.mode==='tr'?'tr':'all';
+      $('diet').value=['mixed','vegetarian','vegan'].includes(db.diet)?db.diet:'mixed';
+      $('avoid').value=db.avoid||'';
+      $('height').value=db.height||'';
+      $('weight').value=db.weight||'';
+    }
+    function save(){
+      try {
+        localStorage.setItem(KEY,JSON.stringify(db));
+        $('status').textContent='Değişikliklerin cihazına kaydedildi.';
+        return true;
+      } catch {
+        $('status').textContent='Kaydedilemedi. Cihaz depolamasını kontrol et.';
+        return false;
+      }
+    }
+    function bmi(){
+      const h=Number($('height').value),w=Number($('weight').value);
+      $('bmi').textContent=h>0&&w>0
+        ?'Matematiksel VKİ: '+(w/Math.pow(h/100,2)).toFixed(1).replace('.',',')+' kg/m². Tıbbi değerlendirme değildir.'
+        :'VKİ hesabı için boy ve kilo isteğe bağlıdır.';
+    }
+    function capture(){
+      db.nickname=$('nickname').value.trim();
+      db.mode=$('mode').value;
+      db.diet=$('diet').value;
+      db.avoid=$('avoid').value.trim();
+      db.height=$('height').value;
+      db.weight=$('weight').value;
+    }
+    function render(){
+      const c=$('history');
+      c.replaceChildren();
+      if(!db.measurements.length){
+        const empty=document.createElement('p');
+        empty.className='muted';empty.textContent='Henüz kayıtlı ölçüm yok.';c.append(empty);
+      }
+      for(const m of [...db.measurements].sort((a,b)=>String(b.date).localeCompare(String(a.date)))){
+        const item=document.createElement('p');item.className='kh-measurement';
+        item.textContent=(m.date||'Tarih yok')+' · '+(m.height?m.height+' cm':'Boy yok')+' · '+(m.weight?m.weight+' kg':'Kilo yok');
+        c.append(item);
+      }
+    }
+    $('height').addEventListener('input',bmi);
+    $('weight').addEventListener('input',bmi);
+    $('form').addEventListener('submit',event=>{
+      event.preventDefault();
+      const previous={...db};capture();
+      if(save())render();else db=previous;
+    });
+    $('add').addEventListener('click',()=>{
+      const previous={...db};
+      capture();
+      if(!db.height&&!db.weight){db=previous;$('status').textContent='Önce en az bir ölçüm gir.';return;}
+      const height=Number(db.height),weight=Number(db.weight);
+      if((db.height&&(!Number.isFinite(height)||height<40||height>250))||(db.weight&&(!Number.isFinite(weight)||weight<2||weight>400))){
+        db=previous;$('status').textContent='Boy veya kilo aralık dışında. Değerleri kontrol et.';return;
+      }
+      db.measurements.push({date:$('measureDate').value||today(),height:db.height,weight:db.weight});
+      db.measurements=db.measurements.slice(-365);
+      if(save())render();else db=previous;
+    });
+    $('erase').addEventListener('click',()=>{
+      if(!confirm('Profil bilgilerin ve ölçümlerin silinsin mi?'))return;
+      const previous=db;db=initial();
+      if(save()){fill();bmi();render();}else db=previous;
+    });
+    fill();bmi();render();
+  })();
+  </script>
+  <script>if('serviceWorker' in navigator && location.protocol!=='file:' && location.hostname!=='appassets.androidplatform.net'){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}))}</script>
+  <script src="kalori-nav.js"></script>
+</body>
+</html>
