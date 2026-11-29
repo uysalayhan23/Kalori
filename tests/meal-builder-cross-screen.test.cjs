@@ -166,6 +166,16 @@ function open(name,query='',extra={}){
  const savedLiquid=journal.read(storage).entries.at(-1);
  assert.equal(savedLiquid.portion,'250 ml');
  assert.equal(savedLiquid.kcal,null,'unknown 100ml basis must not be treated as 100g kcal');
+ const zeroDrink={id:'zero-liquid',name:'Şişe su',kcal:0,protein:0,carbs:0,fat:0,quantity:'500 ml',source:'Open Food Facts'};
+ const zeroLiquid=open('meal-builder.html','',{packaged:[zeroDrink],quality:globalThis.KaloriFoodQuality});
+ zeroLiquid.get('foodSearch').value='Şişe su';zeroLiquid.get('foodSearch').events.input();
+ zeroLiquid.get('food').value=zeroDrink.id;zeroLiquid.get('food').events.change();
+ assert.match(zeroLiquid.get('amountLabel').textContent,/ml/);
+ zeroLiquid.get('grams').value='330';zeroLiquid.get('add').click();
+ assert.match(zeroLiquid.get('total').textContent,/0\.0 kcal/,'safe zero-energy drink is not erased as unknown');
+ zeroLiquid.get('day').value=date;zeroLiquid.get('time').value='15:30';zeroLiquid.get('save').click();
+ const savedZero=journal.read(storage).entries.at(-1);
+ assert.equal(savedZero.portion,'330 ml');assert.equal(savedZero.kcal,0,'0 kcal remains 0 for a liquid with consistent zero macros');
  backing.set('kalori_daily_plans_v1','{broken');
  const damagedPlans=open('meal-builder.html');damagedPlans.get('refresh').click();
  assert.equal(backing.get('kalori_daily_plans_v1'),'{broken','broken plan data must not be erased by refresh');

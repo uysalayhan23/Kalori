@@ -11,10 +11,13 @@ globalThis.KaloriFoodQuality=Object.freeze({
   warning(food){
     if(!food||food.source!=="Open Food Facts")return "";
     const specific=this.reviewBarcodes[food.barcode];
-    const q=String(food.quantity||"").trim();
-    const liquid=/(?:^|\s)\d+(?:[.,]\d+)?\s*(?:ml|l|litre|lt)\b/i.test(q);
-    if(liquid)return "Sıvı üründe değerlerin 100 g / 100 ml temeli doğrulanmadı. Gram hesabı uygulanmamalı."+(specific?" "+specific:"");
+    if(this.isLiquid(food)){
+      if(this.zeroEnergyLiquid(food))return "Topluluk verisindeki 0 kcal bilgisini ambalajla doğrula."+(specific?" "+specific:"");
+      return "Sıvı üründe değerlerin 100 g / 100 ml temeli doğrulanmadı. Gram hesabı uygulanmamalı."+(specific?" "+specific:"");
+    }
     return specific||"";
   },
-  blocksGrams(food){return Boolean(food?.source==="Open Food Facts"&&/(?:^|\s)\d+(?:[.,]\d+)?\s*(?:ml|l|litre|lt)\b/i.test(String(food.quantity||"").trim()))}
+  isLiquid(food){return Boolean(food?.source==="Open Food Facts"&&/(?:^|\s)\d+(?:[.,]\d+)?\s*(?:ml|l|litre|lt)\b/i.test(String(food.quantity||"").trim()))},
+  zeroEnergyLiquid(food){return this.isLiquid(food)&&food.kcal===0&&[food.protein,food.carbs,food.fat].every(v=>v==null||v===0)},
+  blocksGrams(food){return this.isLiquid(food)&&!this.zeroEnergyLiquid(food)}
 });

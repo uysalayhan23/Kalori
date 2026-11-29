@@ -6,6 +6,7 @@ const source=fs.readFileSync(path.join(__dirname,'../foods.html'),'utf8');
 const script=[...source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>s.includes('kalori_food_library_v1'));
 assert.ok(script);
 require('../food-catalog.js');
+require('../food-quality.js');
 const search=require('../food-search.js'),discovery=require('../food-discovery.js');
 class El{
   constructor(){this.value='';this.textContent='';this.children=[];this.events={};this.style={};this.disabled=false;this.open=false;this.className='';}
@@ -21,13 +22,14 @@ const storage={getItem:key=>store.get(key)??null,setItem:(key,v)=>store.set(key,
 const elements=new Map(),get=id=>{if(!elements.has(id))elements.set(id,new El());return elements.get(id);};
 let fetched=0;
 const sample={code:'8691234567890',product_name_tr:'Bisküvi özel seri',brands:'Örnek',quantity:'90 g',nutriments:{'energy-kcal_100g':410}};
+const water={code:'8691234567891',product_name_tr:'Şişe su',brands:'Örnek',quantity:'500 ml',nutriments:{'energy-kcal_100g':0,proteins_100g:0,carbohydrates_100g:0,fat_100g:0}};
 const ctx={
   document:{getElementById:get,createElement:()=>new El()},localStorage:storage,
   KaloriFoodCatalog:globalThis.KaloriFoodCatalog,KaloriPackagedFoods:[],
-  KaloriFoodQuality:{blocksGrams:()=>false,warning:()=>''},
+  KaloriFoodQuality:globalThis.KaloriFoodQuality,
   KaloriFoodSearch:search,KaloriFoodDiscovery:discovery,
   Option:class{constructor(text,value){this.text=text;this.value=value;}},
-  fetch:async()=>{fetched++;return {ok:true,json:async()=>({products:[sample]})};},
+  fetch:async()=>{fetched++;return {ok:true,json:async()=>({products:[sample,water]})};},
   AbortController:class{constructor(){this.signal={};}abort(){}},
   setTimeout:()=>1,clearTimeout:()=>{},
   Date,Math,JSON,URLSearchParams,Number,String,Set,console,confirm:()=>true,
@@ -59,5 +61,12 @@ assert.equal(get('onlineSearch').disabled,false);
   assert.match(get('onlineStatus').textContent,/kaydedildi/);
   assert.ok(get('category').children.some(option=>option.value==='Paketli market ürünleri'),'adding a new category refreshes category options');
   assert.ok(get('results').children.some(x=>x.children[0]?.children.some(y=>y.textContent?.includes('Bisküvi özel seri'))),'newly saved item appears in local search');
+  const waterResult=get('onlineResults').children[1];
+  waterResult.children.find(x=>x.textContent==='Yiyeceklerime ekle').click();
+  get('portionSearch').value='Şişe su';get('portionSearch').input();
+  get('portionFood').value='user-off-8691234567891';get('portionFood').events.change();
+  get('grams').value='330';get('grams').input();
+  assert.equal(get('portionAmountLabel').textContent,'Miktar (ml)');
+  assert.match(get('calc').textContent,/330 ml.*0,0 kcal/,'source zero drink is computed without guessing 100g or 100ml basis');
   console.log('PASS: paginated food screen, no network on typing, explicit remote search and safe product-to-library save.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

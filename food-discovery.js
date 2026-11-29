@@ -23,11 +23,18 @@
     const energy=numeric(product.nutriments?.['energy-kcal_100g'],900);
     if(!name||energy===null)return null;
     const nutrients=product.nutriments;
+    const protein=numeric(nutrients.proteins_100g,100),carbs=numeric(nutrients.carbohydrates_100g,100),fat=numeric(nutrients.fat_100g,100);
+    if(energy===0){
+      // Match the offline OFF importer's zero-kcal safeguards. An impossible
+      // zero must not be accepted simply because a user searched online.
+      if(['gofret','çikolata','bisküvi','cips','kraker','kek','wafer','chocolate','biscuit','chips']
+        .some(word=>name.toLocaleLowerCase('tr').includes(word))||[protein,carbs,fat].some(value=>value!==null&&value>0))return null;
+    }
     return {
       id:'user-off-'+code,barcode:code,name:name.slice(0,120),
       brand:String(product.brands||'').split(',')[0].trim().slice(0,80),store:'',
       category:'Paketli market ürünleri',kcal:energy,
-      protein:numeric(nutrients.proteins_100g,100),carbs:numeric(nutrients.carbohydrates_100g,100),fat:numeric(nutrients.fat_100g,100),
+      protein,carbs,fat,
       quantity:String(product.quantity||'').slice(0,80),
       source:'Open Food Facts',verification:'community_reported',
       sourceReference:'https://world.openfoodfacts.org/product/'+code,

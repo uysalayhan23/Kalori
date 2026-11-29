@@ -47,5 +47,13 @@ const walk=(element,tag)=>[...(element.tagName===tag?[element]:[]),...element.ch
   await unsafe.toggle(true);
   assert.equal(walk(unsafe,'a').length,0,'untrusted URL cannot become a clickable link');
   assert.ok(walk(unsafe,'p').some(p=>p.textContent.includes('bilinmiyor')));
+  const zeroLiquid=nutrition.details({id:'off-water',name:'Su',source:'Open Food Facts',quantity:'500 ml',kcal:0,protein:0,carbs:0,fat:0,portions:[]});
+  await zeroLiquid.toggle(true);
+  assert.ok(walk(zeroLiquid,'p').some(p=>p.textContent.includes('100 g / 100 ml')),'liquid basis must never be mislabeled as 100 grams');
+  assert.ok(walk(zeroLiquid,'p').some(p=>p.textContent.includes('0 kcal')),'invariant zero is explained');
+  assert.ok(walk(zeroLiquid,'p').every(p=>!p.textContent.includes('Gram girerek hesaplayabilirsin')),'no false gram guidance for liquid');
+  const ambiguousLiquid=nutrition.details({id:'off-cola',name:'Kola',source:'Open Food Facts',quantity:'1 L',kcal:42,portions:[]});
+  await ambiguousLiquid.toggle(true);
+  assert.ok(walk(ambiguousLiquid,'p').some(p=>p.textContent.includes('doğrulanmadı')),'nonzero liquid units must remain blocked');
   console.log('PASS: lazy nutrient detail, local-only loading, retry, cached data, safe links, valid portions, and non-fabricated measurements.');
 })().catch(error=>{console.error(error);process.exitCode=1});

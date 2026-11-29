@@ -23,7 +23,14 @@
       if(!box.open||loaded||loading)return;
       if(!initialized){
       initialized=true;
-      const title=document.createElement('p');title.className='muted';title.textContent='Tüm değerler 100 gram içindir. Porsiyon gramları kaynak veriden alınmıştır.';content.append(title);
+      const liquid=f.source==='Open Food Facts'&&/(?:^|\s)\d+(?:[.,]\d+)?\s*(?:ml|l|litre|lt)\b/i.test(String(f.quantity||'').trim());
+      const zeroSafe=liquid&&f.kcal===0&&[f.protein,f.carbs,f.fat].every(v=>v==null||v===0);
+      const title=document.createElement('p');title.className='muted';
+      title.textContent=liquid?(zeroSafe?
+        'Open Food Facts kaydında 100 g / 100 ml temeli doğrulanmadı; 0 kcal her iki ölçüde de sıfır kalır. Etiketle karşılaştır.':
+        'Sıvı ürünün 100 g / 100 ml temeli doğrulanmadı; enerji ve porsiyon hesabı yapılamaz. Etiketi kontrol et.'):
+        'Tüm değerler 100 gram içindir. Porsiyon gramları kaynak veriden alınmıştır.';
+      content.append(title);
       if(Array.isArray(f.portions)&&f.portions.length){
         const heading=document.createElement('strong');heading.textContent='Kaynakta belirtilen porsiyonlar';content.append(heading);
         const portions=document.createElement('div');portions.className='kh-source-portions';
@@ -36,7 +43,9 @@
         }
         content.append(portions);
       }else{
-        const noPortion=document.createElement('p');noPortion.className='muted';noPortion.textContent='Bu kayıt için doğrulanmış porsiyon ağırlığı yayımlanmamış. Gram girerek hesaplayabilirsin.';content.append(noPortion);
+        const noPortion=document.createElement('p');noPortion.className='muted';noPortion.textContent=liquid?
+          'Bu içecek için kaynakta doğrulanmış porsiyon miktarı bulunmuyor. Miktarı mililitre olarak kaydedebilirsin.':
+          'Bu kayıt için doğrulanmış porsiyon ağırlığı yayımlanmamış. Gram girerek hesaplayabilirsin.';content.append(noPortion);
       }
       if(typeof f.sourceReference==='string'&&/^https:\/\/[a-z0-9.-]+(?:\/|$)/i.test(f.sourceReference)){const link=document.createElement('a');link.href=f.sourceReference;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Kaynak kaydını aç: '+(f.source||'Bilinmiyor');content.append(link)}
       else{const source=document.createElement('p');source.className='muted';source.textContent='Kaynak: '+(f.source||'Kullanıcı kaydı');content.append(source)}
