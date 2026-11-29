@@ -50,19 +50,26 @@
   // Food searches often include a serving amount. Amounts are not food names,
   // and must never silently turn into gram estimates during meal entry.
   function foodQuery(value){
-    const words=normalize(value).split(' ').filter(Boolean),keep=words.map(()=>true);
-    const units=new Set(['adet','tane','dilim','bardak','bardagi','kase','porsiyon','gram','gr','g','kg','ml','lt','l','litre']);
-    const sizes=new Set(['buyuk','kucuk','orta']);
-    const counts=new Set(['bir','iki','uc','dort','bes','alti','yedi','sekiz','dokuz','on']);
+    // Preserve decimal/fraction quantities as one token before normalizing
+    // punctuation; otherwise "1,5 litre" becomes the two numbers "1 5".
+    const prepared=String(value??'').toLocaleLowerCase('tr').normalize('NFD')
+      .replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i')
+      .replace(/\b(\d+(?:[.,]\d+)?)(ml|litre|lt|kg|gram|gr|g|cc|l)\b/g,'$1 $2')
+      .replace(/\b(\d+)[.,/](\d+)\b/g,'$1$2');
+    const words=normalize(prepared).split(' ').filter(Boolean),keep=words.map(()=>true);
+    const units=new Set(['adet','tane','dilim','bardak','bardagi','kase','porsiyon','gram','gr','g','kg','ml','lt','l','litre','cc','kasik','kasigi','avuc','avucu','tabak','fincan','fincani']);
+    const sizes=new Set(['buyuk','kucuk','orta','ince','kalin']);
+    const counts=new Set(['bir','iki','uc','dort','bes','alti','yedi','sekiz','dokuz','on','yarim','ceyrek']);
     for(let i=0;i<words.length;i++){
       if(!(counts.has(words[i])||/^\d+$/.test(words[i])))continue;
       let next=i+1;
+      if((words[i]==='yarim'||words[i]==='ceyrek')&&!units.has(words[next])&&!['su','cay','yemek','tatli'].includes(words[next]))continue;
       // A number alone is a quantity when it leads the phrase ("2 yumurta");
       // elsewhere it needs an explicit unit ("su 250 ml").
       if(i!==0&&!units.has(words[next]))continue;
       keep[i]=false;
-      if(sizes.has(words[next])){keep[next]=false;next++;}
-      if((words[next]==='cay'||words[next]==='su')&&words[next+1]==='bardagi'){
+      if(sizes.has(words[next])){keep[next]=false;next++;if(words[next]==='boy'){keep[next]=false;next++;}}
+      if(['cay','su','yemek','tatli'].includes(words[next])&&['bardak','bardagi','kasik','kasigi'].includes(words[next+1])){
         keep[next]=false;keep[next+1]=false;next+=2;
       }else if(units.has(words[next]))keep[next]=false;
     }

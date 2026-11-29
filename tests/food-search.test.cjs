@@ -9,7 +9,17 @@ assert.equal(api.search(foods,'2 adet yumurta',1)[0]?.name,'Yumurta','quantity s
 assert.equal(api.search(foods,'2 yumurta',1)[0]?.name,'Yumurta','standalone count should find the ingredient, not a numbered recipe');
 assert.equal(api.search(foods,'bir bardak su',1)[0]?.name,'Su','drinking water must be findable with a serving phrase');
 assert.equal(api.search(foods,'su 250 ml',1)[0]?.name,'Su','trailing measurement should not hide plain water');
+assert.equal(api.search(foods,'250ml su',1)[0]?.name,'Su','compact volume should resolve to water');
+assert.equal(api.search(foods,'1,5 litre su',1)[0]?.name,'Su','decimal liters should resolve to water without inventing a volume');
+assert.equal(api.search(foods,'1.5 bardak su',1)[0]?.name,'Su','decimal cups should not block water');
+assert.equal(api.search(foods,'1/2 su bardağı su',1)[0]?.name,'Su','fractional cups must not be treated as food names');
 assert.equal(api.search(foods,'1 büyük yumurta',1)[0]?.name,'Yumurta','size descriptors paired with count are not food names');
+assert.equal(api.search(foods,'1 büyük boy yumurta',1)[0]?.name,'Yumurta','a natural size phrase must not hide eggs');
+assert.equal(api.search(foods,'yarım dilim yoğurt',1)[0]?.name,'Yoğurt, sade','spelled fraction plus portion should simplify without a gram assumption');
+assert.equal(api.search(foods,'1,5 kase yoğurt',1)[0]?.name,'Yoğurt, sade','decimal Turkish portion should simplify correctly');
+assert.equal(api.foodQuery('yarım yağlı süt'),'yarim yagli sut','fat-content words must not be mistaken for serving fractions');
+assert.equal(api.foodQuery('su 250ml'),'su','compact trailing volume should be removed from product search only');
+assert.equal(api.foodQuery('1,5 litre su'),'su','search must not turn decimal liters into the product name');
 assert.equal(api.search(foods,'sulu köfte',1)[0]?.name,'Sulu köfte','portion simplification must not strip food words');
 assert.equal(api.search(foods,'ulker biskuvi')[0].name,'Bisküvi');
 assert.equal(api.search(foods,'yogurt')[0].name,'Yoğurt, sade');
@@ -64,6 +74,9 @@ assert.equal(api.search([{name:'Salatalık'},{name:'Ahtapot salatası'},{name:'S
   'a salad query must not prioritize cucumber or high-calorie salad dressing');
 assert.equal(api.search(common,'zeytinyağı',1)[0]?.name,'Olive oil');
 assert.equal(api.search(common,'zeytin yağı',1)[0]?.name,'Olive oil');
+assert.equal(api.search(common,'2 yemek kaşığı zeytinyağı',1)[0]?.name,'Olive oil','common tablespoon quantities must find official oil');
+assert.equal(api.search(common,'1 tatlı kaşığı zeytin yağı',1)[0]?.name,'Olive oil','dessert spoon phrase must find official oil');
+assert.equal(api.search(common,'100g zeytinyağı',1)[0]?.name,'Olive oil','compact grams must find official oil');
 assert.equal(api.search(common,'dondurma',1)[0]?.name,'Ice cream, NFS',
   'plain ice cream should precede ice cream cake');
 assert.equal(api.search(common,'maden suyu',1)[0]?.name,common[7].name);
@@ -78,7 +91,8 @@ const official=globalThis.KaloriUSDAFoods.foods;
 for(const [query,expected] of [
   ['zeytinyağı','Olive oil'],['dondurma','Ice cream, NFS'],
   ['gazlı su','Beverages, carbonated, club soda'],['soda','Beverages, carbonated, club soda'],
-  ['şişe su','Water, bottled, plain'],['gazoz','Soft drink, NFS']
+  ['şişe su','Water, bottled, plain'],['gazoz','Soft drink, NFS'],
+  ['1,5 litre şişe su','Water, bottled, plain'],['2 yemek kaşığı zeytinyağı','Olive oil']
 ])assert.equal(api.search(official,query,1)[0]?.name,expected,'official USDA first result: '+query);
 assert.equal(api.search(official,'2 yumurta',1)[0]?.name,'Egg, whole, raw','2 eggs must not resolve to a custard containing 2% milk');
 console.log('PASS: ranked Turkish accent-insensitive, word-order-independent, typo-fallback offline food search.');

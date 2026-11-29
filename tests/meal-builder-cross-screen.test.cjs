@@ -92,6 +92,16 @@ function open(name,query='',extra={}){
  builder.get('foodSearch').value='2 adet yumurta';builder.get('foodSearch').events.input();
  assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes('Yumurta, haşlanmış')),'serving phrase still finds egg');
  assert.match(builder.get('foodSearchStatus').textContent,/miktarı.*ayarla/i,'serving query must not silently apply the wrong grams');
+ builder.get('foodSearch').value='1 büyük boy yumurta';builder.get('foodSearch').events.input();
+ assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes('Yumurta, haşlanmış')),'natural large-egg phrase finds source entry');
+ assert.match(builder.get('foodSearchStatus').textContent,/miktarı.*ayarla/i,'natural portions never auto-apply grams');
+ const oilBuilder=open('meal-builder.html','',{usda:[{id:'oil-test',name:'Olive oil',language:'en',kcal:884,protein:0,carbs:0,fat:100}]});
+ oilBuilder.get('grams').value='100';
+ oilBuilder.get('foodSearch').value='2 yemek kaşığı zeytinyağı';oilBuilder.get('foodSearch').events.input();
+ assert.ok(oilBuilder.get('quickMatches').children.some(button=>button.textContent.includes('Olive oil')),'Turkish tablespoon phrase can select sourced oil');
+ assert.match(oilBuilder.get('foodSearchStatus').textContent,/miktarı.*ayarla/i,'tablespoon quantity must remain an explicit user choice');
+ oilBuilder.get('quickMatches').children.find(button=>button.textContent.includes('Olive oil')).click();
+ assert.equal(oilBuilder.get('grams').value,'100','unverified spoon weight must never be silently guessed');
  builder.get('foodSearch').value='yumurta';builder.get('foodSearch').events.input();
  builder.get('quickMatches').children.find(button=>button.textContent.includes('Yumurta, haşlanmış')).click();
  assert.equal(builder.get('food').value,egg.id);
