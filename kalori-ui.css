@@ -95,6 +95,7 @@ footer{background:transparent!important;color:#8992a3!important;padding:6px 18px
 .kh-pager button{min-height:44px;padding:8px 11px!important;font-size:.82rem}
 .kh-pager button:disabled{opacity:.42;cursor:default}
 .kh-pager span{font-variant-numeric:tabular-nums;color:#6b7790;font-size:.81rem;text-align:center}
+#foodMatchPager[hidden]{display:none!important}
 .kh-online-discovery{margin-top:18px;border-top:1px solid var(--kh-border);padding-top:18px}
 .kh-online-discovery>button{width:100%;min-height:50px}
 .kh-online-discovery #onlineResults{display:grid;gap:9px;margin-top:12px}

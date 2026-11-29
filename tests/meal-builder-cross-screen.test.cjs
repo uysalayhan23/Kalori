@@ -45,6 +45,24 @@ function open(name,query='',extra={}){
  const portioned=open('meal-builder.html','?foodId=usda-123&grams=50',{usda:[usdaSample]});
  const duplicateNames=Array.from({length:42},(_,i)=>({...usdaSample,id:'usda-duplicate-'+i,name:'Rice, cooked'}));
  const requestedLate=duplicateNames.at(-1);
+ const crowdedSearch=open('meal-builder.html','',{usda:duplicateNames});
+ crowdedSearch.get('foodSearch').value='Rice, cooked';crowdedSearch.get('foodSearch').events.input();
+ assert.equal(crowdedSearch.get('foodMatchPager').hidden,false,'long food searches need a visible compact pager');
+ assert.equal(crowdedSearch.get('foodPageInfo').textContent,'1 / 2');
+ assert.equal(crowdedSearch.get('foodNextPage').disabled,false);
+ assert.ok(!crowdedSearch.get('food').children.some(option=>option.value===requestedLate.id));
+ crowdedSearch.get('foodNextPage').click();
+ assert.equal(crowdedSearch.get('foodPageInfo').textContent,'2 / 2','search can reach second page without endless scrolling');
+ assert.ok(crowdedSearch.get('food').children.some(option=>option.value===requestedLate.id),'previously inaccessible catalog food is selectable');
+ assert.ok(crowdedSearch.get('quickMatches').children.every(button=>button.textContent.includes('Rice, cooked')),'quick matches show current page');
+ assert.equal(crowdedSearch.get('foodNextPage').disabled,true);
+ crowdedSearch.get('food').value=requestedLate.id;crowdedSearch.get('grams').value='150';crowdedSearch.get('add').click();
+ assert.match(crowdedSearch.get('total').textContent,/214\.5 kcal/,'second-page food keeps its source nutrition');
+ crowdedSearch.get('foodPrevPage').click();
+ assert.equal(crowdedSearch.get('foodPageInfo').textContent,'1 / 2');
+ crowdedSearch.get('foodSearch').value='Yumurta';crowdedSearch.get('foodSearch').events.input();
+ assert.equal(crowdedSearch.get('foodMatchPager').hidden,true,'single-page results hide pagination');
+ assert.equal(crowdedSearch.get('foodPageInfo').textContent,'1 / 1','new query resets old pagination');
  const deepLinkedLate=open('meal-builder.html','?foodId='+requestedLate.id+'&grams=150',{usda:duplicateNames});
  assert.ok(deepLinkedLate.get('food').children.some(option=>option.value===requestedLate.id),
    'deep-linked food must be present in the real 24-option select even if outside ranked page');
@@ -167,6 +185,8 @@ function open(name,query='',extra={}){
  const beverage={id:'liquid-test',name:'Meyve suyu, şişe',kcal:45,quantity:'500 ml',source:'Open Food Facts',category:'İçecekler'};
  const liquid=open('meal-builder.html','',{packaged:[beverage],quality:globalThis.KaloriFoodQuality});
  liquid.get('foodSearch').value='Meyve suyu';liquid.get('foodSearch').events.input();
+ assert.match(liquid.get('quickMatches').children[0].textContent,/temeli belirsiz/i,'liquid matching cannot advertise an unverified 100g energy basis');
+ assert.ok(!liquid.get('food').children.some(option=>/45 kcal\/100g/.test(option.text)),'select option must not promise unverified liquid calories');
  liquid.get('food').value=beverage.id;liquid.get('food').events.change();
  assert.match(liquid.get('amountLabel').textContent,/ml/);
  liquid.get('grams').value='250';liquid.get('add').click();
@@ -178,6 +198,8 @@ function open(name,query='',extra={}){
  const zeroDrink={id:'zero-liquid',name:'Şişe su',kcal:0,protein:0,carbs:0,fat:0,quantity:'500 ml',source:'Open Food Facts'};
  const zeroLiquid=open('meal-builder.html','',{packaged:[zeroDrink],quality:globalThis.KaloriFoodQuality});
  zeroLiquid.get('foodSearch').value='Şişe su';zeroLiquid.get('foodSearch').events.input();
+ assert.match(zeroLiquid.get('quickMatches').children[0].textContent,/0 kcal/,'verified zero-energy liquids show safe energy value');
+ assert.ok(!/kcal\/100g/.test(zeroLiquid.get('quickMatches').children[0].textContent),'liquids should not claim an unverified grams basis');
  zeroLiquid.get('food').value=zeroDrink.id;zeroLiquid.get('food').events.change();
  assert.match(zeroLiquid.get('amountLabel').textContent,/ml/);
  zeroLiquid.get('grams').value='330';zeroLiquid.get('add').click();
