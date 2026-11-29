@@ -91,8 +91,32 @@ assert.equal(api.search(safeDrinks,'kola',1)[0]?.name,'Soft drink, cola','Turkis
 assert.equal(api.search(safeDrinks,'1 şişe kola',1)[0]?.name,'Soft drink, cola','bottle query must resolve to source cola without guessing bottle mass');
 assert.equal(api.search([{name:'Potato, french fries, NFS',language:'en'}],'patates kızartması',1)[0]?.name,'Potato, french fries, NFS');
 assert.equal(api.search([{name:'Apple juice, 100%',language:'en'}],'elma suyu',1)[0]?.name,'Apple juice, 100%');
+// Test source matches against exact names actually present in the shipped USDA
+// dataset. A translated query must not silently create a Turkish recipe or
+// promote a nearby ingredient into an equivalent prepared dish.
+const familiarSources=[
+  ['mercimek çorbası','Soup, lentil'],
+  ['2 kase mercimek çorbası','Soup, lentil'],
+  ['çorbası mercimek','Soup, lentil'],
+  ['Türk kahvesi','Coffee, Turkish'],
+  ['filtre kahve','Coffee, brewed'],
+  ['çay','Tea, hot, leaf, black'],
+  ['limonata','Lemonade, fruit juice drink'],
+  ['portakal suyu','Orange juice, 100%, NFS'],
+  ['pirinçli yaprak sarma','Grape leaves stuffed with rice'],
+  ['pirinçli etsiz biber dolması','Stuffed pepper, with rice, meatless']
+];
 require('../usda-foods.js');
 const official=globalThis.KaloriUSDAFoods.foods;
+for(const [query,expected] of familiarSources){
+  const food=api.search(official,query,1)[0];
+  assert.equal(food?.name,expected,'real USDA recipe or drink for Turkish search: '+query);
+  assert.match(food.source,/^USDA (FNDDS|SR Legacy) /,'no fabricated food source: '+query);
+  assert.ok(Number.isFinite(food.kcal),'source nutrition must be present: '+query);
+  assert.ok(food.portions.some(p=>Number.isFinite(p.grams)&&p.grams>0),'source mass portions must exist: '+query);
+}
+for(const query of ['tarhana çorbası','boza','şalgam suyu','karnıyarık'])
+  assert.equal(api.search(official,query,1).length,0,'do not claim an absent USDA regional recipe: '+query);
 for(const [query,expected] of [
   ['zeytinyağı','Olive oil'],['dondurma','Ice cream, NFS'],
   ['gazlı su','Beverages, carbonated, club soda'],['soda','Beverages, carbonated, club soda'],

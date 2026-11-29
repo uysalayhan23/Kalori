@@ -38,7 +38,7 @@
     sarimsak:'garlic',brokoli:'broccoli',marul:'lettuce',zeytin:'olive',
     salata:'salad',sise:'bottled',
     gogus:'breast',gogsu:'breast',sarisi:'yolk',aki:'white',pilav:'pilaf',pilavi:'pilaf',
-    maden:'mineral',soda:'soda'
+    maden:'mineral',soda:'soda',corbasi:'soup'
   });
   // One Turkish word may translate to multiple complete English food terms.
   // Keep these separate from token aliases (whose arrays mean alternatives).
@@ -47,7 +47,13 @@
     'maden suyu':'mineral water','gazli su':'carbonated club soda',
     'sade soda':'carbonated club soda','sise su':'water bottled',gazoz:'soft drink',
     kola:'soft drink cola','sise kola':'soft drink cola',
-    'patates kizartmasi':'potato french fries','elma suyu':'apple juice'
+    'patates kizartmasi':'potato french fries','elma suyu':'apple juice',
+    'mercimek corbasi':'soup lentil',
+    'turk kahvesi':'coffee turkish','filtre kahve':'coffee brewed',
+    cay:'tea hot leaf black',limonata:'lemonade fruit juice drink',
+    'portakal suyu':'orange juice',
+    'pirincli yaprak sarma':'grape leaves stuffed with rice',
+    'pirincli etsiz biber dolmasi':'stuffed pepper with rice meatless'
   });
   // Food searches often include a serving amount. Amounts are not food names,
   // and must never silently turn into gram estimates during meal entry.
