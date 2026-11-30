@@ -85,6 +85,31 @@ assert.equal(changingSource.getItem(journal.KEY),newerJournal,
   'a failed export must not undo or overwrite the other tab’s new meal records');
 assert.equal(changingSource.getItem(backup.TRANSACTION_KEY),null,
   'a read-only backup must not leave a restore marker');
+// Another tab can save a meal AFTER the six-key snapshot comparison, while
+// expensive bundle validation or the final restore-marker check is running.
+// Export must not report a successful full backup missing that late meal.
+const lateSource=storage(first),lateJournal=JSON.stringify({...first.journal,
+  entries:[...first.journal.entries,{id:'late-meal',day:'2026-11-30',food:'Yeni öğün',kcal:85}]});
+let markerChecks=0,lateMealSaved=false;
+const lateExportStore={
+  getItem(key){
+    const value=lateSource.getItem(key);
+    if(key===backup.TRANSACTION_KEY&&++markerChecks===2){
+      lateMealSaved=true;
+      lateSource.setItem(journal.KEY,lateJournal);
+    }
+    return value;
+  },
+  setItem:(key,value)=>lateSource.setItem(key,value),
+  removeItem:key=>lateSource.removeItem(key)
+};
+assert.throws(()=>backup.capture(lateExportStore),/changed during backup export/i,
+  'a late cross-tab meal must not be excluded from a supposedly complete v3 backup');
+assert.equal(lateMealSaved,true,'late-write fixture must run after the initial snapshot comparison');
+assert.equal(lateSource.getItem(journal.KEY),lateJournal,
+  'a late export conflict must preserve the other tab’s new meal');
+assert.equal(lateSource.getItem(backup.TRANSACTION_KEY),null,
+  'failed export must not open or retain a transaction');
 const destination=storage(second);
 const restored=backup.restore(destination,JSON.parse(JSON.stringify(saved)),backup.snapshot(destination));
 assert.equal(restored.kind,'combined');

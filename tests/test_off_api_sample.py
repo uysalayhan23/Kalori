@@ -8,6 +8,29 @@ from fetch_off_turkey_sample import from_api,main
 from import_openfoodfacts import row_to_product
 
 class APISampleTests(unittest.TestCase):
+    def test_api_merge_rejects_existing_overlong_stores_forged_market(self):
+        """An API merge must not ratify a market tag cut from legacy source text."""
+        code="96385074"
+        prior=row_to_product({"code":code,"product_name_tr":"Sentetik eski fixture",
+                              "countries_tags":"en:turkey","energy-kcal_100g":"210"})
+        overlong=("x"*196)+",BİM kırtasiye"
+        self.assertEqual(overlong[:200][-3:],"BİM")
+        prior["reportedStores"]=overlong
+        prior["reportedMarketTags"]=["BİM"]
+        response={"products":[{"code":"8691234567890","product_name_tr":"Yeni fixture",
+                              "countries_tags":["en:turkey"],
+                              "nutriments":{"energy-kcal_100g":150}}]}
+        with tempfile.TemporaryDirectory() as directory:
+            target=Path(directory)/"packaged-foods.js"
+            sentinel="globalThis.KaloriPackagedFoods="+json.dumps([prior],ensure_ascii=False)+";\n"
+            target.write_text(sentinel,encoding="utf-8")
+            stream=io.BytesIO(json.dumps(response).encode("utf-8"))
+            with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",return_value=stream),\
+                 mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(target)]):
+                with self.assertRaises(SystemExit) as failure:main()
+            self.assertEqual(failure.exception.code,5)
+            self.assertEqual(target.read_text(encoding="utf-8"),sentinel)
+
     def test_api_invalid_reported_macro_cannot_be_exported_as_missing(self):
         """The API path must distinguish absent nutrition from corrupt nutrition."""
         malformed={"code":"8691234567890","product_name_tr":"Sentetik yoğurt fixture",

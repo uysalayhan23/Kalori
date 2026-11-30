@@ -117,6 +117,15 @@
   }
   // Android 0.1.0 used file:// pages. Those pages may each have different storage
   // origins. Merge valid copies without overwriting new-origin records.
+  // A JSON record's object key order is not part of its meaning, including
+  // nested provenance. Distinguish arrays from objects and preserve array
+  // order so real edits are retained, while reserialized duplicates do not
+  // become additional historical meals or personal foods.
+  function legacyRevision(value){
+    const sorted=current=>Array.isArray(current)?['array',...current.map(sorted)]:
+      current&&typeof current==='object'?['object',...Object.keys(current).sort().map(key=>[key,sorted(current[key])])]:current;
+    return JSON.stringify(sorted(value));
+  }
   function mergeLegacySnapshots(snapshots,options){
     const strict=options?.strict===true;
     if(!snapshots||typeof snapshots!=='object'||Array.isArray(snapshots)){
@@ -152,9 +161,8 @@
         // Identical page-origin snapshots are duplicates. Distinct edits may
         // reuse the same legacy ID; keeping only the first silently loses a
         // user's historical meal. Preserve each revision with a safe new ID.
-        // Object insertion order can differ between otherwise identical
-        // JSON snapshots. Compare normalized top-level record fields.
-        const revision=JSON.stringify(Object.keys(entry).sort().map(key=>[key,entry[key]]));
+        // Normalize nested source metadata too, without altering raw records.
+        const revision=legacyRevision(entry);
         const known=legacyRevisions.get(entry.id);
         if(known?.has(revision))continue;
         if(journal.entries.length>=100000){if(strict)throw Error('Legacy journal too large');continue;}
@@ -210,7 +218,7 @@
         if(strict&&(typeof root.KaloriFullBackup?.validFoods!=='function'||
           !root.KaloriFullBackup.validFoods([item])))throw Error('Legacy food incompatible with v3');
         if(foods.length>=20000){if(strict)throw Error('Legacy food library too large');continue;}
-        const revision=JSON.stringify(Object.keys(item).sort().map(key=>[key,item[key]]));
+        const revision=legacyRevision(item);
         const known=foodRevisions.get(item.id);
         if(known?.has(revision))continue;
         if(known)known.add(revision);

@@ -170,6 +170,32 @@ assert.throws(()=>journal.mergeLegacySnapshots(conflictingWaterSnapshots,{strict
  'divergent measured-water logs must fail closed instead of discarding an origin');
 assert.equal(JSON.stringify(conflictingWaterSnapshots),unchangedWaterSources,
  'migration failure must not rewrite or discard any legacy origin snapshot');
+// Two Android file:// origins can serialize the same meal's nested source
+// details in a different property order. That is one historical meal, not two
+// servings: double-importing it doubles the user's reported kcal/macros.
+const originalNestedMeal={...entry,id:'nested-source-meal',sourceReference:{
+  food:{fdcId:123,license:'USDA'},nutrition:{portion:100,unit:'g'}
+}};
+const reorderedNestedMeal={...entry,id:'nested-source-meal',sourceReference:{
+  nutrition:{unit:'g',portion:100},food:{license:'USDA',fdcId:123}
+}};
+const nestedSourceCopies={...origins,
+ 'index.html':{[journal.KEY]:JSON.stringify({entries:[originalNestedMeal],water:{}})},
+ 'history.html':{[journal.KEY]:JSON.stringify({entries:[reorderedNestedMeal],water:{}})}
+};
+const nestedSourceMerged=JSON.parse(journal.mergeLegacySnapshots(nestedSourceCopies,{strict:true})[journal.KEY]);
+assert.equal(nestedSourceMerged.entries.length,1,
+ 'identical nested source records in different key order must not double-count the same legacy meal');
+assert.deepEqual(nestedSourceMerged.entries[0],originalNestedMeal,
+ 'deduplication must preserve original nutrition provenance and values unchanged');
+const changedNestedSource={...reorderedNestedMeal,sourceReference:{
+ nutrition:{unit:'g',portion:150},food:{license:'USDA',fdcId:123}
+}};
+const distinctNestedRevisions={...nestedSourceCopies,
+ 'foods.html':{[journal.KEY]:JSON.stringify({entries:[changedNestedSource],water:{}})}
+};
+assert.equal(JSON.parse(journal.mergeLegacySnapshots(distinctNestedRevisions,{strict:true})[journal.KEY]).entries.length,2,
+ 'genuinely different nested meal revisions must still survive the Android migration');
 const brokenProfile={...intact,'profile.html':{[profileKey]:JSON.stringify({nickname:22,measurements:[]})}};
 assert.throws(()=>journal.mergeLegacySnapshots(brokenProfile,{strict:true}),/profile/i,
   'a wrong-type profile field must not receive Android LEGACY_DONE');

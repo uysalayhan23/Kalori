@@ -275,6 +275,14 @@
     // its recovery transaction is active, even if values still compare equal.
     if(storage.getItem(TRANSACTION_KEY)!==null)
       throw Error('Concurrent restore pending; backup export aborted');
+    // Bundle verification and the marker read above also take time. Another
+    // tab may save a new meal after our first six-key comparison, leaving a
+    // valid but already incomplete JSON export. Re-read every section at the
+    // completion boundary; this is a best-effort guard, not an atomic lock.
+    if(!same(before,snapshot(storage),Object.keys(KEYS)))
+      throw Error('Records changed during backup export');
+    if(storage.getItem(TRANSACTION_KEY)!==null)
+      throw Error('Concurrent restore pending; backup export aborted');
     return data;
   }
   function restore(storage,value,expected){

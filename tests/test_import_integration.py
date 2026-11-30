@@ -28,6 +28,23 @@ def read_catalog(path):
     return json.loads(path.read_text(encoding="utf-8").split(PREFIX,1)[1].strip().removesuffix(";"))
 
 class ImportIntegrationTests(unittest.TestCase):
+    def test_historical_overlong_stores_cannot_validate_forged_market(self):
+        """Legacy validation must not cut BİM kırtasiye into BİM evidence."""
+        old=historic_product("96385074","Kayıtlı sentetik ürün",210)
+        forged=("x"*196)+",BİM kırtasiye"
+        self.assertEqual(forged[:200][-3:],"BİM")
+        old["reportedStores"]=forged
+        old["reportedMarketTags"]=["BİM"]
+        with tempfile.TemporaryDirectory() as tmp:
+            target=Path(tmp)/"packaged-foods.js"
+            existing_catalog(target,[old])
+            before=target.read_bytes()
+            proc=subprocess.run([sys.executable,str(IMPORT),"--input",str(FIXTURE),
+                                 "--output",str(target)],capture_output=True,text=True)
+            self.assertNotEqual(proc.returncode,0,
+                "An overlong historic raw store field must not validate against a truncated different shop")
+            self.assertEqual(target.read_bytes(),before,"Corrupt historical source must be left untouched")
+
     def test_malformed_supplied_macro_is_not_relabelled_as_missing(self):
         """An invalid reported nutrition measurement is not a missing label field."""
         base={"code":"8691234567890","product_name_tr":"Sentetik fixture",

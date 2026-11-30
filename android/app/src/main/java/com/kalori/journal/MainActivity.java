@@ -443,9 +443,16 @@ public class MainActivity extends Activity {
     }
     @Override protected void onSaveInstanceState(Bundle outState) {
         if(view!=null){
-            Bundle webState=new Bundle();
-            view.saveState(webState);
-            outState.putBundle(WEBVIEW_STATE,webState);
+            try{
+                Bundle webState=new Bundle();
+                view.saveState(webState);
+                outState.putBundle(WEBVIEW_STATE,webState);
+            }catch(RuntimeException error){
+                // WebView state is disposable navigation history. If its
+                // renderer dies during Activity recreation, fall back to a
+                // trusted start page; never abort lifecycle or touch storage.
+                android.util.Log.e("Kalori","WebView navigation state unavailable",error);
+            }
         }
         super.onSaveInstanceState(outState);
     }

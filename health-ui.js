@@ -51,8 +51,11 @@
     $(isBP?'sys':'start').focus();
     feedback('Kaydı düzenliyorsun.');
   }
-  function remove(row){
-    if(!confirm('Bu kaydı silmek istediğine emin misin?'))return;
+  function remove(row,actionLabel){
+    // The confirmation must identify the same row as the TalkBack action.
+    // Two genuine measurements (or imported cycles) can share all dates and
+    // displayed values; a generic question cannot distinguish a wrong tap.
+    if(!confirm(actionLabel+' kaydı silinsin mi?'))return;
     try{data=api.removeRow(localStorage,kind,row.id,row);if(editing===row.id)reset();render();feedback('Kayıt silindi.');}
     catch(error){
       if(restorePending())uncertainRestoreWrite();
@@ -102,7 +105,7 @@
       // users can distinguish which sensitive record they will edit/delete.
       const actionLabel=(page*perPage+index+1)+'. kayıt: '+rowLabel;
       actions.append(button('Düzenle','secondary',()=>edit(row),actionLabel+' kaydını düzenle'),
-        button('Sil','danger',()=>remove(row),actionLabel+' kaydını sil'));
+        button('Sil','danger',()=>remove(row,actionLabel),actionLabel+' kaydını sil'));
       item.append(info,actions);records.appendChild(item);
     }
   }

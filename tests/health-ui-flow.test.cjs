@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const api=require('../health-records.js');
 const code=fs.readFileSync(path.join(__dirname,'../health-ui.js'),'utf8');
 function screen(kind,options={}){
-  const values=new Map(options.initialEntries||[]),nodes=new Map(),printed=[],browserPrinted=[],frames=[];
+  const values=new Map(options.initialEntries||[]),nodes=new Map(),printed=[],browserPrinted=[],frames=[],prompts=[];
   const storage={getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
   function element(tag){
     return {tag,children:[],listeners:{},attributes:{},style:{},hidden:false,value:'',textContent:'',className:'',
@@ -26,11 +26,12 @@ function screen(kind,options={}){
     printed.push({html,title});
   }};
   const sourceApi=options.afterReport?{...api,reportHtml(...args){const html=api.reportHtml(...args);options.afterReport(storage);return html;}}:api;
-  const context={document,window,localStorage:storage,KaloriHealthRecords:sourceApi,KaloriAndroid:options.browserPrint?undefined:bridge,confirm:()=>true,
+  const context={document,window,localStorage:storage,KaloriHealthRecords:sourceApi,KaloriAndroid:options.browserPrint?undefined:bridge,
+    confirm:message=>{prompts.push(message);return options.confirmResult!==false;},
     Date:options.Date||Date,Math:options.Math||Math,TextEncoder:options.TextEncoder||TextEncoder,setTimeout:()=>{},globalThis:null};
   context.globalThis=context;
   vm.runInNewContext(code,context,{timeout:1000});
-  return {nodes,printed,browserPrinted,frames,storage,click:id=>nodes.get(id).dispatch('click'),change:id=>nodes.get(id).dispatch('change'),
+  return {nodes,printed,browserPrinted,frames,prompts,storage,click:id=>nodes.get(id).dispatch('click'),change:id=>nodes.get(id).dispatch('change'),
     submit:()=>nodes.get('recordForm').dispatch('submit'),get:id=>nodes.get(id)};
 }
 {
@@ -360,5 +361,30 @@ function screen(kind,options={}){
     'equal-date historical periods must have distinct TalkBack delete labels without changing the records');
   assert.deepEqual(api.read(p.storage,'period'),historicPeriods,
     'making historical periods accessible must never rewrite or deduplicate old health data');
+}
+{
+  // A distinct screen-reader label on the button is not sufficient when the
+  // destructive confirmation itself says only "Bu kaydı silmek...". Include
+  // the displayed row position and BP values so an accidental tap can be
+  // recognized before an irreversible deletion is confirmed.
+  const s=screen('bp');
+  for(let i=0;i<2;i++){
+    s.get('day').value='2026-11-29';s.get('time').value='08:00';
+    s.get('sys').value='120';s.get('dia').value='80';s.submit();
+  }
+  s.get('records').children[1].children[1].children[1].dispatch('click');
+  assert.match(s.prompts.at(-1)||'',/2\. kayıt.*2026-11-29.*08:00.*120\/80/i,
+    'a destructive BP confirmation must identify the exact visible row and measurement');
+  assert.equal(api.read(s.storage,'bp').records.length,1,'confirmed delete still removes only one distinct BP row');
+  const historicPeriods={records:[
+    {id:'period-old-a',start:'2026-11-20',end:'2026-11-24',flow:'Orta',note:'A'},
+    {id:'period-old-b',start:'2026-11-20',end:'2026-11-24',flow:'Orta',note:'B'}
+  ]};
+  const p=screen('period',{initialEntries:[[api.KEYS.period,JSON.stringify(historicPeriods)]]});
+  p.get('records').children[1].children[1].children[1].dispatch('click');
+  assert.match(p.prompts.at(-1)||'',/2\. kayıt.*2026-11-20.*2026-11-24/i,
+    'a historical overlapping period must have a specific destructive confirmation');
+  assert.deepEqual(api.read(p.storage,'period').records,[historicPeriods.records[0]],
+    'confirming one historical period must preserve the other record exactly');
 }
 console.log('PASS: simulated health UI saves, stale edits, period overlaps and range filters, deletes and Android PDF bridge.');

@@ -60,6 +60,11 @@
     Radish:'Turp (hazırlama türü belirtilmemiş)',
     'Green peas, raw':'Çiğ bezelye',
     'Cabbage, raw':'Çiğ lahana (türü belirtilmemiş)',
+    Raisins:'Kuru üzüm',
+    'Apricot, dried':'Kuru kayısı',
+    'Prune, dried':'Kuru erik',
+    'Figs, dried, uncooked':'Kuru incir (pişirilmemiş)',
+    'Figs, raw':'Çiğ incir',
     Hazelnuts:'Fındık',
     'Olives, NFS':'Zeytin (türü belirtilmemiş)',
     'Tomatoes, raw':'Çiğ domates',
@@ -105,7 +110,7 @@
     misir:'corn',bulgur:'bulgur',irmik:'semolina',un:'flour',bal:'honey',
     sarimsak:'garlic',brokoli:'broccoli',marul:'lettuce',zeytin:'olive',
     salata:'salad',sise:'bottled',pirasa:'leek',pancar:'beet',turp:'radish',
-    bezelye:'pea',lahana:'cabbage',
+    bezelye:'pea',lahana:'cabbage',incir:'fig',
     gogus:'breast',gogsu:'breast',sarisi:'yolk',aki:'white',sade:'plain',pilav:'pilaf',pilavi:'pilaf',
     maden:'mineral',soda:'soda',corbasi:'soup'
   });
@@ -149,6 +154,13 @@
     pirasa:'leeks bulb and lower leaf portion raw',pancar:'beets raw',
     turp:'radish',bezelye:'green peas raw',lahana:'cabbage raw',
     'pancar suyu':'beet juice',
+    // Explicit dried-fruit names must not inherit the energy and portion
+    // weights of fresh grapes/apricots/plums. Each term below identifies an
+    // existing USDA record, with its original drying/preparation descriptor.
+    'kuru uzum':'raisins','uzum kurusu':'raisins',
+    'kuru kayisi':'apricot dried','kayisi kurusu':'apricot dried',
+    'kuru erik':'prune dried','kuru incir':'figs dried uncooked',
+    incir:'figs raw',
     'misir yagi':'corn oil',
     // Simple Turkish fruit/fish names must not resolve to strawberry-flavored
     // milk or a salmon salad merely because the translated single token is

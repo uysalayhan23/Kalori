@@ -110,6 +110,7 @@ public final class ActivityBehaviorHarness {
    int externalLaunches=0;
    int launchedPickers=0;
    MigrationPrefs startupPrefs;
+   public void preserve(android.os.Bundle target){onSaveInstanceState(target);}
    ByteArrayOutputStream contents=new ByteArrayOutputStream();
    public void handle(int request,int result,Intent intent){onActivityResult(request,result,intent);}
    @Override public void startActivityForResult(Intent intent,int request){
@@ -242,6 +243,19 @@ public final class ActivityBehaviorHarness {
    check(WebView.loadedUrls.size()==1 &&
      "https://appassets.androidplatform.net/assets/index.html".equals(WebView.loadedUrls.get(0)),
      "already-complete migration must not need obsolete capture flag to open current records");
+   // Android can ask an Activity to save state just as its WebView renderer
+   // has disappeared. saveState() may throw; that must not crash Kalori or
+   // turn an unrelated lifecycle event into a nutrition-record loss.
+   MigrationPrefs rendererLostPrefs=new MigrationPrefs();
+   rendererLostPrefs.migrationComplete=true;
+   CheckActivity rendererLost=new CheckActivity();
+   rendererLost.startupPrefs=rendererLostPrefs;
+   rendererLost.onCreate(null);
+   WebView.throwOnSave=true;
+   rendererLost.preserve(new android.os.Bundle());
+   WebView.throwOnSave=false;
+   check(rendererLostPrefs.commits==0 && rendererLostPrefs.migrationComplete,
+     "failed WebView state save must not rewrite durable migration flags or personal records");
    // Android may recreate an Activity using WebView navigation history saved
    // while a legacy file:// page was still open. Migration may meanwhile
    // finish on disk, so blindly restoring that stale file-origin history
@@ -719,6 +733,9 @@ def main():
                     'public Object restoreState(Bundle b){return restoredStateReturn;}')
                 body=body.replace('public String getUrl(){return null;}',
                     'public String getUrl(){return restoredStateUrl;}')
+                body=body.replace('public Object saveState(Bundle b){return null;}',
+                    'public static boolean throwOnSave;public Object saveState(Bundle b){'+
+                    'if(throwOnSave)throw new IllegalStateException("WebView renderer gone during save");return null;}')
             if name=="android/os/Bundle.java":
                 body=body.replace('public Bundle getBundle(String key){return null;}',
                     'public static Bundle savedWebState;public Bundle getBundle(String key){return savedWebState;}')

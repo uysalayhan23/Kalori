@@ -88,13 +88,17 @@ def valid_existing_product(entry):
     # A historical community export with an unresolved g/ml basis must not
     # acquire an invented verified serving unit during an additive reimport.
     if entry.get('basis')!='100 g or 100 ml (verify product type/label)':return False
-    if not isinstance(entry.get('reportedStores'),str):return False
+    stores=entry.get('reportedStores')
+    # A historic catalog must not re-ratify a market token that exists only
+    # after clipping unbounded raw source text. Fresh TSV/API paths already
+    # write at most 200 complete characters; invalid older data stays intact.
+    if not isinstance(stores,str) or len(stores)>200:return False
     if not isinstance(entry.get('reportedMarketTags'),list) or not all(
             isinstance(tag,str) for tag in entry['reportedMarketTags']):return False
     # Market filter tags are derived only from the raw historic OFF stores
     # field. An ungrounded tag must never turn into a manufactured retailer
     # association during an otherwise additive catalog import.
-    if entry['reportedMarketTags']!=reported_market_tags(entry['reportedStores'][:200]):return False
+    if entry['reportedMarketTags']!=reported_market_tags(stores):return False
     return True
 
 def valid_gtin(barcode):

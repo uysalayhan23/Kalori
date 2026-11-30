@@ -1,5 +1,5 @@
 /* Offline app shell only: never cache API responses or private diary data. */
-const VERSION="kalori-static-v54";
+const VERSION="kalori-static-v55";
 const SHELL=["./","./index.html","./foods.html","./meal-builder.html","./profile.html","./barcode.html","./history.html","./tracking.html","./blood-pressure.html","./period-tracker.html","./health-records.js","./health-ui.js","./food-search.js","./food-discovery.js","./food-catalog.js","./packaged-foods.js","./usda-foods.js","./usda-nutrients.json","./food-nutrition-ui.js","./food-quality.js","./journal-data.js","./full-backup.js","./kalori-ui.css","./kalori-nav.js","./apple-touch-icon.png","./icon-192.png","./icon-512.png","./manifest.webmanifest"];
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(VERSION).then(async cache=>{
@@ -16,7 +16,15 @@ self.addEventListener("install",event=>{
   }).then(()=>self.skipWaiting()));
 });
 self.addEventListener("activate",event=>{
-  event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith("kalori-static-")&&key!==VERSION).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));
+  // A delayed activation must not erase a newer version's verified shell.
+  // Only canonical *older* Kalori cache names belong to this cleanup;
+  // a different app or an in-flight newer install may share this origin.
+  const prefix="kalori-static-v",currentVersion=Number(VERSION.slice(prefix.length));
+  event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>{
+    if(!key.startsWith(prefix))return false;
+    const suffix=key.slice(prefix.length);
+    return /^\d+$/.test(suffix)&&Number(suffix)<currentVersion;
+  }).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));
 });
 self.addEventListener("fetch",event=>{
   const request=event.request;

@@ -123,6 +123,39 @@ const familiarSources=[
 ];
 require('../usda-foods.js');
 const official=globalThis.KaloriUSDAFoods.foods;
+// Dry fruit is not nutritionally interchangeable with fresh fruit: the
+// shipped FNDDS/SR archive includes distinct measured raisins, dried
+// apricots, prunes, figs and fresh figs, but their everyday Turkish names
+// currently return no USDA hit. Never derive kcal or grams from fresh fruit.
+for(const [query,id,name,kcal] of [
+  ['kuru üzüm','usda-2709212','Raisins',299],
+  ['kuru kayısı','usda-2709197','Apricot, dried',241],
+  ['kuru erik','usda-2709211','Prune, dried',240],
+  ['kuru incir','usda-174665','Figs, dried, uncooked',249],
+  ['incir','usda-173021','Figs, raw',74]
+]){
+  const source=api.search(official,query,1)[0];
+  assert.equal(source?.id,id,`${query}: select the genuine dry/fresh USDA fruit, not a missing result`);
+  assert.equal(source.name,name,`${query}: preserve the unmodified English food title`);
+  assert.equal(source.kcal,kcal,`${query}: keep the measured source kcal/100 g`);
+  assert.match(source.source,/^USDA (FNDDS|SR Legacy) /);
+  assert.ok(source.portions.some(p=>Number.isFinite(p.grams)&&p.grams>0&&p.label!=='Quantity not specified'),
+    `${query}: labelled source portion weights, never a guessed serving`);
+  assert.ok(api.displayLabel(source).includes(name),`${query}: Turkish presentation retains the English source`);
+}
+for(const [query,id] of [
+  ['1 avuç kuru üzüm','usda-2709212'],
+  ['2 adet kuru kayısı','usda-2709197'],
+  ['üzüm kurusu','usda-2709212'],
+  ['kayısı kurusu','usda-2709197']
+])assert.equal(api.search(official,query,1)[0]?.id,id,
+  `${query}: common dry-fruit phrasing/amount remains a food lookup, not inferred grams`);
+assert.equal(api.search(official,'üzüm',1)[0]?.id,'usda-2709237',
+  'bare fresh grapes must not be silently replaced with raisins');
+assert.equal(api.search(official,'kayısı',1)[0]?.id,'usda-2709221',
+  'bare fresh apricot must not be silently replaced with dried apricot');
+assert.equal(api.search(official,'erik',1)[0]?.id,'usda-2709265',
+  'bare fresh plum must not be silently replaced with prunes');
 // Five ordinary Turkish vegetable names currently yield no USDA result,
 // although the shipped archive has real ingredient records and source grams.
 // Do not offer an unrelated recipe ("turp" once fuzzy-matched Türk kahvesi)
