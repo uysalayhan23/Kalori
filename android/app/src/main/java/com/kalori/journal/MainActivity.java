@@ -154,13 +154,24 @@ public class MainActivity extends Activity {
         }
     }
     private void restoreLegacyStorage(WebView browser){
-        if(migrationInProgress || migrationPrefs.getBoolean(LEGACY_DONE,false))return;
+        if(migrationInProgress)return;
+        try{
+            if(migrationPrefs.getBoolean(LEGACY_DONE,false))return;
+        }catch(RuntimeException error){
+            // Wrong-typed or unreadable legacy preferences must not crash
+            // the restore; never treat an unreadable completion bit as done.
+            android.util.Log.e("Kalori","Legacy migration state unreadable",error);
+            Toast.makeText(this,"Eski aktarım durumu okunamadı. Veriler korunuyor; yeniden deneyin.",Toast.LENGTH_LONG).show();
+            return;
+        }
         final String restoreUrl=browser.getUrl();
         if(restoreUrl==null || !restoreUrl.startsWith(ASSET_ORIGIN))return;
         migrationInProgress=true;
-        final String payload=migrationPrefs.getString(LEGACY_PENDING,"{}");
-        final String quoted=JSONObject.quote(payload);
-        try{String script="(function(){var written=[];try{var copies=JSON.parse("+quoted+"),saved=KaloriJournal.mergeLegacySnapshots(copies,{strict:true});"+
+        try{
+            final String payload=migrationPrefs.getString(LEGACY_PENDING,"{}");
+            if(payload==null)throw new IllegalStateException("Legacy migration pending copy missing");
+            final String quoted=JSONObject.quote(payload);
+            String script="(function(){var written=[];try{var copies=JSON.parse("+quoted+"),saved=KaloriJournal.mergeLegacySnapshots(copies,{strict:true});"+
                 "var keys=['kalori_journal_v1','kalori_food_library_v1','kalori_profile_v1','kalori_daily_plans_v1'],plan=[];"+
                 "for(var i=0;i<keys.length;i++){var key=keys[i],value=saved[key];"+
                 "if(typeof value==='string'){var existing=localStorage.getItem(key);"+

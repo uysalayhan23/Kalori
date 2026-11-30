@@ -43,6 +43,18 @@ assert.equal(backup.validProfile({...first.profile,measurements:[{date:'2024-02-
   'valid leap-day measurements must survive old v3 backups');
 assert.equal(backup.validPlans({'2024-02-29':first.plans['2026-11-29']}),true,
   'valid leap-day saved menus must stay compatible');
+// HTML type=number fields accept ordinary decimal/exponent notation. JSON
+// Number() also accepts hexadecimal, octal and binary strings, which would
+// survive v3 restore as invisible/invalid input values in profile.html.
+for(const invalidHeight of ['0xB9','0b10111001','0o271']){
+  const nonDecimal={...first.profile,height:invalidHeight};
+  assert.equal(backup.validProfile(nonDecimal),false,
+    'v3 profile must reject non-decimal height notation: '+invalidHeight);
+  assert.equal(backup.validBundle({...saved,profile:nonDecimal}),false,
+    'non-decimal profile measurements must not become restorable v3 bundles');
+}
+assert.equal(backup.validProfile({...first.profile,height:'1.85e2'}),true,
+  'ordinary HTML numeric exponent notation remains supported');
 // An export reads six independent storage keys. If another tab updates a
 // section while those reads are in progress, the exported file must not mix
 // records from two different points in time and claim a successful snapshot.
@@ -183,6 +195,20 @@ assert.equal(ownedOldProfileMarkerStore.getItem(backup.KEYS.profile),oldProfile,
   'owned legacy profile bytes must be kept unchanged during recovery');
 assert.equal(ownedOldProfileMarkerStore.getItem(backup.TRANSACTION_KEY),null,
   'the successfully recovered owned historical marker must be removed');
+// Older versions used Number() for stored profile quantities and therefore
+// accepted non-decimal string notation. Recovery may retain those old bytes,
+// even though a NEW v3 restore must reject them for editable Android inputs.
+const oldHexProfile=JSON.stringify({...second.profile,height:'0xB9',
+  measurements:[{date:'2026-11-28',height:'0xB9',weight:'0x6C'}]});
+const ownedOldHexMarkerStore=storage(second);
+for(const [key,value] of crashed.map)ownedOldHexMarkerStore.map.set(key,value);
+ownedOldHexMarkerStore.setItem(backup.KEYS.profile,oldHexProfile);
+ownedOldHexMarkerStore.setItem(backup.TRANSACTION_KEY,JSON.stringify({...pending,
+  before:{...pending.before,profile:oldHexProfile}}));
+assert.equal(backup.recoverPending(ownedOldHexMarkerStore),true,
+  'owned historical markers with previously accepted numeric notation remain recoverable');
+assert.equal(ownedOldHexMarkerStore.getItem(backup.KEYS.profile),oldHexProfile,
+  'historical non-decimal profile data is preserved byte-for-byte, not silently normalized');
 // Plan date keys were also YYYY-MM-DD regex-only when transaction IDs first
 // appeared. An interrupted restore from that version must roll back the old
 // plan JSON byte-for-byte, even if its day was never a real calendar date.

@@ -30,6 +30,22 @@ yedek yine gerçek takvim günü ister. Altıncı WebView kökeni capture-done
 disk `commit()` reddinde yeniden denenir. Web kabuğu `v43`; gerçek
 Android/SAF/PDF/TalkBack/güç kesintisi son kabulü **açıktır**.
 
+**Sonraki RED→GREEN kaynak ve kayıt güvenliği (30 Kasım):** OFF API örnekleme
+aynı GTIN için çelişen iki yanıtı keyfi sırayla seçmez, yinelenen eski barkod
+veya araya giren dosya yazımında kaynak katalog kaybettirmez. TSV ithalatı
+parse edilebilen ama `kcal:null`, `store:'BİM'`, yanlış kimlik/kaynak URL'si
+veya `reportedStores` kanıtsız `reportedMarketTags` taşıyan bozuk tarihsel
+kataloğu durdurur. OFF kişisel kaydındaki aynı ID'nin farklı kaynak/güncel
+topluluk değeri kullanıcıyı sessizce ezemez; kaynak yiyecek kişisel override'ı
+silinince eski USDA öğünü istemsiz geri belirmez. Öğün/menü kaydı esnasında
+v3 restore marker'ı çıkarsa belirsiz durum açıklanır, sahte başarı yoktur.
+Yeni v3 profil ondalık dışı `0xB9` vb. sayı stringlerini reddeder, sahipli
+eski rollback JSON'u ham kalır. Android HTTPS göçü SharedPreferences tip
+hatasında çökmez, eski veri korunur. **50/50 Python, tüm Node/DOM/JVM,
+18 görev gerçek Java Gradle ve 28/28 asset PASS**; offline `v44`. Resmî
+OFF kaynak erişimi engelli olduğundan gerçek yeni ürün **0**. Fiziksel
+cihaz/SAF/PDF/TalkBack/emülatör kabulü hâlâ açık, geçmiş sayılmamalıdır.
+
 - [ ] **Besin kütüphanesi:** kaynak sayıları, kaynak/lisans kimliği, yinelenen kayıtlar, yüzlerce besin ölçümü, eksik/null değerler, geçerli porsiyon gramı, kuru/çiğ/pişmiş temelinin açık sunumu; Türkçe temel ve yazım hatalı sorgular; tıklanabilir porsiyon → doğru gramaj → günlüğe doğru enerji. "2 yumurta", "1 bardak su", "şişe su", "gazoz" ve "salata" çevrimdışı arama sapmaları test-first onarıldı. `kola`, `patates kızartması`, `elma suyu` aramaları USDA gerçek kaydına gider; 372 g kaynaklı kola kutusu/156,2 kcal zinciri DOM testinden geçmiştir. Ayrıca `mercimek çorbası`, `Türk kahvesi`, `filtre kahve`, `çay`, `limonata`, `portakal suyu`, açık pirinçli sarma/dolma çeşitleri, `humus` ve `tahin` gerçek USDA kaydına ulaşır; mercimek çorbasında 255 g kaynaklı porsiyon/153 kcal günlük kaydı test edildi. Kaynaklı sonuçlarda Türkçe açıklama ile özgün İngilizce USDA adı birlikte gösterilir, gerçek kaynak adı/günlük kaydı değişmez. `pide` ve `kısır` İngilizce `pie`/`corn` olarak yanlış çevrilmez. Yöresel eşdeğeri doğrulanamayan tarhana/boza/şalgam/karnıyarık kaynak gıda olarak uydurulmaz. Kaynağı belirsiz miktar porsiyon sayılmıyor, yaklaşık veri/USDA/Topluluk etiketi ayrılıyor. Bu, bulunmayan her yemeğin bilimsel porsiyon/veri garantisi değildir.
 - [ ] **Öğün ve su:** hızlı ekle, aynı gün çoklu öğün, düzenleme/silme, gün değiştirme, sıfır kcal ile bilinmeyen kcal ayrımı, kısmi besin değerleri, uygulama yeniden başlatma ve depolama dolu/hatalı senaryolar. Kaynakta sıfır enerjili/makroları çelişkisiz OFF içecekleri ml ve 0 kcal olarak günlüğe kaydediyor; birimi belirsiz pozitif kalorili sıvılar için tahmin yapılmıyor. Su kartında 250/500 ml tek dokunuş, seçilen günün gerçek ml toplamı, son eklemeyi geri alma ve hacmi bilinmeyen eski bardakları ayrı gösterme DOM testleri geçti; v3 yedeği yeni kayıtları taşıyor. Seçilen tarihin Pazartesi–Pazar haftasında ölçülmüş ml toplamı ve 7 satırlık açılır su geçmişi görünüyor; eski bardaklar `ml dışında` ayrı gösteriliyor, yıl/hafta sınırı test edildi. `250ml su`, `1,5 litre su`, `2 yemek kaşığı zeytinyağı` gibi aramalar kaynak yiyeceği buluyor ama birimleri kaynak doğrulaması olmadan kcal'ye çevirmiyor. Android gerçek cihaz doğrulaması henüz yapılmadı.
 - [ ] **Tansiyon/adet:** tarih ve saat, geriye dönük kayıt, değişiklik/silme, geçersiz ölçü engeli, dönem çakışmaları, yerel PDF çıktısı ve kişisel bilgi gizliliği. Çakışan dönem engeli, eski sekmeden düzenleme/silme engeli, aralığa kesişen dönem filtresi ve PDF HTML/XSS testleri yerelde geçti; Android yazdırma arayüzündeki gerçek PDF dosyası henüz cihaz/emülatörde doğrulanmadı.

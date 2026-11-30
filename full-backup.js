@@ -17,8 +17,10 @@
     return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===v;
   };
   const boundedString=(v,max)=>v===undefined||(typeof v==='string'&&v.length<=max);
-  const quantity=(v,min,max)=>v===undefined||v===''||((typeof v==='string'||typeof v==='number')&&
-    String(v).trim()!==''&&Number.isFinite(Number(v))&&Number(v)>=min&&Number(v)<=max);
+  const decimalQuantity=v=>typeof v==='number'||(typeof v==='string'&&
+    /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(v.trim()));
+  const quantity=(v,min,max)=>v===undefined||v===''||(decimalQuantity(v)&&
+    Number.isFinite(Number(v))&&Number(v)>=min&&Number(v)<=max);
   function validProfile(value){
     if(!record(value)||!Array.isArray(value.measurements)||value.measurements.length>365||
       !boundedString(value.nickname,40)||!boundedString(value.avoid,250)||
@@ -94,7 +96,14 @@
     if(!record(value)||!Array.isArray(value.measurements)||
       value.measurements.some(m=>!record(m)||typeof m.date!=='string'||
         !/^\d{4}-\d{2}-\d{2}$/.test(m.date)))return false;
-    const normalized={...value,measurements:value.measurements.map(m=>({...m,date:'2000-01-01'}))};
+    // Older releases used Number() alone and accepted hexadecimal/binary/
+    // octal quantity strings. They are not valid for NEW backups because
+    // Android number inputs cannot edit them, but historical rollback must
+    // still preserve their old raw JSON. Normalize a copy only for checking.
+    const legacyNumber=v=>typeof v==='string'&&v.trim()!==''&&Number.isFinite(Number(v))?Number(v):v;
+    const normalized={...value,height:legacyNumber(value.height),weight:legacyNumber(value.weight),
+      measurements:value.measurements.map(m=>({...m,date:'2000-01-01',
+        height:legacyNumber(m.height),weight:legacyNumber(m.weight)}))};
     return validProfile(normalized);
   }
   function recoverablePlans(value){

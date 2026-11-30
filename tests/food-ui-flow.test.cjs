@@ -180,5 +180,27 @@ get('search').value='bisküvi';get('search').input();
   get('search').value='mercimek çorbası';get('search').input();
   assert.equal(get('results').children.some(row=>row.children[0]?.children[0]?.textContent?.includes('Soup, lentil')),false,
     'the original USDA result must remain hidden after a second personal edit');
+  // Removing an edited source food means remove it from this library. If only
+  // the user override is dropped, the original USDA food silently reappears.
+  get('search').value='Ev mercimek çorbası güncel';get('search').input();
+  const removeOverride=get('results').children.find(row=>row.children[0]?.children[0]?.textContent?.includes('Ev mercimek çorbası güncel'));
+  assert.ok(removeOverride,'the edited copy is visible before its user-confirmed removal');
+  removeOverride.children[1].children[2].click();
+  const afterRemove=JSON.parse(storage.getItem(discovery.STORE_KEY));
+  assert.equal(afterRemove.some(food=>food.id===updated.id),false,'the removed personal override is gone');
+  assert.ok(afterRemove.some(food=>food.deleted===usdaLentil.id),
+    'removing a source-derived custom food must retain a tombstone for its original USDA record');
+  get('search').value='mercimek çorbası';get('search').input();
+  assert.equal(get('results').children.some(row=>row.children[0]?.children[0]?.textContent?.includes('Soup, lentil')),false,
+    'the original USDA food must not silently reappear after its edited copy is deleted');
+  get('search').value='Bisküvi özel seri';get('search').input();
+  const personalRow=get('results').children.find(row=>row.children[0]?.children[0]?.textContent?.includes('Bisküvi özel seri'));
+  assert.ok(personalRow,'an ordinary OFF-to-personal saved food is still removable');
+  personalRow.children[1].children[2].click();
+  const afterPersonalDelete=JSON.parse(storage.getItem(discovery.STORE_KEY));
+  assert.ok(!afterPersonalDelete.some(food=>food.id==='user-off-8691234567890'),
+    'deleting an ordinary user-only food removes just that user entry');
+  assert.ok(!afterPersonalDelete.some(food=>food.deleted==='user-off-8691234567890'),
+    'no fictitious source-tombstone is created for an ordinary personal food');
   console.log('PASS: paginated food screen, no network on typing, explicit remote search and safe product-to-library save.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

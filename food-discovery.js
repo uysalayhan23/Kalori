@@ -113,6 +113,15 @@
     if(existing.some(item=>(item.barcode===product.barcode&&item.id!==product.id)||
       (item.id===product.id&&item.source!=='Open Food Facts')))
       throw Error('Barkod çakışması: kişisel yiyecek kaydı korunuyor');
+    // Community snapshots can change over time, and the user may have
+    // annotated even a record whose source still says Open Food Facts.
+    // A matching ID is not permission to replace any differing field.
+    const saved=existing.find(item=>item.id===product.id);
+    if(saved){
+      if(JSON.stringify(saved)!==JSON.stringify(product))
+        throw Error('Barkod çakışması: önceki yiyecek kaydı farklı, korunuyor');
+      return existing; // Identical repeat is read-only and idempotent.
+    }
     const next=existing.filter(item=>item.id!==product.id);
     next.push(product);
     if(next.length>20000)throw Error('Food library full (20000 records)');

@@ -105,6 +105,29 @@ class ImportIntegrationTests(unittest.TestCase):
             self.assertNotEqual(proc.returncode,0,"broken old data must block replacement")
             self.assertEqual(output.read_bytes(),original,"failed reimport must preserve old bytes")
 
+    def test_reimport_refuses_semantically_corrupt_old_records_without_replacement(self):
+        """A parseable old array can still have invalid source and nutrient facts."""
+        variants={
+            "missing source kcal": lambda row:row.update(kcal=None),
+            "invented market sale": lambda row:row.update(store="BİM"),
+            "unsourced market filter": lambda row:row.update(reportedStores="",reportedMarketTags=["BİM"]),
+            "unrelated evidence URL": lambda row:row.update(sourceReference="https://example.invalid/product/96385074"),
+            "unrelated product identity": lambda row:row.update(id="off-8691234567890"),
+        }
+        for reason,damage in variants.items():
+            with self.subTest(reason=reason),tempfile.TemporaryDirectory() as tmp:
+                output=Path(tmp)/"packaged-foods.js"
+                old=historic_product("96385074","Geçmiş kaynaklı kayıt",210)
+                damage(old)
+                existing_catalog(output,[old])
+                original=output.read_bytes()
+                proc=subprocess.run([sys.executable,str(IMPORT),"--input",str(FIXTURE),
+                                     "--output",str(output)],capture_output=True,text=True)
+                self.assertNotEqual(proc.returncode,0,
+                    "syntactically valid but semantically corrupt old catalog must block import: "+reason)
+                self.assertEqual(output.read_bytes(),original,
+                    "never rewrite damaged historic data to normalize it: "+reason)
+
     def test_reimport_size_budget_failure_preserves_existing_catalog_atomically(self):
         with tempfile.TemporaryDirectory() as tmp:
             output=Path(tmp)/"packaged-foods.js"

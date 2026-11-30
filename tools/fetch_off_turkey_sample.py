@@ -49,24 +49,36 @@ def main():
     for item in items:
         if not isinstance(item,dict):continue
         normalized=row_to_product(from_api(item))
-        if normalized:products[normalized["barcode"]]=normalized
+        if normalized:
+            barcode=normalized["barcode"]
+            if barcode in products and products[barcode]!=normalized:
+                p.exit(5,f"Conflicting OFF API product records for barcode {barcode}; existing catalog unchanged.\n")
+            products[barcode]=normalized
     if not products:p.exit(3,"No usable Turkey products found. Existing catalog unchanged.\n")
     ordered=sorted(products.values(),key=lambda x:(x["name"].casefold(),x["barcode"]))
     output="/* Open Food Facts ODbL https://world.openfoodfacts.org/ - community data; not verified shop availability. */\n"
     output+="globalThis.KaloriPackagedFoods="+json.dumps(ordered,ensure_ascii=False,separators=(",",":"))+";\n"
     if len(output.encode("utf-8"))>args.max_bytes:p.exit(4,"Output exceeds size budget; existing file unchanged.\n")
     target=Path(args.output)
+    existing_raw=None
     if target.exists():
-        existing=target.read_text(encoding="utf-8")
+        try:
+            existing_raw=target.read_text(encoding="utf-8")
+        except (OSError,UnicodeError) as exc:
+            p.exit(5,f"Existing catalog unreadable; refusing to overwrite: {exc}\n")
         prefix="globalThis.KaloriPackagedFoods="
-        if prefix not in existing or not existing.strip().endswith(";"):
+        if prefix not in existing_raw or not existing_raw.strip().endswith(";"):
             p.exit(5,"Existing catalog is unrecognized; refusing to overwrite.\\n")
         try:
-            previous=json.loads(existing.split(prefix,1)[1].strip()[:-1])
+            previous=json.loads(existing_raw.split(prefix,1)[1].strip()[:-1])
             if not isinstance(previous,list):raise ValueError("catalog must be an array")
+            historical_barcodes=set()
             for entry in previous:
                 if not isinstance(entry,dict) or not isinstance(entry.get("barcode"),str):
                     raise ValueError("invalid existing product")
+                if entry["barcode"] in historical_barcodes:
+                    raise ValueError("duplicate historical barcode "+entry["barcode"])
+                historical_barcodes.add(entry["barcode"])
                 # A later community response can be incomplete or corrected without
                 # review. This *additive* acquisition must never silently replace
                 # a product already shipped with an existing barcode.
@@ -82,6 +94,13 @@ def main():
     handle=tempfile.NamedTemporaryFile(mode="w",encoding="utf-8",dir=target.parent,delete=False,suffix=".tmp")
     try:
         with handle as out:out.write(output)
+        # A parallel import/manual edit must not disappear behind our older
+        # snapshot. This checks the race just before replacement; it is not
+        # an atomic filesystem compare-and-swap across separate processes.
+        if existing_raw is None:
+            if target.exists():p.exit(5,"Catalog appeared during import; refusing to overwrite.\n")
+        elif not target.exists() or target.read_text(encoding="utf-8")!=existing_raw:
+            p.exit(5,"Catalog changed during import; refusing to overwrite.\n")
         os.replace(handle.name,target)
     finally:
         if os.path.exists(handle.name):os.unlink(handle.name)

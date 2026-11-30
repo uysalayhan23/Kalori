@@ -66,6 +66,23 @@ temizleme seçeneği sunmalı; sonsuz kaydırma veya otomatik ağ çağrısı ol
 
 ## 30 Kasım 2026 kaynak taraması ve yeni ithalat güvenliği
 
+**Son bağımsız kaynak doğruluğu testleri:** OFF API `fetch_off_turkey_sample.py`
+aynı barkoda ait çelişen ürün satırlarını kabul etmez, eski kataloğun
+yinelenen GTIN'si ve başka yazarın katalog değişimi karşısında önceki
+ürünleri silmeden durur. OFF TSV içe aktarıcısı JSON parse başarısına
+aldanmaz: geçmiş kataloğun `off-<barcode>` ID ve tam OFF kaynak URL'sini,
+gerçek 0–900 arası sayısal kcal/nullable makro alanlarını, kişisel `store`
+boşluğunu ve `reportedStores` kaynaklı tam `reportedMarketTags` eşleşmesini
+kontrol eder. Bozuk `kcal:null`, market stoku iddiası, başka barkod kaynak
+URL'si veya ham market bildirimi olmadan hazır etiket **fail-closed** reddedilir.
+Eski 85 kaydın bütün özellikleri, `18921102` dahil, korunur; tarihi anomali
+otomatik iyileştirilmez. Resmî OFF API `503` ve ürün sayfası robots erişimi
+nedeniyle barkod+besin etiketini çapraz doğrulanabilir yeni Türk ürünü elde
+edilemedi; **yeni gerçek kayıt 0, toplam 85**. Anpa Gross için kaynaklı market
+ilişkisi yine sıfırdır, hiçbir `reportedStores` gerçek zamanlı stok değildir.
+Yeni edinim için OFF ODbL/üretici açık lisansı, tekil barkod, kcal/100g veya
+100ml, makro ve kaynak porsiyon ayrı ayrı doğrulanmadan veri paketleme.
+
 **Son eklemeli TSV güvenlik onarımı:** `tools/import_openfoodfacts.py` artık
 `packaged-foods.js` içindeki bütün eski kayıtları aynı barkodda **aynen
 koruyarak** yalnız yeni, GS1 kontrol basamağı geçerli barkodları ekler.

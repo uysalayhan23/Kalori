@@ -22,6 +22,12 @@ Bu işlem **yereldir**. GitHub Actions kullanılmaz. APK'yı Android cihazınız
 
 Proje kökünden `python tools/verify_pre_apk.py --release` komutuyla Python, Node.js ve Java 17 yüklüyse Java kaynak testlerini çalıştırın. Bu test paketi kendi başına APK derlemez.
 
+Ara APK oluşturmadan Android Java kaynak derlemesi ve web asset denetimi için
+`gradle -p android :app:mergeDebugAssets :app:compileDebugJavaWithJavac --rerun-tasks`
+görevlerini kullanın. Kaynak→üretilmiş→birleşmiş **28 web asset dosyasının**
+byte-birebir eşitliği ayrıca denetlenir. Bu derleme fiziksel cihaz/SAF/PDF,
+TalkBack veya emülatör testi anlamına gelmez.
+
 ## Sınırlar
 
 - `minSdk 26` (Android 8+), `targetSdk 35`; gerçek Android cihaz uyumluluğu henüz doğrulanmadı.

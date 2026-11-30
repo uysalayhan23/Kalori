@@ -32,13 +32,19 @@ public final class ActivityBehaviorHarness {
  static class MigrationPrefs implements SharedPreferences {
    String pending="{}",durablePending="{}",failKey="";
    boolean throwCommit=false;
+   boolean failReadPending=false;
+   boolean failReadDone=false;
    boolean captureComplete=false,migrationComplete=false;
    boolean durableCaptureComplete=false,durableMigrationComplete=false;
    int commits=0,applies=0;
    public boolean getBoolean(String key,boolean defaultValue){
+      if("complete".equals(key)&&failReadDone)throw new ClassCastException("corrupt migration completion type");
       return "capture_complete".equals(key)?captureComplete:"complete".equals(key)?migrationComplete:defaultValue;
    }
-   public String getString(String key,String fallback){return "pending_json".equals(key)?pending:fallback;}
+   public String getString(String key,String fallback){
+     if("pending_json".equals(key)&&failReadPending)throw new ClassCastException("corrupt migration preference type");
+     return "pending_json".equals(key)?pending:fallback;
+   }
    public boolean contains(String key){return false;}
    public Editor edit(){return new Editor(){
      String key,value;Boolean flag;
@@ -293,6 +299,31 @@ public final class ActivityBehaviorHarness {
    runMigration(restoreEvaluateActivity,"restoreLegacyStorage",web[0]);
    check(restoreEvaluateFailed.migrationComplete && web[0].reloads==1,
       "same Activity must permit recovery retry when renderer becomes available");
+   // A malformed/wrong-typed SharedPreferences pending_json can throw during
+   // getString. It must neither crash restore nor silently replace the old
+   // snapshots with an empty object; retry the unchanged copy when readable.
+   MigrationPrefs unreadablePending=new MigrationPrefs();unreadablePending.failReadPending=true;
+   CheckActivity unreadableActivity=migrationActivity(unreadablePending,web);
+   web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
+   runMigration(unreadableActivity,"restoreLegacyStorage",web[0]);
+   check(!((Boolean)get(unreadableActivity,"migrationInProgress")) &&
+     unreadablePending.commits==0 && web[0].reloads==0 && unreadablePending.durablePending.equals("{}"),
+     "unreadable pending snapshots must fail closed, without crash, mutation or false success");
+   unreadablePending.failReadPending=false;
+   runMigration(unreadableActivity,"restoreLegacyStorage",web[0]);
+   check(unreadablePending.migrationComplete && web[0].reloads==1,
+     "same Activity must retry safely once migration preferences become readable");
+   MigrationPrefs unreadableDone=new MigrationPrefs();unreadableDone.failReadDone=true;
+   CheckActivity unreadableDoneActivity=migrationActivity(unreadableDone,web);
+   web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
+   runMigration(unreadableDoneActivity,"restoreLegacyStorage",web[0]);
+   check(!((Boolean)get(unreadableDoneActivity,"migrationInProgress")) &&
+     unreadableDone.commits==0 && web[0].reloads==0,
+     "unreadable completed flag must not crash or falsely certify migration");
+   unreadableDone.failReadDone=false;
+   runMigration(unreadableDoneActivity,"restoreLegacyStorage",web[0]);
+   check(unreadableDone.migrationComplete && web[0].reloads==1,
+     "completion-flag read error must recover on the same Activity after safe retry");
    MigrationPrefs pendingFailed=new MigrationPrefs();pendingFailed.failKey="pending_json";
    CheckActivity pendingActivity=migrationActivity(pendingFailed,web);
    runMigration(pendingActivity,"readLegacyStorage",web[0]);

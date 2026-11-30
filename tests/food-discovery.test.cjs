@@ -70,9 +70,14 @@ for(const code of ['96385075','036000291453','8691234567891',
     'direct offline save must not bypass the source barcode validation: '+code);
 }
 const storage=()=>{let content=null;return {getItem:key=>key===api.STORE_KEY?content:null,setItem:(k,v)=>{content=v;},raw:()=>content};};
-const s=storage();api.save(s,normalized);api.save(s,{...normalized,name:'Güncellendi'});
-assert.equal(JSON.parse(s.raw()).length,1,'re-import same barcode updates');
-assert.equal(JSON.parse(s.raw())[0].name,'Güncellendi');
+const s=storage();api.save(s,normalized);
+const sourceBefore=s.raw();
+api.save(s,normalized);
+assert.equal(s.raw(),sourceBefore,'re-importing an identical OFF record is safely idempotent');
+assert.throws(()=>api.save(s,{...normalized,name:'Yeni topluluk adlandırması'}),/çakış|existing|changed|manual|farklı/i,
+  'a newer community report must not overwrite a previously saved sourced name without user consent');
+assert.equal(s.raw(),sourceBefore,'a conflicting OFF snapshot must not destroy the previous personal library row');
+assert.equal(JSON.parse(s.raw()).length,1,'re-import of the same barcode does not duplicate records');
 const reportedStorage=storage();api.save(reportedStorage,reported);
 assert.equal(JSON.parse(reportedStorage.raw())[0].store,'',
   'saving reported store evidence must never promote it to a guaranteed seller');

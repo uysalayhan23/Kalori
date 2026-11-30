@@ -8,7 +8,7 @@ Only rows tagged as Turkey, with a real product name, barcode and reported kcal/
 (or kcal/100 ml) are retained. Do not infer a store from a brand.
 License: Open Food Facts ODbL; attribution/share-alike obligations apply.
 """
-import argparse,csv,json,re,sys,gzip,unicodedata,os,tempfile
+import argparse,csv,json,re,sys,gzip,unicodedata,os,tempfile,math
 from pathlib import Path
 
 FIELDS=("code","product_name_tr","product_name","brands","stores","countries_tags",
@@ -49,6 +49,34 @@ def safe_number(raw, max_value):
         # small nonzero macronutrient to 0 changes its reported meaning.
         return value
     except (TypeError,ValueError):return None
+
+def valid_existing_product(entry):
+    """Fail closed on a damaged previous OFF catalog, never 'repair' it.
+
+    Older shipped barcodes may predate our GTIN checksum validation, so the
+    historical record is validated for identity/provenance and measurements
+    without silently removing it for an invalid check digit.
+    """
+    if not isinstance(entry,dict):return False
+    barcode=entry.get('barcode')
+    if not isinstance(barcode,str) or not re.fullmatch(r'(?:[0-9]{8}|[0-9]{12}|[0-9]{13}|[0-9]{14})',barcode):return False
+    if entry.get('id')!='off-'+barcode or entry.get('source')!='Open Food Facts':return False
+    if entry.get('sourceReference')!='https://world.openfoodfacts.org/product/'+barcode:return False
+    if entry.get('verification')!='community_reported' or entry.get('store')!='':return False
+    if not isinstance(entry.get('name'),str) or not entry['name'].strip():return False
+    def measured(value,maximum):
+        return type(value) in (int,float) and math.isfinite(value) and 0<=value<=maximum
+    if not measured(entry.get('kcal'),900):return False
+    if any(value is not None and not measured(value,100) for value in
+           (entry.get('protein'),entry.get('fat'),entry.get('carbs'))):return False
+    if not isinstance(entry.get('reportedStores'),str):return False
+    if not isinstance(entry.get('reportedMarketTags'),list) or not all(
+            isinstance(tag,str) for tag in entry['reportedMarketTags']):return False
+    # Market filter tags are derived only from the raw historic OFF stores
+    # field. An ungrounded tag must never turn into a manufactured retailer
+    # association during an otherwise additive catalog import.
+    if entry['reportedMarketTags']!=reported_market_tags(entry['reportedStores'][:200]):return False
+    return True
 
 def valid_gtin(barcode):
     """Validate the GS1 GTIN-8/12/13/14 structure (not product ownership).
@@ -141,10 +169,7 @@ def run():
             if not isinstance(previous,list):raise ValueError("catalog must be an array")
             seen=set()
             for entry in previous:
-                if (not isinstance(entry,dict) or
-                    not isinstance(entry.get("barcode"),str) or
-                    not re.fullmatch(r"[0-9]{8,14}",entry["barcode"]) or
-                    entry["barcode"] in seen):
+                if not valid_existing_product(entry) or entry["barcode"] in seen:
                     raise ValueError("invalid or duplicate historical barcode")
                 seen.add(entry["barcode"])
                 products[entry["barcode"]]=entry

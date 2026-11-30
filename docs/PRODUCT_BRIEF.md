@@ -52,6 +52,17 @@ yanlış GS1 kontrol basamağını kabul etmez, eksik enerji sıfıra dönüşme
 paketli ürün, market stoku veya porsiyon verisi üretmez**; eski şüpheli
 barkod kullanıcı verisiyle birlikte sessizce silinmez.
 
+**Son kaynak ve kullanıcı koruma turu:** OFF API'den çelişen aynı barkod
+satırları ve başka yazarla yarışan çıktı güvenle reddedilir. Mevcut OFF
+kataloğu geçerli JSON olsa dahi bozuk kcal, kaynak URL'si, kimlik veya
+kaynaksız market ilişkisi içerirse üstüne yazılmaz; 85 gerçek satırın tamamı
+ve şüpheli tarihsel barkod korunur. Aynı kimlikli farklı OFF kaydı kişisel
+besin bilgisini değiştiremez. Kaynak yiyeceğin kişisel düzenlenmiş kopyası
+silindiğinde özgün kaynak kullanıcının listesine geri gelmez. Öğün/menü
+yazarken başka sekmede v3 restore başlarsa doğru belirsizlik uyarısı gösterilir.
+Android eski veri göçü ve geçmişe uyumlu yedekleme güvenliği genişletildi;
+ürün, gram, kcal veya market stoku üretimi yoktur. Ayrıntılar [devir](NEW_CHAT_HANDOFF.md).
+
 ## Sonraki geliştirme işleri (APK istemeden)
 
 - Yiyecek araması, paketli ürün sorgusu, su/öğün kayıt akışı ve PDF çıktısını mümkün olduğunca otomatik tarayıcı/Android testleriyle doğrulama; fiziksel cihaz testi yalnızca son kabul adımı.

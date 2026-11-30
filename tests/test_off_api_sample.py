@@ -8,6 +8,88 @@ from fetch_off_turkey_sample import from_api,main
 from import_openfoodfacts import row_to_product
 
 class APISampleTests(unittest.TestCase):
+    def test_bundled_85_off_records_survive_bounded_api_page_merge(self):
+        """Every shipped product, including a legacy GTIN anomaly, survives."""
+        prefix="globalThis.KaloriPackagedFoods="
+        baseline=Path(__file__).resolve().parents[1]/"packaged-foods.js"
+        previous_raw=baseline.read_text(encoding="utf-8")
+        previous=json.loads(previous_raw.split(prefix,1)[1].strip()[:-1])
+        self.assertGreaterEqual(len(previous),85)
+        self.assertIn("18921102",{p["barcode"] for p in previous})
+        added_code="8691234567883"
+        self.assertNotIn(added_code,{p["barcode"] for p in previous})
+        response={"products":[{"code":added_code,"product_name_tr":"Sentetik fixture",
+              "countries_tags":["en:turkey"],"nutriments":{"energy-kcal_100g":100}}]}
+        with tempfile.TemporaryDirectory() as directory:
+            output=Path(directory)/"packaged-foods.js"
+            output.write_text(previous_raw,encoding="utf-8")
+            stream=io.BytesIO(json.dumps(response).encode("utf-8"))
+            with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",return_value=stream),\
+                 mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(output)]):
+                main()
+            merged=json.loads(output.read_text(encoding="utf-8").split(prefix,1)[1].strip()[:-1])
+            by_code={p["barcode"]:p for p in merged}
+            self.assertEqual(len(merged),len(previous)+1)
+            for entry in previous:self.assertEqual(by_code[entry["barcode"]],entry)
+
+    def test_conflicting_duplicate_api_barcode_refuses_to_choose_last_row(self):
+        """An API page can contain contradictory snapshots; order proves nothing."""
+        barcode="8691234567890"
+        response={"products":[
+            {"code":barcode,"product_name_tr":"Aynı barkod birinci ad",
+             "brands":"Örnek","countries_tags":["en:turkey"],
+             "nutriments":{"energy-kcal_100g":120}},
+            {"code":barcode,"product_name_tr":"Aynı barkod ikinci ad",
+             "brands":"Örnek","countries_tags":["en:turkey"],
+             "nutriments":{"energy-kcal_100g":310}}]}
+        with tempfile.TemporaryDirectory() as directory:
+            output=Path(directory)/"packaged-foods.js"
+            sentinel="globalThis.KaloriPackagedFoods=[];\n"
+            output.write_text(sentinel,encoding="utf-8")
+            stream=io.BytesIO(json.dumps(response).encode("utf-8"))
+            with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",return_value=stream),\
+                 mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(output)]):
+                with self.assertRaises(SystemExit):main()
+            self.assertEqual(output.read_text(encoding="utf-8"),sentinel)
+
+    def test_duplicate_historical_barcodes_refuse_ambiguous_merge(self):
+        """Existing record collisions must not discard one historical product."""
+        barcode="8691234567890"
+        old=[{"barcode":barcode,"name":"Korunması gereken ilk ad","kcal":180},
+             {"barcode":barcode,"name":"Korunması gereken ikinci ad","kcal":220}]
+        response={"products":[{"code":"8691234567883","product_name_tr":"Yeni",
+              "countries_tags":["en:turkey"],"nutriments":{"energy-kcal_100g":100}}]}
+        with tempfile.TemporaryDirectory() as directory:
+            output=Path(directory)/"packaged-foods.js"
+            sentinel="globalThis.KaloriPackagedFoods="+json.dumps(old,ensure_ascii=False)+";\n"
+            output.write_text(sentinel,encoding="utf-8")
+            stream=io.BytesIO(json.dumps(response).encode("utf-8"))
+            with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",return_value=stream),\
+                 mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(output)]):
+                with self.assertRaises(SystemExit):main()
+            self.assertEqual(output.read_text(encoding="utf-8"),sentinel)
+
+    def test_other_writer_between_merge_and_replace_is_not_overwritten(self):
+        """An imported page must not erase new catalog data from another writer."""
+        response={"products":[{"code":"8691234567883","product_name_tr":"Yeni",
+              "countries_tags":["en:turkey"],"nutriments":{"energy-kcal_100g":100}}]}
+        with tempfile.TemporaryDirectory() as directory:
+            output=Path(directory)/"packaged-foods.js"
+            output.write_text("globalThis.KaloriPackagedFoods=[];\n",encoding="utf-8")
+            concurrent="globalThis.KaloriPackagedFoods="+json.dumps([
+                {"barcode":"8691234567890","name":"Eşzamanlı eklenen kaynak ürün","kcal":210}],
+                ensure_ascii=False)+";\n"
+            actual_temporary=tempfile.NamedTemporaryFile
+            def mutate_catalog_before_staging(*args,**kwargs):
+                output.write_text(concurrent,encoding="utf-8")
+                return actual_temporary(*args,**kwargs)
+            stream=io.BytesIO(json.dumps(response).encode("utf-8"))
+            with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",return_value=stream),\
+                 mock.patch("fetch_off_turkey_sample.tempfile.NamedTemporaryFile",side_effect=mutate_catalog_before_staging),\
+                 mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(output)]):
+                with self.assertRaises(SystemExit):main()
+            self.assertEqual(output.read_text(encoding="utf-8"),concurrent)
+
     def test_expanding_catalog_never_replaces_existing_sourced_product(self):
         """A poorer new community snapshot must not rewrite a shipped barcode."""
         barcode="8691234567890"

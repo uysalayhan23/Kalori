@@ -417,5 +417,49 @@ function open(name,query='',extra={}){
  assert.match(raceMealBuilder.get('message').textContent,/değişti|yeniden|yenile/i,
   'concurrent meal save needs an understandable retry message');
  backing.set(journal.KEY,previousJournal);
+ // A combined-v3 restore can acquire its marker in another tab while the
+ // journal's setItem call is completing. Do not claim success or discard the
+ // pending meal on a write that crossed the restore boundary.
+ const duringRestoreBacking=new Map();
+ const duringRestoreStorage={
+  getItem:key=>duringRestoreBacking.get(key)??null,
+  setItem(key,value){
+   duringRestoreBacking.set(key,value);
+   if(key===journal.KEY)duringRestoreBacking.set('kalori_restore_pending_v1','{"transactionId":"other-tab"}');
+  },
+  removeItem:key=>duringRestoreBacking.delete(key)
+ };
+ const crossingRestore=open('meal-builder.html','',{storage:duringRestoreStorage});
+ crossingRestore.get('day').value=date;crossingRestore.get('time').value='17:30';
+ crossingRestore.get('food').value=food.id;crossingRestore.get('grams').value='125';
+ crossingRestore.get('add').click();crossingRestore.get('save').click();
+ assert.match(crossingRestore.get('message').textContent,/geri yükleme|yeniden|tekrar/i,
+  'restore marker written during journal setItem must not produce a false meal saved message');
+ assert.ok(crossingRestore.get('items').children[0].children.length===2,
+  'a restore-raced journal write must retain the unsaved meal draft for inspection');
+ assert.equal(crossingRestore.get('viewJournal').hidden,true,
+  'restore-raced meal must not expose the success link');
+ assert.ok(duringRestoreBacking.has('kalori_restore_pending_v1'),
+  'meal screen must never remove a concurrent restore marker or force a rollback');
+ // Menu-plan writes cross the same v3 restoration boundary; there is no
+ // atomic multi-key Web Storage transaction for a truthful success toast.
+ const planRestoreBacking=new Map();
+ const planRestoreStorage={
+  getItem:key=>planRestoreBacking.get(key)??null,
+  setItem(key,value){
+   planRestoreBacking.set(key,value);
+   if(key==='kalori_daily_plans_v1')planRestoreBacking.set('kalori_restore_pending_v1','{"transactionId":"other-tab"}');
+  },
+  removeItem:key=>planRestoreBacking.delete(key)
+ };
+ const crossingPlan=open('meal-builder.html','',{storage:planRestoreStorage});
+ crossingPlan.get('day').value=date;crossingPlan.get('day').events.change();
+ crossingPlan.get('refresh').click();
+ assert.match(crossingPlan.get('planStatus').textContent,/geri yükleme|yeniden|tekrar/i,
+  'menu saved during a v3 restore must not claim a successfully written personal plan');
+ assert.doesNotMatch(crossingPlan.get('planStatus').textContent,/kaydedildi/,
+  'a raced plan write must not emit false success status');
+ assert.ok(planRestoreBacking.has('kalori_restore_pending_v1'),
+  'menu screen must not remove another tab\'s restore marker');
  console.log('PASS: meal-builder selection/grams/save/quota, home delete, history reload, JSON restore, shared storage.');
 })().catch(e=>{console.error(e);process.exitCode=1});
