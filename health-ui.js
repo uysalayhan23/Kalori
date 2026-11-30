@@ -315,7 +315,15 @@
     if(event.key===null||event.key===api.KEYS[kind]||event.key==='kalori_restore_pending_v1'){
       const printCancelled=cancelPendingBrowserPrint?.()===true;
       reload();
-      if(editing&&(blocked||!data.records.some(row=>row.id===editing)))reset();
+      if(editing){
+        const current=data.records.find(row=>row.id===editing);
+        // A different tab may edit a row without changing its ID. Its old
+        // private note must not remain exposed in the stale edit form after
+        // the storage event, even if the user has an unsaved draft. Preserve
+        // that draft only when this particular source row is unchanged.
+        if(blocked||!current||!editBaseline||
+          Object.keys({...current,...editBaseline}).some(key=>current[key]!==editBaseline[key]))reset();
+      }
       if(printCancelled&&!blocked)
         feedback('Sağlık kayıtları başka sekmede değişti. Bekleyen PDF iptal edildi; yeniden deneyebilirsin.',true);
     }

@@ -682,4 +682,22 @@ function screen(kind,options={}){
   assert.equal(s.get('cancel').hidden,true,'the deleted row must no longer be offered for stale edits');
   assert.equal(api.read(s.storage,'bp').records.length,1,'only the external deletion and addition determine source health data');
 }
+{
+  // Another tab can replace the *same* record (including removal of its
+  // private note) while this tab is editing it. A matching ID is not proof
+  // that the old private form remains authorized to display that snapshot.
+  for(const kind of ['bp','period']){
+    const original=kind==='bp'
+      ?{id:'shared-edit',day:'2026-11-28',time:'09:30',sys:120,dia:80,pulse:70,note:'Eski gizli not'}
+      :{id:'shared-edit',start:'2026-11-20',end:'2026-11-24',flow:'Orta',note:'Eski gizli not'};
+    const s=screen(kind,{initialEntries:[[api.KEYS[kind],JSON.stringify({records:[original]})]]});
+    s.get('records').children[0].children[1].children[0].dispatch('click');
+    assert.equal(s.get('note').value,'Eski gizli not');
+    api.saveRow(s.storage,kind,{...original,note:'Yeni özel not'},original);
+    s.window.dispatch('storage',{key:api.KEYS[kind]});
+    assert.equal(s.get('note').value,'',kind+' externally replaced record must retire its stale private note');
+    assert.equal(s.get('cancel').hidden,true,kind+' externally replaced record must exit stale edit mode');
+    assert.equal(api.read(s.storage,kind).records[0].note,'Yeni özel not','external revision must remain untouched');
+  }
+}
 console.log('PASS: simulated health UI saves, stale edits, period overlaps and range filters, deletes and Android PDF bridge.');

@@ -3,6 +3,8 @@ package com.kalori.journal;
 import android.app.Activity;
 import android.os.Bundle;
 import android.webkit.WebView;
+import android.webkit.WebBackForwardList;
+import android.webkit.WebHistoryItem;
 import android.webkit.WebChromeClient;
 import android.webkit.ValueCallback;
 import android.webkit.WebViewClient;
@@ -53,6 +55,18 @@ public class MainActivity extends Activity {
     private boolean migrationInProgress;
     private boolean legacyCaptureBusy;
     private int legacyPageIndex;
+    private boolean trustedSavedHistory(WebView browser){
+        // Migration may have completed between saving and restoring Activity
+        // navigation. A currently trusted HTTPS page does not prove its Back
+        // stack lacks earlier file:// origins with separate, stale storage.
+        WebBackForwardList history=browser.copyBackForwardList();
+        if(history==null || history.getSize()<1)return false;
+        for(int i=0;i<history.getSize();i++){
+            WebHistoryItem item=history.getItemAtIndex(i);
+            if(item==null || item.getUrl()==null || !item.getUrl().startsWith(ASSET_ORIGIN))return false;
+        }
+        return true;
+    }
     private void backupError(String message) {
         if(activityDestroyed)return;
         runOnUiThread(()->{
@@ -524,7 +538,8 @@ public class MainActivity extends Activity {
                 Bundle previous=savedInstanceState==null?null:savedInstanceState.getBundle(WEBVIEW_STATE);
                 if(previous!=null){
                     validRestoredHistory=view.restoreState(previous)!=null &&
-                        view.getUrl()!=null && view.getUrl().startsWith(ASSET_ORIGIN);
+                        view.getUrl()!=null && view.getUrl().startsWith(ASSET_ORIGIN) &&
+                        trustedSavedHistory(view);
                 }
             }catch(RuntimeException error){
                 // Bundle deserialization and WebView renderer restoration may

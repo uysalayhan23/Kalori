@@ -8,6 +8,10 @@ const journal=require('../journal-data.js');
 assert.match(java,/void onSaveInstanceState\(Bundle outState\)/);
 assert.match(java,/view\.saveState\(webState\)/);
 assert.match(java,/view\.restoreState\(previous\)/);
+assert.match(java,/copyBackForwardList\(\)/,
+ 'restored HTTPS screen must not hide obsolete file-origin pages in Back history');
+assert.match(java,/getItemAtIndex\(/,
+ 'every restored history entry must be checked before accepting saved navigation');
 assert.match(java,/validRestoredHistory=view\.restoreState\(previous\)!=null/,
  'a saved WebView state is still attempted on normal recreation');
 assert.match(java,/catch\(RuntimeException error\)\{[\s\S]*?WebView navigation restore failed/,

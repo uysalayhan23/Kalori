@@ -101,6 +101,19 @@ class OFFTests(unittest.TestCase):
         self.assertEqual(imported["kcal"],123.45678)
         self.assertEqual(imported["protein"],0.0004)
         self.assertEqual(imported["fat"],0.12345)
+    def test_underflowed_positive_source_measurement_is_not_zero(self):
+        # float("1e-400") becomes 0.0, but the source did not report zero.
+        # Reject unrepresentable source precision rather than forging 0 kcal
+        # or a verified zero macronutrient for a packaged product.
+        row=self.valid();row["energy-kcal_100g"]="1e-400"
+        row["product_name_tr"]="Kaynak içecek"
+        self.assertIsNone(row_to_product(row))
+        row=self.valid();row["proteins_100g"]="1e-400"
+        self.assertIsNone(row_to_product(row))
+        row=self.valid();row["proteins_100g"]="-1e-400"
+        self.assertIsNone(row_to_product(row))
+        row=self.valid();row["proteins_100g"]="0"
+        self.assertEqual(row_to_product(row)["protein"],0)
     def test_zero_energy_chocolate_rejected(self):
         row=self.valid();row["product_name_tr"]="Çikolata";row["energy-kcal_100g"]="0"
         self.assertIsNone(row_to_product(row))

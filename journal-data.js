@@ -180,6 +180,7 @@
     const seenIds=new Set();
     const legacyRevisions=new Map();
     const legacyGlassCounts=new Map();
+    const explicitGlassRevisions=[];
     let measuredWaterRevision=null;
     let migrationSuffix=0;
     let journalMetadata=null;
@@ -233,6 +234,22 @@
           [...metadata].some(([key,revision])=>journalMetadata.get(key)!==revision)))
         throw Error('Legacy journal metadata conflict between page origins');
       if(journalMetadata===null)journalMetadata=metadata;
+      if(strict){
+        // Each origin owns a complete historical glass-count snapshot.
+        // An explicitly empty map beside a populated map can mean the user
+        // undid the final glass; blindly unioning revives that deletion.
+        // Truly disjoint day histories remain safe independent additions.
+        const current=new Set(Object.keys(data.water));
+        for(const earlier of explicitGlassRevisions){
+          const currentInsideEarlier=[...current].every(day=>earlier.has(day));
+          const earlierInsideCurrent=[...earlier].every(day=>current.has(day));
+          const overlap=[...current].some(day=>earlier.has(day));
+          if(currentInsideEarlier!==earlierInsideCurrent||
+             (overlap&&!currentInsideEarlier&&!earlierInsideCurrent))
+            throw Error('Legacy unknown-volume water deletion conflict between page origins');
+        }
+        explicitGlassRevisions.push(current);
+      }
       for(let entryIndex=0;entryIndex<data.entries.length;entryIndex++){
         const entry=data.entries[entryIndex];
         // Identical page-origin snapshots are duplicates. Distinct edits may

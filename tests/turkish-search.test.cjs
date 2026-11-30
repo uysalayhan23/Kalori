@@ -12,3 +12,15 @@ for(const page of ['meal-builder.html','foods.html']){
   }
 }
 console.log('PASS: Turkish accent-insensitive food search on catalog and meal builder.');
+
+// A real, measured SR Legacy mandarin is already shipped. Turkish users must
+// find it without treating an orange drink or a guessed serving as mandarin.
+const foodSearch=require('../food-search.js');
+require('../usda-foods.js');
+const official=globalThis.KaloriUSDAFoods.foods;
+const mandarin=foodSearch.search(official,'mandalina',1)[0];
+assert.equal(mandarin?.id,'usda-169105','Turkish mandalina should find its original USDA mandarin record');
+assert.equal(mandarin.name,'Tangerines, (mandarin oranges), raw');
+assert.equal(mandarin.kcal,53);
+assert.ok(mandarin.portions.some(p=>Number.isFinite(p.grams)&&p.grams>0));
+assert.ok(foodSearch.displayLabel(mandarin).includes(mandarin.name));

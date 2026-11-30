@@ -233,6 +233,11 @@
        !marker.keys.length||!record(marker.before)||!record(marker.next)||
        (marker.transactionId!==undefined&&
         (typeof marker.transactionId!=='string'||!marker.transactionId||marker.transactionId.length>120)))return false;
+    // Future or damaged restore markers may carry additional personal-data
+    // evidence at top level. Never delete that marker after recovering only
+    // the known sections; historical v1 markers use precisely these fields.
+    if(Object.keys(marker).some(name=>
+      !['version','transactionId','keys','before','next'].includes(name)))return false;
     const seen=new Set();
     for(const name of marker.keys){
       if(!own(KEYS,name)||seen.has(name)||!own(marker.before,name)||!own(marker.next,name))return false;

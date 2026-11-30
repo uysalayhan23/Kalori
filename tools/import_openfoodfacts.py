@@ -9,6 +9,7 @@ Only rows tagged as Turkey, with a real product name, barcode and reported kcal/
 License: Open Food Facts ODbL; attribution/share-alike obligations apply.
 """
 import argparse,csv,json,re,sys,gzip,unicodedata,os,tempfile,math
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 FIELDS=("code","product_name_tr","product_name","brands","stores","countries_tags",
@@ -86,6 +87,14 @@ def safe_number(raw, max_value):
     try:
         value=float(raw)
         if value!=value or not 0<=value<=max_value:return None
+        # Binary float underflows some positive OFF strings to 0.0.  That
+        # would publish an actual nonzero source measurement as verified zero.
+        # Reject instead of silently changing its nutritional meaning.
+        if value==0 and isinstance(raw,str):
+            try:
+                if not Decimal(raw.strip()).is_zero():return None
+            except InvalidOperation:
+                return None
         # Keep OFF's reported numeric precision. In particular, rounding a
         # small nonzero macronutrient to 0 changes its reported meaning.
         return value

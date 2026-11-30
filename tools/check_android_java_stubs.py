@@ -69,9 +69,15 @@ public class WebView {public WebView(Activity a){}public WebSettings getSettings
  public void setWebChromeClient(WebChromeClient c){}public void setWebViewClient(WebViewClient c){}
  public void loadUrl(String u){}public String getUrl(){return null;}public void reload(){}public void clearHistory(){}public void evaluateJavascript(String script,ValueCallback<String> callback){}
  public void loadDataWithBaseURL(String base,String data,String mime,String encoding,String history){}public android.print.PrintDocumentAdapter createPrintDocumentAdapter(String name){return null;}
- public Object restoreState(Bundle b){return null;}public Object saveState(Bundle b){return null;}
+ public WebBackForwardList restoreState(Bundle b){return null;}public WebBackForwardList copyBackForwardList(){return null;}public Object saveState(Bundle b){return null;}
  public void onPause(){}public void onResume(){}public boolean canGoBack(){return false;}public void goBack(){}
  public void stopLoading(){}public void destroy(){}
+}""",
+"android/webkit/WebBackForwardList.java": """package android.webkit;public class WebBackForwardList {
+ public int getSize(){return 0;}public WebHistoryItem getItemAtIndex(int index){return null;}
+}""",
+"android/webkit/WebHistoryItem.java": """package android.webkit;public class WebHistoryItem {
+ public String getUrl(){return null;}
 }""",
 "org/json/JSONArray.java":"""package org.json;public class JSONArray {public JSONArray(String s){}public Object get(int index){return null;}}""",
 "org/json/JSONObject.java":"""package org.json;public class JSONObject {public JSONObject(String s){}public Object opt(String key){return null;}public JSONObject put(String key,Object value){return this;}public static String quote(String value){return value;}}""",

@@ -517,6 +517,20 @@ for(const extraField of ['before','next']){
   assert.equal(unknownSectionStore.getItem(backup.TRANSACTION_KEY),raw,
     'the unreadable future personal section must remain available for recovery review');
 }
+// A future backup revision may attach a recovery-only personal section at
+// marker top level. Discarding that unknown field is also evidence loss.
+const extendedMarkerStore=storage(second);
+for(const [key,value] of crashed.map)extendedMarkerStore.map.set(key,value);
+const extendedMarker={...pending,hydrationNotes:'[{"day":"2026-11-30","note":"Özel not"}]'};
+const extendedMarkerRaw=JSON.stringify(extendedMarker);
+extendedMarkerStore.setItem(backup.TRANSACTION_KEY,extendedMarkerRaw);
+const extendedBefore=bytes(extendedMarkerStore);
+assert.throws(()=>backup.recoverPending(extendedMarkerStore),/invalid|unknown|protect/i,
+  'unknown top-level marker recovery evidence must fail closed');
+assert.deepEqual(bytes(extendedMarkerStore),extendedBefore,
+  'unknown marker field must not trigger changes to personal sections');
+assert.equal(extendedMarkerStore.getItem(backup.TRANSACTION_KEY),extendedMarkerRaw,
+  'unknown marker evidence must not be discarded');
 // Old marker-v1 files had no transactionId and were written before the
 // stricter real-calendar-day validation. A syntactically intact old profile
 // must remain recoverable byte-for-byte even if it could not be newly saved.

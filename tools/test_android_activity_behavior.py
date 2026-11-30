@@ -388,7 +388,7 @@ public final class ActivityBehaviorHarness {
    // finish on disk, so blindly restoring that stale file-origin history
    // strands the user on an obsolete origin instead of HTTPS journal data.
    android.os.Bundle.savedWebState=new android.os.Bundle();
-   WebView.restoredStateReturn=new Object();
+   WebView.restoredStateReturn=new android.webkit.WebBackForwardList();
    WebView.restoredStateUrl="file:///android_asset/foods.html";
    CheckActivity staleStateActivity=new CheckActivity();
    staleStateActivity.startupPrefs=new MigrationPrefs();
@@ -400,6 +400,16 @@ public final class ActivityBehaviorHarness {
      "completed migration must discard saved file:// WebView history and reopen HTTPS records");
    // A normal saved HTTPS screen should still be restored in place.
    WebView.restoredStateUrl="https://appassets.androidplatform.net/assets/foods.html";
+   WebView.restoredHistory=new String[]{"file:///android_asset/index.html", "https://appassets.androidplatform.net/assets/foods.html"};
+   CheckActivity mixedOriginHistory=new CheckActivity();
+   mixedOriginHistory.startupPrefs=new MigrationPrefs();
+   mixedOriginHistory.startupPrefs.migrationComplete=true;
+   WebView.loadedUrls.clear();
+   mixedOriginHistory.onCreate(new android.os.Bundle());
+   check(WebView.loadedUrls.size()==1 &&
+     "https://appassets.androidplatform.net/assets/index.html".equals(WebView.loadedUrls.get(0)),
+     "completed migration must reject mixed file/HTTPS saved Back history even when current page is HTTPS");
+   WebView.restoredHistory=new String[]{"https://appassets.androidplatform.net/assets/index.html", "https://appassets.androidplatform.net/assets/foods.html"};
    CheckActivity goodStateActivity=new CheckActivity();
    goodStateActivity.startupPrefs=new MigrationPrefs();
    goodStateActivity.startupPrefs.migrationComplete=true;
@@ -439,6 +449,7 @@ public final class ActivityBehaviorHarness {
    android.os.Bundle.savedWebState=null;
    WebView.restoredStateReturn=null;
    WebView.restoredStateUrl=null;
+   WebView.restoredHistory=null;
    // Android may reject an external HTTPS ACTION_VIEW with a security policy
    // exception even when a browser exists. Tapping an attribution/source
    // link must not crash the nutrition journal or navigate its WebView away.
@@ -1047,11 +1058,17 @@ def main():
                     'public void setWebChromeClient(WebChromeClient c){lastChromeClient=c;}')
                 body=body.replace('public void setWebViewClient(WebViewClient c){}',
                     'public void setWebViewClient(WebViewClient c){lastWebViewClient=c;}')
-                body=body.replace('public Object restoreState(Bundle b){return null;}',
-                    'public static Object restoredStateReturn;public static String restoredStateUrl;'+
+                body=body.replace('public WebBackForwardList restoreState(Bundle b){return null;}',
+                    'public static WebBackForwardList restoredStateReturn;public static String restoredStateUrl;'+
+                    'public static String[] restoredHistory;'+
                     'public static boolean throwOnRestore;'+
-                    'public Object restoreState(Bundle b){if(throwOnRestore)'+
+                    'public WebBackForwardList restoreState(Bundle b){if(throwOnRestore)'+
                     'throw new IllegalStateException("WebView renderer gone during restore");return restoredStateReturn;}')
+                body=body.replace('public WebBackForwardList copyBackForwardList(){return null;}',
+                    'public WebBackForwardList copyBackForwardList(){return new WebBackForwardList(){'+
+                    'public int getSize(){return restoredHistory==null?1:restoredHistory.length;}'+
+                    'public WebHistoryItem getItemAtIndex(int i){return new WebHistoryItem(){'+
+                    'public String getUrl(){return restoredHistory==null?restoredStateUrl:restoredHistory[i];}};}};}')
                 body=body.replace('public String getUrl(){return null;}',
                     'public String getUrl(){return restoredStateUrl;}')
                 body=body.replace('public Object saveState(Bundle b){return null;}',

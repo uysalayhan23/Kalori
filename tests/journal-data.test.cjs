@@ -406,6 +406,15 @@ const matchedGlasses=JSON.parse(journal.mergeLegacySnapshots(matchingGlassCopies
 assert.equal(matchedGlasses.water[day],3,'identical unknown-volume glass copies deduplicate');
 assert.equal(matchedGlasses.waterServings?.[day],undefined,
  'unknown legacy glass volume must never become an inferred ml serving');
+const emptiedGlassDay={...origins,
+ 'index.html':{[journal.KEY]:oldGlasses(3)},
+ 'history.html':{[journal.KEY]:JSON.stringify({entries:[],water:{}})}};
+const untouchedEmptyGlassDay=JSON.stringify(emptiedGlassDay);
+assert.throws(()=>journal.mergeLegacySnapshots(emptiedGlassDay,{strict:true}),
+ /legacy.*water.*conflict|water.*conflict/i,
+ 'an explicitly empty historical glass log may represent undo of the final glass and must not resurrect it');
+assert.equal(JSON.stringify(emptiedGlassDay),untouchedEmptyGlassDay,
+ 'failed migration must preserve both original glass histories unchanged');
 const distinctGlassDays={...origins,
  'index.html':{[journal.KEY]:oldGlasses(3)},
  'history.html':{[journal.KEY]:JSON.stringify({entries:[],water:{'2026-10-13':1}})}};
