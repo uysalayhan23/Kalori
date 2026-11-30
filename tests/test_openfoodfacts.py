@@ -3,7 +3,7 @@
 import unittest,sys,json,subprocess,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
-from import_openfoodfacts import row_to_product, reported_market_tags
+from import_openfoodfacts import row_to_product, reported_market_tags, valid_existing_product
 
 class OFFTests(unittest.TestCase):
     def valid(self):
@@ -61,6 +61,24 @@ class OFFTests(unittest.TestCase):
         self.assertIsNone(row_to_product(row))
         for stamped in ("1787482638", "2024-02-29", "2024-02-29T12:30:00Z", ""):
             with self.subTest(timestamp=stamped):
+                row=self.valid();row["last_modified_datetime"]=stamped
+                self.assertIsNotNone(row_to_product(row))
+    def test_off_timestamp_cannot_claim_impossible_utc_offset(self):
+        # Python datetime.fromisoformat accepts +23:59, but civil time zones
+        # never exceed UTC+14. Such text must not be republished as the OFF
+        # source modification date, including through additive old-catalog QA.
+        for stamped in ("2024-02-29T12:30:00+23:59",
+                        "2024-02-29T12:30:00-23:59",
+                        "2024-02-29T12:30:00+14:30"):
+            with self.subTest(invalid_timestamp=stamped):
+                row=self.valid();row["last_modified_datetime"]=stamped
+                self.assertIsNone(row_to_product(row))
+                old=row_to_product(self.valid());old["lastModified"]=stamped
+                self.assertFalse(valid_existing_product(old))
+        for stamped in ("2024-02-29T12:30:00+14:00",
+                        "2024-02-29T12:30:00-12:00",
+                        "2024-02-29T12:30:00+03:00"):
+            with self.subTest(valid_timestamp=stamped):
                 row=self.valid();row["last_modified_datetime"]=stamped
                 self.assertIsNotNone(row_to_product(row))
     def test_unseen_bidi_direction_marks_cannot_be_published_as_source_labels(self):

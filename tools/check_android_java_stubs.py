@@ -74,7 +74,7 @@ public class WebView {public WebView(Activity a){}public WebSettings getSettings
  public void stopLoading(){}public void destroy(){}
 }""",
 "android/webkit/WebBackForwardList.java": """package android.webkit;public class WebBackForwardList {
- public int getSize(){return 0;}public WebHistoryItem getItemAtIndex(int index){return null;}
+ public int getSize(){return 0;}public int getCurrentIndex(){return -1;}public WebHistoryItem getItemAtIndex(int index){return null;}
 }""",
 "android/webkit/WebHistoryItem.java": """package android.webkit;public class WebHistoryItem {
  public String getUrl(){return null;}

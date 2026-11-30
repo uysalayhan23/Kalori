@@ -180,6 +180,27 @@ const plansGood={'2026-11-30':{version:0,lines:[]}};
 const intact={...origins,'profile.html':{[profileKey]:JSON.stringify(profileGood)},
   'meal-builder.html':{[plansKey]:JSON.stringify(plansGood)}};
 const imported=journal.mergeLegacySnapshots(intact,{strict:true});
+// Each captured legacy page is a complete personal-food library. V3 rejects
+// duplicate IDs within one library, but checking validFoods([item]) separately
+// misses that corruption and migration silently deduplicates or invents a
+// ~legacy ID, then wrongly certifies the file:// origin as safely migrated.
+const duplicateSourceFoodA={id:'same-custom-id',name:'Ev çorbası',kcal:148};
+const duplicateSourceFoodB={id:'same-custom-id',name:'Ev pilavı',kcal:219};
+for(const items of [
+ [duplicateSourceFoodA,duplicateSourceFoodA],
+ [duplicateSourceFoodA,duplicateSourceFoodB]
+]){
+ assert.equal(fullBackup.validFoods(items),false,
+  'a complete personal library with repeated IDs is not valid v3 data');
+ const duplicateOrigins={...origins,
+  'foods.html':{kalori_food_library_v1:JSON.stringify(items)}};
+ const unchanged=JSON.stringify(duplicateOrigins);
+ assert.throws(()=>journal.mergeLegacySnapshots(duplicateOrigins,{strict:true}),
+  /legacy foods incompatible with v3/i,
+  'strict migration must not silently repair ambiguous duplicate IDs inside one source');
+ assert.equal(JSON.stringify(duplicateOrigins),unchanged,
+  'rejecting duplicate source IDs must leave every original file-origin byte untouched');
+}
 const fractionalGlassOrigin={...origins,
  'index.html':{[journal.KEY]:JSON.stringify({entries:[],water:{[day]:0.5}})}};
 const fractionalGlassRaw=JSON.stringify(fractionalGlassOrigin);

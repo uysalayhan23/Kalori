@@ -40,6 +40,8 @@
 
 Android uygulaması, aynı Türkçe web arayüzünü Android WebView içinde cihazda açar. Web dosyaları APK'ya kopyalanır; günlük verileri WebView'un yerel depolamasında kalır.
 
+**26. tur yerel güvenlik doğrulaması (30 Kasım 2026):** Altı eski `file:///android_asset/` kaydı yakalandıktan sonra HTTPS geri yüklemesi beklerken Android Geri tuşu WebView geçmişindeki eski kişisel veri kökenine dönemez; güvenilir HTTPS sayfalar arası Geri korunur. Gerçek JDK17 Java davranış testi önce RED sonra GREEN; tam Python **83/83 skip 0**, tüm Node/DOM/JVM/Android Java, gerçek Gradle8.9 `:app:mergeDebugAssets :app:compileDebugJavaWithJavac --rerun-tasks` **18/18 executed BUILD SUCCESSFUL**, Android web varlıkları **28/28 byte-identical**. APK oluşturulmadı. Bu yerel kanıt, gerçek Android cihazında file-origin→HTTPS yükseltme, SAF, PDF, TalkBack, dar ekran/%200, emülatör ve güç kesintisi son kabulünün yerine geçmez; hepsi **AÇIK**.
+
 ## Gereksinimler
 
 - Java JDK 17

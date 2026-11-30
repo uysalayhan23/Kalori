@@ -48,3 +48,24 @@ assert.equal(blueberries.portions.length,3);
 assert.equal(foodSearch.search(official,'1 kase yaban mersini',1)[0]?.id,blueberries.id,
   'a Turkish bowl phrase must not invent an unsourced portion or recipe');
 assert.ok(foodSearch.displayLabel(blueberries).includes(blueberries.name));
+
+// A fresh lime is a real, separately measured FNDDS fruit. Turkish users
+// searching for "misket limonu" must not receive lemon or a lime drink.
+const lime=foodSearch.search(official,'misket limonu',1)[0];
+assert.equal(lime?.id,'usda-2709170',
+  'Turkish misket limonu must find the sourced whole lime, not its juice');
+assert.equal(lime.name,'Lime, raw');
+assert.equal(lime.source,'USDA FNDDS 2021-2023');
+assert.equal(lime.kcal,30);
+assert.deepEqual([lime.protein,lime.carbs,lime.fat],[0.7,10.5,0.2]);
+assert.deepEqual(lime.portions,[
+  {grams:8,label:'1 slice or wedge'},
+  {grams:15,label:'Quantity not specified'},
+  {grams:200,label:'1 cup'},
+  {grams:65,label:'1 fruit'}
+]);
+assert.equal(foodSearch.search(official,'1 adet misket limonu',1)[0]?.id,lime.id,
+  'a Turkish count must select the original food without inventing grams');
+assert.ok(foodSearch.displayLabel(lime).startsWith('Çiğ misket limonu ('),
+  'Turkish users should see the verified fruit name');
+assert.ok(foodSearch.displayLabel(lime).includes(lime.name));

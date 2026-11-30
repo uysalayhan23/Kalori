@@ -332,6 +332,12 @@
       const data=parsed(source,'kalori_food_library_v1');
       if(data===null)continue;
       if(!Array.isArray(data)){if(strict)throw Error('Legacy foods invalid');continue;}
+      // A page carries one COMPLETE personal-food library. Checking items
+      // separately cannot detect duplicate IDs inside that source; quietly
+      // deduplicating or assigning a new ID would certify malformed v3 data
+      // as a successful, irreversible Android origin migration.
+      if(strict&&(typeof root.KaloriFullBackup?.validFoods!=='function'||
+        !root.KaloriFullBackup.validFoods(data)))throw Error('Legacy foods incompatible with v3');
       const revisions=new Set();
       foundFoods=true;
       for(const item of data){
@@ -339,11 +345,6 @@
           if(strict)throw Error('Legacy food item invalid');
           continue;
         }
-        // The Android entry page has already loaded the v3 validator. Reuse
-        // its exact constraints; otherwise migration may succeed but the next
-        // complete personal backup would fail on an imported food.
-        if(strict&&(typeof root.KaloriFullBackup?.validFoods!=='function'||
-          !root.KaloriFullBackup.validFoods([item])))throw Error('Legacy food incompatible with v3');
         const revision=legacyRevision(item);
         revisions.add(revision);
         const known=foodRevisions.get(item.id);

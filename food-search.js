@@ -39,6 +39,7 @@
     'Tangerines, (mandarin oranges), raw':'Çiğ mandalina',
     'Grapefruit, raw':'Çiğ greyfurt',
     'Blueberries, raw':'Çiğ yaban mersini',
+    'Lime, raw':'Çiğ misket limonu',
     'Fish, salmon, NFS':'Somon (hazırlama türü belirtilmemiş)',
     'Grapes, raw':'Çiğ üzüm',
     'Eggplant, raw':'Çiğ patlıcan',
@@ -274,6 +275,9 @@
     // A shipped FNDDS whole blueberry is distinct from flavoured beverages;
     // Turkish multiword name is only an alias, never inferred nutrition.
     'yaban mersini':'blueberries raw',
+    // Fresh whole lime is an existing FNDDS source fruit; its juice and
+    // lemon are distinct foods with different nutrition and portions.
+    'misket limonu':'lime raw',
     kiraz:'cherries raw',visne:'cherries sour red raw',
     'kuru kiraz':'cherries dried',
     'hindistan cevizi':'coconut fresh',

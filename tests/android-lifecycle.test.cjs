@@ -12,6 +12,12 @@ assert.match(java,/copyBackForwardList\(\)/,
  'restored HTTPS screen must not hide obsolete file-origin pages in Back history');
 assert.match(java,/getItemAtIndex\(/,
  'every restored history entry must be checked before accepting saved navigation');
+assert.match(java,/private boolean trustedBackTarget\(WebView browser\)/,
+ 'live Back navigation must separately validate its target after legacy capture');
+assert.match(java,/history\.getCurrentIndex\(\)/,
+ 'Back must validate the current history index before using a prior entry');
+assert.match(java,/if\(view\.canGoBack\(\) && trustedBackTarget\(view\)\)/,
+ 'Back must not bypass file-origin to HTTPS migration history protection');
 assert.match(java,/validRestoredHistory=view\.restoreState\(previous\)!=null/,
  'a saved WebView state is still attempted on normal recreation');
 assert.match(java,/catch\(RuntimeException error\)\{[\s\S]*?WebView navigation restore failed/,

@@ -183,7 +183,20 @@
   $('prevPage').addEventListener('click',()=>{if(page>0){page--;render();}});
   $('nextPage').addEventListener('click',()=>{page++;render();});
   $('print').addEventListener('click',()=>{
-    if(blocked)return;
+    // A browser can delay the restore marker's removal StorageEvent too.
+    // An explicit retry may safely re-read the now-completed history.
+    if(blocked){
+      if(restorePending())return;
+      reload();if(blocked)return;
+    }
+    const retryRecovery=()=>{
+      // A StorageEvent from the restoring tab can arrive after this click.
+      // Once the durable marker is observed, discard the stale edit note,
+      // temporary rows and any in-flight private srcdoc immediately.
+      retireBrowserReports();reset();reload();
+      feedback('Yedek geri yüklemesi tamamlanmadı. Ana ekranı açıp kurtarmayı tamamla, ardından PDF çıktısını tekrar dene.',true);
+    };
+    if(restorePending()){retryRecovery();return;}
     // srcdoc loads asynchronously. A double tap must not create two live
     // personal-health iframes and two independent browser print dialogs.
     if(browserPrintPending){feedback('PDF hazırlanıyor. Yazdırma ekranının açılmasını bekle.');return;}
@@ -193,7 +206,6 @@
       // its write-ahead recovery marker exists. Never export a partial PDF;
       // unlike unreadable storage this is retryable after home recovery.
       const recoveryPending=()=>localStorage.getItem('kalori_restore_pending_v1')!==null;
-      const retryRecovery=()=>feedback('Yedek geri yüklemesi tamamlanmadı. Ana ekranı açıp kurtarmayı tamamla, ardından PDF çıktısını tekrar dene.',true);
       if(recoveryPending()){retryRecovery();return;}
       // Keep the exact underlying health snapshot, not only its parsed rows.
       // A second tab may change the journal while a long PDF is formatted,
@@ -237,7 +249,7 @@
       // the final native handoff; do not export the superseded health data.
       try{
         if(localStorage.getItem('kalori_restore_pending_v1')!==null){
-          feedback('Yedek geri yüklemesi tamamlanmadı. Ana ekranı açıp kurtarmayı tamamla, ardından PDF çıktısını tekrar dene.',true);
+          retryRecovery();
           return;
         }
         if(localStorage.getItem(api.KEYS[kind])!==reportRaw){
@@ -294,7 +306,7 @@
         // tab's health edit may begin while the iframe is being prepared.
         // Never print an out-of-date sensitive health snapshot.
         if(localStorage.getItem('kalori_restore_pending_v1')!==null){
-          feedback('Yedek geri yüklemesi tamamlanmadı. Ana ekranı açıp kurtarmayı tamamla, ardından PDF çıktısını tekrar dene.',true);
+          retryRecovery();
           frame.remove();return;
         }
         if(localStorage.getItem(api.KEYS[kind])!==reportRaw){

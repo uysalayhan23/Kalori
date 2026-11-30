@@ -10,7 +10,7 @@ License: Open Food Facts ODbL; attribution/share-alike obligations apply.
 """
 import argparse,csv,json,re,sys,gzip,unicodedata,os,tempfile,math
 from decimal import Decimal, InvalidOperation
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 FIELDS=("code","product_name_tr","product_name","brands","stores","countries_tags",
@@ -66,8 +66,13 @@ def safe_source_timestamp(value):
     if re.fullmatch(r'[0-9]{1,11}',value):return True
     if not re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[T ][0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})?)?',value):return False
     try:
-        datetime.fromisoformat(value.replace('Z','+00:00'))
-        return True
+        stamp=datetime.fromisoformat(value.replace('Z','+00:00'))
+        offset=stamp.utcoffset()
+        # datetime accepts artificial offsets up to 23:59. These are not
+        # possible real-world source modification zones, yet would be
+        # republished as a credible OFF lastModified provenance timestamp.
+        # Keep valid ISO dates, UTC and historical timezone-less exports.
+        return offset is None or abs(offset)<=timedelta(hours=14)
     except ValueError:
         return False
 

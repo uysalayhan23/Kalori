@@ -20,6 +20,8 @@ import android.net.Uri;
 import android.webkit.ValueCallback;
 import android.webkit.WebView;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebBackForwardList;
+import android.webkit.WebHistoryItem;
 import android.widget.Toast;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -79,6 +81,8 @@ public final class ActivityBehaviorHarness {
    boolean throwOnPause=false,throwOnResume=false;
    boolean throwOnCanGoBack=false,throwOnGoBack=false,hasHistory=false;
    int backNavigations=0;
+   String[] backHistory;
+   int backCurrentIndex=0;
    boolean delayJavascript=false,throwOnGetUrl=false;
    ValueCallback<String> pendingJavascriptCallback;
    String pendingJavascriptResult;
@@ -135,9 +139,24 @@ public final class ActivityBehaviorHarness {
      if(throwOnCanGoBack)throw new IllegalStateException("WebView renderer died during back-history lookup");
      return hasHistory;
    }
+   @Override public WebBackForwardList copyBackForwardList(){
+     if(backHistory==null)return null;
+     return new WebBackForwardList(){
+       @Override public int getSize(){return backHistory.length;}
+       @Override public int getCurrentIndex(){return backCurrentIndex;}
+       @Override public WebHistoryItem getItemAtIndex(int index){
+         if(index<0||index>=backHistory.length)return null;
+         return new WebHistoryItem(){@Override public String getUrl(){return backHistory[index];}};
+       }
+     };
+   }
    @Override public void goBack(){
      if(throwOnGoBack)throw new IllegalStateException("WebView renderer died during back navigation");
      backNavigations++;
+     if(backHistory!=null && backCurrentIndex>0){
+       backCurrentIndex--;
+       lastUrl=backHistory[backCurrentIndex];
+     }
    }
  }
  static void runMigration(MainActivity activity,String method,ProbeWebView browser)throws Exception{
@@ -375,6 +394,11 @@ public final class ActivityBehaviorHarness {
      "renderer failure while checking WebView back history must use native Back safely");
    backBrowser.throwOnCanGoBack=false;
    backBrowser.hasHistory=true;
+   backBrowser.lastUrl="https://appassets.androidplatform.net/assets/foods.html";
+   backBrowser.backHistory=new String[]{
+     "https://appassets.androidplatform.net/assets/index.html",
+     "https://appassets.androidplatform.net/assets/foods.html"};
+   backBrowser.backCurrentIndex=1;
    backBrowser.throwOnGoBack=true;
    backActivity.onBackPressed();
    check(android.app.Activity.backFallbacks==beforeFallbacks+2 &&
@@ -389,6 +413,61 @@ public final class ActivityBehaviorHarness {
    backActivity.onBackPressed();
    check(android.app.Activity.backFallbacks==beforeFallbacks+3,
      "empty WebView history should preserve native Back fallback");
+   // After six legacy file-origin snapshots have been durably captured, but
+   // before HTTPS restoration has completed, the same live WebView can still
+   // have old file:// entries behind the new HTTPS page. Back can traverse
+   // history without shouldOverrideUrlLoading, reopening stale personal data.
+   CheckActivity capturedBack=new CheckActivity();
+   ProbeWebView capturedBackBrowser=new ProbeWebView(capturedBack);
+   MigrationPrefs capturedBackPrefs=new MigrationPrefs();
+   capturedBackPrefs.captureComplete=true;
+   set(capturedBack,"migrationPrefs",capturedBackPrefs);
+   set(capturedBack,"view",capturedBackBrowser);
+   set(capturedBack,"legacyNavigationAllowed",false);
+   capturedBackBrowser.hasHistory=true;
+   capturedBackBrowser.lastUrl="https://appassets.androidplatform.net/assets/foods.html";
+   capturedBackBrowser.backHistory=new String[]{
+     "file:///android_asset/index.html", "https://appassets.androidplatform.net/assets/foods.html"};
+   capturedBackBrowser.backCurrentIndex=1;
+   int beforeCapturedFallbacks=android.app.Activity.backFallbacks;
+   capturedBack.onBackPressed();
+   check(capturedBackBrowser.backNavigations==0 &&
+     android.app.Activity.backFallbacks==beforeCapturedFallbacks+1 && capturedBackPrefs.commits==0,
+     "Back must never reopen a stale file-origin diary after capture completes");
+   capturedBackBrowser.backHistory=new String[]{
+     "file:///android_asset/profile.html",
+     "https://appassets.androidplatform.net/assets/index.html",
+     "https://appassets.androidplatform.net/assets/foods.html"};
+   capturedBackBrowser.backCurrentIndex=2;
+   capturedBack.onBackPressed();
+   check(capturedBackBrowser.backNavigations==1 && capturedBackBrowser.backCurrentIndex==1,
+     "Back may return between HTTPS pages even if older file pages remain deeper in history");
+   capturedBack.onBackPressed();
+   check(capturedBackBrowser.backNavigations==1 &&
+     android.app.Activity.backFallbacks==beforeCapturedFallbacks+2,
+     "subsequent Back must stop exactly before the stale file-origin entry");
+   capturedBackBrowser.backHistory=new String[]{
+     "https://appassets.androidplatform.net/assets/index.html",
+     "https://appassets.androidplatform.net/assets/foods.html"};
+   capturedBackBrowser.lastUrl="https://appassets.androidplatform.net/assets/foods.html";
+   capturedBackBrowser.backCurrentIndex=1;
+   capturedBack.onBackPressed();
+   check(capturedBackBrowser.backNavigations==2 &&
+     android.app.Activity.backFallbacks==beforeCapturedFallbacks+2,
+     "HTTPS-only Back remains usable without altering migration markers");
+   capturedBackBrowser.lastUrl="https://appassets.androidplatform.net/assets/foods.html";
+   capturedBackBrowser.backCurrentIndex=1;
+   capturedBackBrowser.backHistory=new String[]{
+     "https://example.org/external", "https://appassets.androidplatform.net/assets/foods.html"};
+   capturedBack.onBackPressed();
+   check(capturedBackBrowser.backNavigations==2 &&
+     android.app.Activity.backFallbacks==beforeCapturedFallbacks+3,
+     "Back must not open an unrelated HTTPS origin inside the private diary WebView");
+   capturedBackBrowser.backHistory=null;
+   capturedBack.onBackPressed();
+   check(capturedBackBrowser.backNavigations==2 &&
+     android.app.Activity.backFallbacks==beforeCapturedFallbacks+4 && capturedBackPrefs.commits==0,
+     "missing WebView history evidence must fail closed without touching personal records");
    // Android may recreate an Activity using WebView navigation history saved
    // while a legacy file:// page was still open. Migration may meanwhile
    // finish on disk, so blindly restoring that stale file-origin history

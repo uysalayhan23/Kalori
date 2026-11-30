@@ -59,6 +59,41 @@ function screen(kind,options={}){
   assert.equal(s.storage.getItem(api.KEYS.bp),raw,'resuming the UI must not rewrite health values');
 }
 {
+  // Cross-tab StorageEvent delivery can lag behind a durable restore marker.
+  // An explicit PDF tap must not leave the superseded private edit note and
+  // rows visible once that same tap has detected the pending transaction.
+  const s=screen('bp');
+  s.get('day').value='2026-11-30';s.get('time').value='08:15';
+  s.get('sys').value='120';s.get('dia').value='80';
+  s.get('note').value='Gizli eski hasta notu';s.submit();
+  s.get('records').children[0].children[1].children[0].dispatch('click');
+  assert.equal(s.get('note').value,'Gizli eski hasta notu');
+  const original=s.storage.getItem(api.KEYS.bp),marker='kalori_restore_pending_v1';
+  s.storage.setItem(marker,'{"phase":"restoring"}');
+  s.click('print'); // event not delivered yet
+  assert.equal(s.get('note').value,'','PDF tap detecting restore must hide stale private edit note');
+  assert.equal(s.get('records').children.length,0,'PDF tap detecting restore must hide transitional records');
+  assert.equal(s.get('print').disabled,true,'restore-detected screen must disable PDF until recovery');
+  assert.equal(s.storage.getItem(api.KEYS.bp),original,'privacy cleanup must not alter health bytes');
+  s.storage.removeItem(marker);s.window.dispatch('storage',{key:marker});
+  assert.equal(s.get('records').children.length,1,'confirmed recovery reopens original health history');
+}
+{
+  // Pending browser srcdoc contains the complete sensitive report; a user
+  // retrying PDF after restore starts must retire it even if StorageEvent is
+  // still queued and the original iframe has not fired onload.
+  const s=screen('period',{browserPrint:true});
+  s.get('start').value='2026-11-01';s.get('end').value='2026-11-04';
+  s.get('note').value='Eski hassas adet notu';s.submit();
+  s.click('print');const frame=s.frames[0];
+  assert.match(frame.srcdoc,/Eski hassas adet notu/);
+  s.storage.setItem('kalori_restore_pending_v1','{"phase":"restoring"}');
+  s.click('print'); // no storage event yet
+  assert.equal(frame.removed,true,'observed restore must retire pending private srcdoc on PDF tap');
+  frame.onload();assert.equal(s.browserPrinted.length,0,'cancelled report cannot print after its delayed load');
+  assert.equal(s.get('records').children.length,0,'observed restore must hide transitional period rows');
+}
+{
   const s=screen('period',{browserPrint:true});
   s.get('start').value='2026-11-20';s.get('end').value='2026-11-23';s.submit();
   s.click('print');

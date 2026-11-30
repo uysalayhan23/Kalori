@@ -68,6 +68,23 @@ public class MainActivity extends Activity {
         }
         return true;
     }
+    private boolean trustedBackTarget(WebView browser){
+        // Back navigates WebView's existing history; it need not pass through
+        // shouldOverrideUrlLoading(). Immediately after the sixth legacy
+        // capture, the new HTTPS page can still have old file:// entries
+        // underneath it until restore succeeds and clears that history.
+        if(legacyNavigationAllowed)return true;
+        WebBackForwardList history=browser.copyBackForwardList();
+        if(history==null)return false;
+        int index=history.getCurrentIndex();
+        if(index<1 || index>=history.getSize())return false;
+        WebHistoryItem current=history.getItemAtIndex(index);
+        WebHistoryItem previous=history.getItemAtIndex(index-1);
+        String url=browser.getUrl();
+        return current!=null && previous!=null && url!=null &&
+            url.startsWith(ASSET_ORIGIN) && url.equals(current.getUrl()) &&
+            previous.getUrl()!=null && previous.getUrl().startsWith(ASSET_ORIGIN);
+    }
     private void backupError(String message) {
         if(activityDestroyed)return;
         runOnUiThread(()->{
@@ -635,7 +652,7 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() {
         if(view!=null){
             try{
-                if(view.canGoBack()){
+                if(view.canGoBack() && trustedBackTarget(view)){
                     view.goBack();
                     return;
                 }
