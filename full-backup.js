@@ -339,6 +339,14 @@
     // replace it with ours and silently destroy its crash-recovery path.
     if(storage.getItem(TRANSACTION_KEY)!==null)
       throw Error('Concurrent restore pending; records protected');
+    // Live-section validation takes six independent storage reads. A different
+    // tab may save a meal after the initial snapshot but before this restore
+    // has written anything. If we install a marker using that stale snapshot,
+    // the first write guard then fails and recovery mistakes the newer meal
+    // for an unowned change, stranding every journal write behind our marker.
+    // Abort BEFORE creating a transaction when this pre-write race is visible.
+    if(!same(before,snapshot(storage),keys))
+      throw Error('Records changed during restore validation; records protected');
     const markerRaw=JSON.stringify(marker);
     try{storage.setItem(TRANSACTION_KEY,markerRaw)}
     catch(error){
@@ -353,7 +361,7 @@
       }
       throw error;
     }
-    let markerCleanupStarted=false;
+    let markerCleanupStarted=false,writeAttempted=false;
     try{
       for(const name of keys){
         // A second tab can replace our marker after the initial check. Never
@@ -362,6 +370,10 @@
         if(storage.getItem(TRANSACTION_KEY)!==markerRaw)
           throw Error('Concurrent restore took over the recovery marker');
         if(storage.getItem(KEYS[name])!==before[name])throw Error('Records changed during restore');
+        // Mark an ATTEMPT before setItem: it may persist a section and then
+        // throw. Only an operation that has not attempted ANY personal write
+        // may safely retire a stale marker without rolling anything back.
+        writeAttempted=true;
         storage.setItem(KEYS[name],serialized[name]);
       }
       if(storage.getItem(TRANSACTION_KEY)!==markerRaw)
@@ -388,6 +400,23 @@
       // treating a thrown call as "no writes applied" would discard the
       // marker and silently leave a mixed six-section restore behind.
       const currentMarker=storage.getItem(TRANSACTION_KEY);
+      if(!writeAttempted&&currentMarker===markerRaw){
+        // Another tab may have written after we installed our marker but
+        // before our FIRST section write. We have touched no personal data;
+        // rolling back from a stale snapshot would erase the newer record,
+        // and retaining our marker would block every later write. Retire
+        // only this transaction's marker, then report the stale restore.
+        if(storage.getItem(TRANSACTION_KEY)!==markerRaw)
+          throw Error('Concurrent restore marker changed; foreign recovery protected');
+        try{storage.removeItem(TRANSACTION_KEY)}
+        catch(cleanup){
+          if(storage.getItem(TRANSACTION_KEY)!==null)
+            throw Error('Stale restore marker cleanup is pending: '+cleanup.message);
+        }
+        if(storage.getItem(TRANSACTION_KEY)!==null)
+          throw Error('Stale restore marker cleanup did not persist');
+        throw error;
+      }
       if(currentMarker!==markerRaw){
         // removeItem can DELETE our fully written marker and only then throw.
         // The operation is already committed, and a false failure would

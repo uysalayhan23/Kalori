@@ -123,6 +123,35 @@ const familiarSources=[
 ];
 require('../usda-foods.js');
 const official=globalThis.KaloriUSDAFoods.foods;
+// Everyday Turkish seed/nut searches are absent even though the ORIGINAL
+// USDA archive already contains exact generic, salted, unsalted and boiled
+// products. Distinct preparation/source energy and measured gram portions
+// must survive; do not invent an unspecified Turkish package or recipe.
+for(const [query,id,name,kcal] of [
+  ['kabak çekirdeği','usda-2707579','Pumpkin seeds, NFS',574],
+  ['tuzlu kabak çekirdeği','usda-2707580','Pumpkin seeds, salted',567],
+  ['tuzsuz kabak çekirdeği','usda-2707581','Pumpkin seeds, unsalted',574],
+  ['yer fıstığı','usda-2707512','Peanuts, NFS',587],
+  ['haşlanmış yer fıstığı','usda-2707513','Peanuts, boiled',318],
+  ['tuzlu kavrulmuş yer fıstığı','usda-2707515','Peanuts, roasted, salted',599],
+  ['tuzsuz kavrulmuş yer fıstığı','usda-2707516','Peanuts, roasted, unsalted',599],
+  ['susam','usda-2707586','Sesame seeds',631],
+  ['chia tohumu','usda-2707590','Chia seeds',486],
+  ['keten tohumu','usda-169414','Seeds, flaxseed',534]
+]){
+  const result=api.search(official,query,1)[0];
+  assert.equal(result?.id,id,`${query}: identify the existing source seed/nut and preparation`);
+  assert.equal(result.name,name,`${query}: original English source name unchanged`);
+  assert.equal(result.kcal,kcal,`${query}: exact USDA kcal/100g, never guessed`);
+  assert.match(result.source,/^USDA (FNDDS|SR Legacy) /);
+  assert.ok(result.portions.some(p=>Number.isFinite(p.grams)&&p.grams>0&&p.label!=='Quantity not specified'),
+    `${query}: preserve a labelled source gram portion`);
+  assert.ok(api.displayLabel(result).includes(name),`${query}: retain original English source in Turkish display`);
+}
+assert.equal(api.search(official,'1 avuç tuzsuz kabak çekirdeği',1)[0]?.id,'usda-2707581',
+  'portion text must filter, not fabricate a handful gram equivalent');
+assert.equal(api.search(official,'Flaxseed oil',1)[0]?.id,'usda-2710185',
+  'the distinct sourced flaxseed oil must remain searchable');
 // Kestane, Antep fıstığı and ay çekirdeği are familiar Turkish food searches,
 // yet the shipped USDA data already has distinct measured generic/salted
 // records. Do not substitute an unspecified seed for a salt-qualified one.

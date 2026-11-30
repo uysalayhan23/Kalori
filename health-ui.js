@@ -233,6 +233,19 @@
     let frameSettled=false;
     frame.onload=()=>{
       if(frameSettled)return;
+      // appendChild() first creates about:blank. Its initial load may arrive
+      // before srcdoc has navigated to the actual printable report. Printing
+      // it produces an empty PDF and settles the request before the real
+      // health record arrives. Keep the request pending for that first load.
+      let loadedUrl;
+      try{loadedUrl=frame.contentDocument?.URL;}
+      catch(error){loadedUrl=null;}
+      if(loadedUrl==='about:blank')return;
+      if(loadedUrl!=='about:srcdoc'){
+        frameSettled=true;browserPrintPending=false;
+        feedback('PDF raporu güvenli olarak açılamadı. Kayıtlar korunuyor; tekrar deneyebilirsin.',true);
+        frame.remove();return;
+      }
       frameSettled=true;
       browserPrintPending=false;
       try{

@@ -28,6 +28,45 @@ def read_catalog(path):
     return json.loads(path.read_text(encoding="utf-8").split(PREFIX,1)[1].strip().removesuffix(";"))
 
 class ImportIntegrationTests(unittest.TestCase):
+    def test_off_visible_source_labels_reject_direction_overrides_and_controls(self):
+        """A hidden bidi override can visually forge a market or label claim.
+
+        A community-supplied product name, brand, package amount or timestamp
+        must not be rendered with invisible display-order controls as if it
+        were an ordinary, faithfully attributed OFF source field.
+        """
+        base={"code":"8691234567890","product_name_tr":"Sentetik ürün",
+              "brands":"Örnek", "countries_tags":"en:turkey",
+              "energy-kcal_100g":"130", "quantity":"45 g",
+              "last_modified_datetime":"2024-01-01"}
+        for column,unsafe in (
+            ("product_name_tr", "Yoğurt\u202eBİM stokta"),
+            ("product_name_tr", "\rSentetik ürün"),
+            ("brands", "Örnek\u2066Market"),
+            ("brands", "Örnek,İkinci\u202eBİM"),
+            ("quantity", "45 g\x00stokta"),
+            ("last_modified_datetime", "2024-01-01\rdoğrulandı"),
+            ("stores", "\tBİM"),
+        ):
+            with self.subTest(column=column):
+                self.assertIsNone(row_to_product({**base,column:unsafe}),
+                    "Invisible source-control characters must not spoof %s"%column)
+
+    def test_historic_off_visible_source_controls_do_not_republish(self):
+        """A forged old source label remains available for manual review."""
+        with tempfile.TemporaryDirectory() as tmp:
+            target=Path(tmp)/"packaged-foods.js"
+            original=historic_product("96385074","Geçmiş sentetik ürün",210)
+            original["brand"]="Örnek\u202eBİM stokta"
+            existing_catalog(target,[original])
+            before=target.read_bytes()
+            proc=subprocess.run([sys.executable,str(IMPORT),"--input",str(FIXTURE),
+                                 "--output",str(target)],capture_output=True,text=True)
+            self.assertNotEqual(proc.returncode,0,
+                "Bidi-spoofed historical OFF branding must not be ratified")
+            self.assertEqual(target.read_bytes(),before,
+                "Damaged historic source bytes must remain available for review")
+
     def test_new_off_source_fields_must_never_be_silently_truncated(self):
         """A clipped label/name can change community-supplied product facts.
 

@@ -156,6 +156,63 @@ assert.equal(restored.restoredKeys.length,6);
 assert.deepEqual(bytes(destination),bytes(source),'all records, edits and deletion markers restored');
 assert.equal(destination.getItem(backup.TRANSACTION_KEY),null);
 
+// Before creating the write-ahead marker, restore validates six live
+// sections. A second tab can add a meal while the last plan section is read,
+// after the initial snapshot but before this restore has written ANY data.
+// Installing a stale marker now makes recoverPending see a legitimate newer
+// meal as a conflict and leave a permanent restore-pending lock. Fail before
+// opening a transaction; preserve the newly recorded meal and all sections.
+const changedWhileValidating=storage(second);
+const mealDuringValidation=JSON.stringify({entries:[{id:'validation-meal',
+  day:'2026-11-30',food:'Diğer sekmenin yeni öğünü',kcal:142}],water:{}});
+let planValidationReads=0,mealInjectedDuringValidation=false;
+const validationRaceStorage={
+  getItem(key){
+    const original=changedWhileValidating.getItem(key);
+    if(key===backup.KEYS.plans&&++planValidationReads===2){
+      changedWhileValidating.setItem(journal.KEY,mealDuringValidation);
+      mealInjectedDuringValidation=true;
+    }
+    return original;
+  },
+  setItem:(key,value)=>changedWhileValidating.setItem(key,value),
+  removeItem:key=>changedWhileValidating.removeItem(key)
+};
+assert.throws(()=>backup.restore(validationRaceStorage,saved),/changed|pending|conflict|concurrent/i,
+  'a newer meal saved during restore validation must abort the stale restore');
+assert.equal(mealInjectedDuringValidation,true,'the test must race after the initial snapshot');
+assert.equal(changedWhileValidating.getItem(journal.KEY),mealDuringValidation,
+  'the newer meal must never be overwritten by the stale restore');
+assert.equal(changedWhileValidating.getItem(backup.TRANSACTION_KEY),null,
+  'a restore that has not touched any user section must not strand a pending marker');
+for(const name of Object.keys(backup.KEYS).filter(name=>name!=='journal'))
+  assert.equal(changedWhileValidating.getItem(backup.KEYS[name]),JSON.stringify(second[name]),
+    'untouched '+name+' records must remain byte-identical after validation race');
+
+// A write may land in the tiny gap AFTER our marker is persisted but BEFORE
+// the very first section write check. This restore has not touched a personal
+// section, so it must retire its own stale marker instead of leaving all
+// future journal writes blocked behind a recovery that cannot be performed.
+const changedAtMarker=storage(second);
+const markerRaceStore={
+  getItem:key=>changedAtMarker.getItem(key),
+  setItem(key,value){
+    changedAtMarker.setItem(key,value);
+    if(key===backup.TRANSACTION_KEY)
+      changedAtMarker.setItem(journal.KEY,mealDuringValidation);
+  },
+  removeItem:key=>changedAtMarker.removeItem(key)
+};
+assert.throws(()=>backup.restore(markerRaceStore,saved),/changed|pending|conflict|concurrent/i,
+  'a newer meal inserted after marker creation must abort the stale restore');
+assert.equal(changedAtMarker.getItem(journal.KEY),mealDuringValidation,
+  'a post-marker competing meal must never be overwritten');
+assert.equal(changedAtMarker.getItem(backup.TRANSACTION_KEY),null,
+  'before the first section write a stale restore must release only its own marker');
+for(const name of Object.keys(backup.KEYS).filter(name=>name!=='journal'))
+  assert.equal(changedAtMarker.getItem(backup.KEYS[name]),JSON.stringify(second[name]),
+    'a post-marker aborted restore must preserve untouched '+name+' bytes');
+
 // An adapter can really delete the completed marker and then throw while
 // notifying the caller. All six restored sections are already committed and
 // its own marker is gone. Calling this a failed restore sends users into a

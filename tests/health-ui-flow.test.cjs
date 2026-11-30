@@ -14,6 +14,7 @@ function screen(kind,options={}){
       replaceChildren(...children){this.children=children;},
       append(...children){this.children.push(...children);},appendChild(child){this.children.push(child);},
       setAttribute(name,value){this.attributes[name]=value;},scrollIntoView(){},focus(){document.activeElement=this;},remove(){this.removed=true;},
+      contentDocument:{URL:'about:srcdoc'},
       contentWindow:{focus(){},print(){browserPrinted.push(tag);}},
       reset(){for(const node of nodes.values())if(node!==this&&node.value!==undefined)node.value='';}
     };
@@ -47,6 +48,45 @@ function screen(kind,options={}){
   s.frames[0].onload();
   assert.equal(s.browserPrinted.length,1,
     'a duplicate iframe load must not open a second personal health PDF print dialog');
+}
+{
+  // Appending an iframe creates its initial about:blank document before its
+  // srcdoc report is ready. Some browsers can deliver the old load first.
+  // Printing that document loses the real health PDF and can prematurely
+  // release the double-tap guard. Only about:srcdoc may print.
+  const s=screen('bp',{browserPrint:true});
+  s.get('day').value='2026-11-29';s.get('time').value='11:00';
+  s.get('sys').value='120';s.get('dia').value='80';s.submit();
+  s.click('print');
+  assert.equal(s.frames.length,1);
+  const frame=s.frames[0];
+  frame.contentDocument.URL='about:blank';
+  frame.onload();
+  assert.equal(s.browserPrinted.length,0,
+    'the preliminary about:blank load must not print an empty health PDF');
+  s.click('print');
+  assert.equal(s.frames.length,1,
+    'the blank load must not release the pending-report lock');
+  frame.contentDocument.URL='about:srcdoc';
+  frame.onload();
+  assert.equal(s.browserPrinted.length,1,
+    'only the completed srcdoc report is printable');
+}
+{
+  // Unexpected iframe navigation should not turn into a personal-health PDF
+  // print request. The denied frame must release the lock for a new action.
+  const s=screen('period',{browserPrint:true});
+  s.get('start').value='2026-11-20';s.get('end').value='2026-11-23';s.submit();
+  s.click('print');
+  const frame=s.frames[0];
+  frame.contentDocument.URL='https://unexpected.example/report';
+  frame.onload();
+  assert.equal(s.browserPrinted.length,0,
+    'a navigated foreign document must never print as the current health report');
+  assert.equal(frame.removed,true,'unexpected frame must be retired');
+  s.click('print');
+  assert.equal(s.frames.length,2,
+    'a cancelled unsafe frame must not permanently lock health PDF export');
 }
 {
   // Browser srcdoc loads asynchronously. Rapidly tapping PDF twice before

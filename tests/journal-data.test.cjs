@@ -236,6 +236,29 @@ const identicalWaterSnapshots={...origins,'index.html':{[journal.KEY]:waterOrigi
  'history.html':{[journal.KEY]:waterOrigin([250,500])}};
 assert.deepEqual(JSON.parse(journal.mergeLegacySnapshots(identicalWaterSnapshots,{strict:true})[journal.KEY]).waterServings[day],
  [250,500],'identical measured-water logs still deduplicate safely');
+// undoWater removes the entire day key when the very last measured serving
+// is removed. Unlike a shorter prefix, there may now be NO same-day key to
+// compare. A complete second waterServings:{} snapshot can represent that
+// deliberate deletion; selecting the nonempty copy resurrects the 250 ml.
+const deletedLastWaterSnapshot={...origins,
+ 'index.html':{[journal.KEY]:waterOrigin([250])},
+ 'history.html':{[journal.KEY]:JSON.stringify({entries:[],water:{},waterServings:{}})}};
+const deletedLastWaterOriginal=JSON.stringify(deletedLastWaterSnapshot);
+assert.throws(()=>journal.mergeLegacySnapshots(deletedLastWaterSnapshot,{strict:true}),
+ /water.*conflict|conflict.*water/i,
+ 'an explicit empty measured-water history may be a deliberate last-serving undo, not proof of 250 ml');
+assert.equal(JSON.stringify(deletedLastWaterSnapshot),deletedLastWaterOriginal,
+ 'a last-serving undo conflict must preserve both legacy file-origin snapshots exactly');
+const preMeasuredJournalSnapshot={...origins,
+ 'index.html':{[journal.KEY]:JSON.stringify({entries:[],water:{}})},
+ 'history.html':{[journal.KEY]:waterOrigin([250])}};
+assert.deepEqual(JSON.parse(journal.mergeLegacySnapshots(preMeasuredJournalSnapshot,{strict:true})[journal.KEY]).waterServings[day],
+ [250],'a truly older journal that lacks the measured-water field is not an explicit deletion');
+const identicalEmptyWaterSnapshots={...origins,
+ 'index.html':{[journal.KEY]:JSON.stringify({entries:[],water:{},waterServings:{}})},
+ 'history.html':{[journal.KEY]:JSON.stringify({entries:[],water:{},waterServings:{}})}};
+assert.deepEqual(JSON.parse(journal.mergeLegacySnapshots(identicalEmptyWaterSnapshots,{strict:true})[journal.KEY]).waterServings,
+ undefined,'two identical explicitly empty measured-water logs must merge without inventing any ml');
 const conflictingWaterSnapshots={...origins,'index.html':{[journal.KEY]:waterOrigin([250,500])},
  'history.html':{[journal.KEY]:waterOrigin([250,750])}};
 const unchangedWaterSources=JSON.stringify(conflictingWaterSnapshots);

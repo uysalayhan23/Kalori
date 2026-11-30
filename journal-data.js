@@ -180,6 +180,7 @@
     const seenIds=new Set();
     const legacyRevisions=new Map();
     const legacyGlassCounts=new Map();
+    let measuredWaterRevision=null;
     let migrationSuffix=0;
     let journalMetadata=null;
     for(const source of originals){
@@ -240,6 +241,18 @@
           throw Error('Legacy unknown-volume water conflict: '+day);
         legacyGlassCounts.set(day,count);
         journal.water[day]=Math.max(journal.water[day]||0,count);
+      }
+      // undoWater() removes a day's key when its final measured serving is
+      // undone. A second complete waterServings:{} snapshot can therefore
+      // mean an intentional deletion, not an older origin lacking a log.
+      // Compare the entire explicit log across origins in strict migration;
+      // checking only dates present in BOTH copies would resurrect that 250 ml.
+      // The field itself may be absent from truly older journal versions.
+      if(strict&&data.waterServings!==undefined){
+        const revision=legacyRevision(data.waterServings);
+        if(measuredWaterRevision!==null&&measuredWaterRevision!==revision)
+          throw Error('Legacy measured water conflict between page origins');
+        measuredWaterRevision=revision;
       }
       // Copies of the same legacy origin may duplicate the same serving log.
       // A shorter prefix is NOT necessarily stale: undoWater() deletes the

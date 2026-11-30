@@ -488,12 +488,21 @@ public class MainActivity extends Activity {
         super.onSaveInstanceState(outState);
     }
     @Override protected void onPause() {
-        if(view!=null)view.onPause();
+        // Android may background an Activity after the WebView renderer has
+        // already detached. Navigation state is disposable; a renderer error
+        // must not abort Activity lifecycle or touch durable user records.
+        if(view!=null){
+            try{view.onPause();}
+            catch(RuntimeException error){android.util.Log.e("Kalori","WebView pause failed",error);}
+        }
         super.onPause();
     }
     @Override protected void onResume() {
         super.onResume();
-        if(view!=null)view.onResume();
+        if(view!=null){
+            try{view.onResume();}
+            catch(RuntimeException error){android.util.Log.e("Kalori","WebView resume failed",error);}
+        }
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);

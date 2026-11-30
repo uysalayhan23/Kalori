@@ -1,5 +1,5 @@
 /* Offline app shell only: never cache API responses or private diary data. */
-const VERSION="kalori-static-v60";
+const VERSION="kalori-static-v61";
 const SHELL=["./","./index.html","./foods.html","./meal-builder.html","./profile.html","./barcode.html","./history.html","./tracking.html","./blood-pressure.html","./period-tracker.html","./health-records.js","./health-ui.js","./food-search.js","./food-discovery.js","./food-catalog.js","./packaged-foods.js","./usda-foods.js","./usda-nutrients.json","./food-nutrition-ui.js","./food-quality.js","./journal-data.js","./full-backup.js","./kalori-ui.css","./kalori-nav.js","./apple-touch-icon.png","./icon-192.png","./icon-512.png","./manifest.webmanifest"];
 function trustedShellMime(url,response){
   // A 200 login/error document can be served at the exact same URL as a JS,
@@ -40,7 +40,10 @@ self.addEventListener("activate",event=>{
   event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>{
     if(!key.startsWith(prefix))return false;
     const suffix=key.slice(prefix.length);
-    return /^\d+$/.test(suffix)&&Number(suffix)<currentVersion;
+    // Only canonical Kalori version keys are ours. `v00059` is not `v59`:
+    // deleting an arbitrary origin cache merely because Number() normalizes
+    // its suffix could remove another app's offline data.
+    return /^[1-9]\d*$/.test(suffix)&&Number(suffix)<currentVersion;
   }).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));
 });
 self.addEventListener("fetch",event=>{

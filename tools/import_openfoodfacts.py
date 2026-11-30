@@ -23,6 +23,16 @@ MARKET_PATTERN = (
     ("Anpa Gross", r"anpa gross(?: market(?:ler(?:i)?)?)?"),
 )
 
+# Community fields are shown to people as source-attributed package labels.
+# Invisible bidirectional overrides/isolates or control bytes can visually
+# reverse a retailer, quantity or nutrient disclaimer without changing the
+# underlying string. Reject such source text; never rewrite or strip it into
+# a seemingly faithful OFF label. Normal Turkish/Arabic letters remain valid.
+SOURCE_LABEL_CONTROLS=re.compile(r'[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]')
+
+def safe_source_label(value):
+    return isinstance(value,str) and SOURCE_LABEL_CONTROLS.search(value) is None
+
 def reported_market_tags(stores):
     """Classify *reported* shops, never infer current stock or stores from brands.
 
@@ -77,7 +87,7 @@ def valid_existing_product(entry):
     if entry.get('id')!='off-'+barcode or entry.get('source')!='Open Food Facts':return False
     if entry.get('sourceReference')!='https://world.openfoodfacts.org/product/'+barcode:return False
     if entry.get('verification')!='community_reported' or entry.get('store')!='':return False
-    if (not isinstance(entry.get('name'),str) or not entry['name'].strip()
+    if (not safe_source_label(entry.get('name')) or not entry['name'].strip()
             or len(entry['name'])>160):return False
     # OFF category is a fixed, neutral UI grouping, not evidence of current
     # retailer availability. A damaged historical entry must not smuggle in
@@ -92,7 +102,7 @@ def valid_existing_product(entry):
     for field,maximum in (('brand',90),('quantity',80),('lastModified',30)):
         if field in entry:
             value=entry[field]
-            if not isinstance(value,str) or len(value)>maximum:return False
+            if not safe_source_label(value) or len(value)>maximum:return False
     def measured(value,maximum):
         return type(value) in (int,float) and math.isfinite(value) and 0<=value<=maximum
     if not measured(entry.get('kcal'),900):return False
@@ -107,7 +117,7 @@ def valid_existing_product(entry):
     # A historic catalog must not re-ratify a market token that exists only
     # after clipping unbounded raw source text. Fresh TSV/API paths already
     # write at most 200 complete characters; invalid older data stays intact.
-    if not isinstance(stores,str) or len(stores)>200:return False
+    if not safe_source_label(stores) or len(stores)>200:return False
     if not isinstance(entry.get('reportedMarketTags'),list) or not all(
             isinstance(tag,str) for tag in entry['reportedMarketTags']):return False
     # Market filter tags are derived only from the raw historic OFF stores
@@ -151,9 +161,20 @@ def reported_in_turkey(row):
 def row_to_product(row):
     if not reported_in_turkey(row):return None
     barcode=(row.get("code") or "").strip()
-    name=((row.get("product_name_tr") or "").strip() or
-          (row.get("product_name") or "").strip())
-    if not valid_gtin(barcode) or not name:return None
+    # Validate complete raw source fields BEFORE strip()/split() hide controls
+    # in leading whitespace or in secondary brand tokens. Otherwise the
+    # published shorter prefix can look like trustworthy source evidence.
+    name_tr=row.get("product_name_tr") or ""
+    name_original=row.get("product_name") or ""
+    raw_brand=row.get("brands") or ""
+    raw_stores=row.get("stores") or ""
+    quantity=row.get("quantity") or ""
+    modified=row.get("last_modified_datetime") or ""
+    if not all(safe_source_label(value) for value in
+               (name_tr,name_original,raw_brand,raw_stores,quantity,modified)):
+        return None
+    name=name_tr.strip() or name_original.strip()
+    if not valid_gtin(barcode) or not name or not safe_source_label(name):return None
     # OFF community fields are source evidence. Character clipping would
     # manufacture a new product name, brand, quantity or update timestamp
     # while presenting the truncated prefix as if it had been reported.
@@ -186,15 +207,14 @@ def row_to_product(row):
     # OFF uses energy-kcal_100g even for drinks; leave liquid quantity interpretation unresolved.
     # Preserve serving-basis flag so the UI can avoid claiming gram equivalence.
     # Nutrient basis must be inspected against the package before claiming exact matching.
-    brand=(row.get("brands") or "").split(",")[0].strip()
-    quantity=(row.get("quantity") or "")
-    modified=(row.get("last_modified_datetime") or "")
-    if len(brand)>90 or len(quantity)>80 or len(modified)>30:return None
+    brand=raw_brand.split(",")[0].strip()
+    if (len(brand)>90 or len(quantity)>80 or len(modified)>30
+            or not all(safe_source_label(value) for value in (brand,quantity,modified))):return None
     # OFF sometimes mistakenly puts the package quantity in the brands field.
     # Never promote such quantities as a manufacturer/brand label.
     if re.fullmatch(r"\d+(?:[.,]\d+)?\s*(?:g|gr|kg|l|ml)\.?",brand,re.IGNORECASE):
         brand=""
-    stores=bounded_reported_stores((row.get("stores") or "").strip())
+    stores=bounded_reported_stores(raw_stores.strip())
     # 'stores' is crowdsourced historical metadata, NOT verified current availability.
     return {"id":"off-"+barcode,"barcode":barcode,"name":name,
             "brand":brand,"store":"","reportedStores":stores,

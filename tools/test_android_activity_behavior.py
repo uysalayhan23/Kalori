@@ -76,6 +76,8 @@ public final class ActivityBehaviorHarness {
    int navigations=0,reloads=0,clears=0;
    boolean throwOnEvaluate=false;
    boolean throwOnStopLoading=false,throwOnRemoveBridge=false,throwOnDestroy=false;
+   boolean throwOnPause=false,throwOnResume=false;
+   int pauses=0,resumes=0;
    int removeBridgeCalls=0,destroyCalls=0;
    String lastUrl,divertDuringCapture,divertDuringRestore;
    Runnable beforeCaptureCallback;
@@ -104,6 +106,14 @@ public final class ActivityBehaviorHarness {
      destroyCalls++;
      if(throwOnDestroy)throw new IllegalStateException("WebView teardown failed");
    }
+   @Override public void onPause(){
+     pauses++;
+     if(throwOnPause)throw new IllegalStateException("WebView renderer died during backgrounding");
+   }
+   @Override public void onResume(){
+     resumes++;
+     if(throwOnResume)throw new IllegalStateException("WebView renderer died during foregrounding");
+   }
  }
  static void runMigration(MainActivity activity,String method,ProbeWebView browser)throws Exception{
    Method m=MainActivity.class.getDeclaredMethod(method,WebView.class);
@@ -125,6 +135,8 @@ public final class ActivityBehaviorHarness {
    int launchedPickers=0;
    MigrationPrefs startupPrefs;
    public void preserve(android.os.Bundle target){onSaveInstanceState(target);}
+   public void pauseActivity(){onPause();}
+   public void resumeActivity(){onResume();}
    ByteArrayOutputStream contents=new ByteArrayOutputStream();
    public void handle(int request,int result,Intent intent){onActivityResult(request,result,intent);}
    @Override public void startActivityForResult(Intent intent,int request){
@@ -278,6 +290,27 @@ public final class ActivityBehaviorHarness {
    WebView.throwOnSave=false;
    check(rendererLostPrefs.commits==0 && rendererLostPrefs.migrationComplete,
      "failed WebView state save must not rewrite durable migration flags or personal records");
+   // Android may background/reopen the Activity after the renderer has
+   // disappeared. WebView.onPause/onResume can then throw before Activity's
+   // superclass lifecycle executes, taking the nutrition diary down with it.
+   CheckActivity interruptedLifecycle=new CheckActivity();
+   ProbeWebView detachedLifecycle=new ProbeWebView(interruptedLifecycle);
+   detachedLifecycle.throwOnPause=true;
+   detachedLifecycle.throwOnResume=true;
+   MigrationPrefs lifecyclePrefs=new MigrationPrefs();
+   lifecyclePrefs.migrationComplete=true;
+   set(interruptedLifecycle,"migrationPrefs",lifecyclePrefs);
+   set(interruptedLifecycle,"view",detachedLifecycle);
+   interruptedLifecycle.pauseActivity();
+   interruptedLifecycle.resumeActivity();
+   check(detachedLifecycle.pauses==1 && detachedLifecycle.resumes==1 && lifecyclePrefs.commits==0,
+     "dead renderer lifecycle must not crash Activity or alter durable migration/personal records");
+   detachedLifecycle.throwOnPause=false;
+   detachedLifecycle.throwOnResume=false;
+   interruptedLifecycle.pauseActivity();
+   interruptedLifecycle.resumeActivity();
+   check(detachedLifecycle.pauses==2 && detachedLifecycle.resumes==2,
+     "healthy resumed WebView must still receive future lifecycle calls");
    // Android may recreate an Activity using WebView navigation history saved
    // while a legacy file:// page was still open. Migration may meanwhile
    // finish on disk, so blindly restoring that stale file-origin history
