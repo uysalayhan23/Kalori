@@ -102,13 +102,33 @@
     let foundJournal=false;
     const journal={entries:[],water:{}};
     const seenIds=new Set();
+    const legacyRevisions=new Map();
+    let migrationSuffix=0;
     for(const source of originals){
       const data=parsed(source,KEY);
       if(!valid(data))continue;
       foundJournal=true;
       for(const entry of data.entries){
-        if(seenIds.has(entry.id)||journal.entries.length>=100000)continue;
-        seenIds.add(entry.id);journal.entries.push(entry);
+        // Identical page-origin snapshots are duplicates. Distinct edits may
+        // reuse the same legacy ID; keeping only the first silently loses a
+        // user's historical meal. Preserve each revision with a safe new ID.
+        // Object insertion order can differ between otherwise identical
+        // JSON snapshots. Compare normalized top-level record fields.
+        const revision=JSON.stringify(Object.keys(entry).sort().map(key=>[key,entry[key]]));
+        const known=legacyRevisions.get(entry.id);
+        if(known?.has(revision)||journal.entries.length>=100000)continue;
+        if(known)known.add(revision);
+        else legacyRevisions.set(entry.id,new Set([revision]));
+        let stored=entry;
+        if(seenIds.has(entry.id)){
+          let id;
+          do{
+            const suffix='~legacy-'+(++migrationSuffix);
+            id=entry.id.slice(0,160-suffix.length)+suffix;
+          }while(seenIds.has(id));
+          stored={...entry,id};
+        }
+        seenIds.add(stored.id);journal.entries.push(stored);
       }
       for(const [day,count] of Object.entries(data.water)){
         journal.water[day]=Math.max(journal.water[day]||0,count);
@@ -123,14 +143,28 @@
       }
     }
     if(foundJournal&&valid(journal))merged[KEY]=JSON.stringify(journal);
-    const foods=[];const foodIds=new Set();let foundFoods=false;
+    const foods=[];const foodIds=new Set(),foodRevisions=new Map();let foundFoods=false,foodMigrationSuffix=0;
     for(const source of [snapshots['foods.html'],snapshots['meal-builder.html'],...originals].filter(Boolean)){
       const data=parsed(source,'kalori_food_library_v1');
       if(!Array.isArray(data))continue;
       foundFoods=true;
       for(const item of data){
-        if(!item||typeof item.id!=='string'||foodIds.has(item.id)||typeof item.name!=='string'||!Number.isFinite(item.kcal)||foods.length>=20000)continue;
-        foodIds.add(item.id);foods.push(item);
+        if(!item||typeof item.id!=='string'||typeof item.name!=='string'||!Number.isFinite(item.kcal)||foods.length>=20000)continue;
+        const revision=JSON.stringify(Object.keys(item).sort().map(key=>[key,item[key]]));
+        const known=foodRevisions.get(item.id);
+        if(known?.has(revision))continue;
+        if(known)known.add(revision);
+        else foodRevisions.set(item.id,new Set([revision]));
+        let stored=item;
+        if(foodIds.has(item.id)){
+          let id;
+          do{
+            const suffix='~legacy-'+(++foodMigrationSuffix);
+            id=item.id.slice(0,200-suffix.length)+suffix;
+          }while(foodIds.has(id));
+          stored={...item,id};
+        }
+        foodIds.add(stored.id);foods.push(stored);
       }
     }
     if(foundFoods)merged.kalori_food_library_v1=JSON.stringify(foods);

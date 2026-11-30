@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'..','service-worker.js'),'utf8');
-assert.match(source,/kalori-static-v31/,'journal USDA localized labels must invalidate the previous offline shell');
+assert.match(source,/kalori-static-v32/,'lossless historical meal migrations must invalidate the previous offline journal script');
 const handlers={};
 const cache=new Map();
 const cacheAPI={

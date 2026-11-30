@@ -6,6 +6,8 @@ const root=path.resolve(__dirname,'..');
 const java=fs.readFileSync(path.join(root,'android/app/src/main/java/com/kalori/journal/MainActivity.java'),'utf8');
 const gradle=fs.readFileSync(path.join(root,'android/app/build.gradle.kts'),'utf8');
 const journal=require('../journal-data.js');
+require('../health-records.js');
+const backup=require('../full-backup.js');
 assert.match(java,/ASSET_ORIGIN = "https:\/\/appassets\.androidplatform\.net\/assets\/"/);
 assert.match(java,/LEGACY_ORIGIN = "file:\/\/\/android_asset\/"/);
 assert.match(java,/LEGACY_PAGES = \{/);
@@ -70,5 +72,67 @@ assert.deepEqual(JSON.parse(merged[journal.KEY]).waterServings['2026-11-29'],[25
 assert.equal(JSON.parse(merged.kalori_food_library_v1).length,2,'personal foods from distinct origins retained');
 assert.equal(JSON.parse(merged.kalori_profile_v1).nickname,'Ayhan');
 assert.ok(merged.kalori_daily_plans_v1);
+// A record could have been edited in one legacy file-origin while another
+// page still held its older copy under the same ID. The differing record must
+// not be silently discarded during the HTTPS-origin migration.
+const modified={...oldEntry,food:'Yumurta, güncellenmiş kayıt',portion:'80 g',kcal:124};
+const divergent=journal.mergeLegacySnapshots({
+  'index.html':{[journal.KEY]:JSON.stringify({entries:[oldEntry],water:{}})},
+  'history.html':{[journal.KEY]:JSON.stringify({entries:[modified],water:{}})},
+  'barcode.html':{[journal.KEY]:JSON.stringify({entries:[modified],water:{}})}
+});
+const divergentEntries=JSON.parse(divergent[journal.KEY]).entries;
+assert.equal(divergentEntries.length,2,'different copies of the same legacy ID must both survive without duplicated identical revisions');
+assert.equal(divergentEntries[0].id,oldEntry.id,'the earliest source record retains its original identity');
+assert.equal(divergentEntries[1].food,modified.food,'the edited meal content is retained in full');
+assert.equal(divergentEntries[1].portion,modified.portion,'source portions must not be guessed or rewritten');
+assert.equal(divergentEntries[1].kcal,modified.kcal,'known energy data must remain exact');
+assert.notEqual(divergentEntries[0].id,divergentEntries[1].id,'conflicting records get distinct journal identifiers');
+assert.equal(journal.valid({...JSON.parse(divergent[journal.KEY])}),true,'the migrated journal must remain safe for v3 backup');
+const longId='legacy-'.padEnd(160,'x');
+const longCopies=journal.mergeLegacySnapshots({
+  'index.html':{[journal.KEY]:JSON.stringify({entries:[{...oldEntry,id:longId}],water:{}})},
+  'history.html':{[journal.KEY]:JSON.stringify({entries:[{...modified,id:longId}],water:{}})}
+});
+const longEntries=JSON.parse(longCopies[journal.KEY]).entries;
+assert.equal(longEntries.length,2,'maximum-length historical IDs must not cause revised records to disappear');
+assert.ok(longEntries.every(e=>e.id.length<=160),'a migration conflict suffix must respect the existing journal ID limit');
+assert.ok(journal.valid(JSON.parse(longCopies[journal.KEY])),'long IDs must still yield a valid migrated journal');
+const reordered=journal.mergeLegacySnapshots({
+  'index.html':{[journal.KEY]:JSON.stringify({entries:[modified],water:{}})},
+  'history.html':{[journal.KEY]:JSON.stringify({entries:[{kcal:modified.kcal,portion:modified.portion,food:modified.food,day:modified.day,id:modified.id}],water:{}})}
+});
+assert.equal(JSON.parse(reordered[journal.KEY]).entries.length,1,
+  'JSON property order alone cannot create spurious duplicate meals after migration');
+// The same origin-collision issue affects personalized foods; losing an edited
+// food would also break future meal selection even when journal data survives.
+const homeFood={id:'personal-1',name:'Ev yoğurdu',kcal:80};
+const newerFood={...homeFood,kcal:95,notes:'Güncellenmiş tarif'};
+const personalCopies=journal.mergeLegacySnapshots({
+  'foods.html':{kalori_food_library_v1:JSON.stringify([homeFood])},
+  'meal-builder.html':{kalori_food_library_v1:JSON.stringify([newerFood])},
+  'history.html':{kalori_food_library_v1:JSON.stringify([newerFood])}
+});
+const personalFoods=JSON.parse(personalCopies.kalori_food_library_v1);
+assert.equal(personalFoods.length,2,'distinct revisions of one personal food ID must both survive');
+assert.equal(personalFoods[0].id,homeFood.id,'first personal food retains its saved identifier');
+assert.equal(personalFoods[1].kcal,newerFood.kcal,'newer personal food nutrition is not silently discarded');
+assert.equal(personalFoods[1].notes,newerFood.notes,'user-authored food notes must survive');
+assert.notEqual(personalFoods[0].id,personalFoods[1].id,'both personal food revisions must have unique IDs');
+assert.ok(personalFoods.every(f=>f.id.length<=200),'personal food conflict identifiers must fit the v3 backup schema');
+assert.ok(backup.validFoods(personalFoods),'personal-food migration must remain compatible with v3 full backup');
+const orderedFood=journal.mergeLegacySnapshots({
+  'foods.html':{kalori_food_library_v1:JSON.stringify([newerFood])},
+  'profile.html':{kalori_food_library_v1:JSON.stringify([{notes:newerFood.notes,kcal:newerFood.kcal,name:newerFood.name,id:newerFood.id}])}
+});
+assert.equal(JSON.parse(orderedFood.kalori_food_library_v1).length,1,
+  'personal food property order alone cannot generate duplicate revisions');
+const longFoodId='personal-'.padEnd(200,'y');
+const longFoodCopies=journal.mergeLegacySnapshots({
+  'foods.html':{kalori_food_library_v1:JSON.stringify([{...homeFood,id:longFoodId}])},
+  'profile.html':{kalori_food_library_v1:JSON.stringify([{...newerFood,id:longFoodId}])}
+});
+assert.ok(backup.validFoods(JSON.parse(longFoodCopies.kalori_food_library_v1)),
+  'revisions of 200-character food IDs must remain importable into v3 backup');
 assert.deepEqual(journal.mergeLegacySnapshots({}),{});
 console.log('PASS: HTTPS asset origin, legacy key migration and non-overwriting local storage guards.');
