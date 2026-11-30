@@ -38,6 +38,7 @@
     'Strawberries, raw':'Çiğ çilek',
     'Tangerines, (mandarin oranges), raw':'Çiğ mandalina',
     'Grapefruit, raw':'Çiğ greyfurt',
+    'Blueberries, raw':'Çiğ yaban mersini',
     'Fish, salmon, NFS':'Somon (hazırlama türü belirtilmemiş)',
     'Grapes, raw':'Çiğ üzüm',
     'Eggplant, raw':'Çiğ patlıcan',
@@ -270,6 +271,9 @@
     // The existing generic FNDDS raw grapefruit is a whole fruit, distinct
     // from its juice or unspecified regional pink/white SR Legacy variants.
     greyfurt:'grapefruit raw',
+    // A shipped FNDDS whole blueberry is distinct from flavoured beverages;
+    // Turkish multiword name is only an alias, never inferred nutrition.
+    'yaban mersini':'blueberries raw',
     kiraz:'cherries raw',visne:'cherries sour red raw',
     'kuru kiraz':'cherries dried',
     'hindistan cevizi':'coconut fresh',

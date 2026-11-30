@@ -10,6 +10,24 @@ assert.deepEqual(data,{entries:[],water:{}});
 data=journal.add(data,entry);
 journal.write(disk,data);
 assert.equal(journal.read(disk).entries[0].food,'Peynirli sandviç');
+// A partial v3 restore can leave the journal section already replaced while
+// the other five personal sections still carry their old values. Unlike the
+// home page, the history page reads KaloriJournal directly without first
+// recovering the write-ahead marker. It must not present this uncommitted
+// interim meal as the user's finalized diary.
+const pendingRaw=JSON.stringify({entries:[{...entry,id:'uncommitted-restore'}],water:{}});
+const pendingStorage={getItem(key){return key==='kalori_restore_pending_v1'?'{"version":1,"keys":["journal"]}':key===journal.KEY?pendingRaw:null}};
+assert.throws(()=>journal.read(pendingStorage),/restore pending/i,
+ 'a direct journal reader must not expose uncommitted data during a v3 restore');
+assert.equal(pendingStorage.getItem(journal.KEY),pendingRaw,
+ 'fail-closed journal reads must never rewrite or delete the pending personal snapshot');
+let markerCheck=0;
+const markerDuringRead={getItem(key){
+ if(key==='kalori_restore_pending_v1')return ++markerCheck===1?null:'concurrent-restore';
+ return key===journal.KEY?pendingRaw:null;
+}};
+assert.throws(()=>journal.read(markerDuringRead),/restore pending/i,
+ 'a transaction begun between the first marker check and reading the journal must still hide partial data');
 data=journal.water(data,day,1);
 journal.write(disk,data);
 assert.equal(journal.read(disk).water[day],1);

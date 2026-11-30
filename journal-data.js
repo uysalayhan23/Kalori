@@ -32,10 +32,16 @@
     return true;
   }
   function read(storage){
+    // The home screen recovers v3 transactions first, but history and meal
+    // screens also call this shared reader directly. Never expose a journal
+    // section that may be only one of six partially restored private sections.
+    if(storage.getItem('kalori_restore_pending_v1')!==null)
+      throw Error('Combined restore pending; journal snapshot protected');
     const raw=storage.getItem(KEY);
-    if(raw===null)return {entries:[],water:{}};
-    const value=JSON.parse(raw);
+    const value=raw===null?{entries:[],water:{}}:JSON.parse(raw);
     if(!valid(value))throw Error('Journal invalid');
+    if(storage.getItem('kalori_restore_pending_v1')!==null)
+      throw Error('Combined restore pending; journal snapshot protected');
     return value;
   }
   function write(storage,value){

@@ -226,6 +226,11 @@ public class MainActivity extends Activity {
         if(migrationInProgress)return;
         try{
             if(migrationPrefs.getBoolean(LEGACY_DONE,false))return;
+            // A premature in-page navigation to the HTTPS app is not proof
+            // that the other five file-origin snapshots were captured.
+            // Never mark migration complete from an empty/partial pending
+            // payload before the durable six-page capture marker exists.
+            if(!migrationPrefs.getBoolean(LEGACY_CAPTURE_DONE,false))return;
         }catch(RuntimeException error){
             // Wrong-typed or unreadable legacy preferences must not crash
             // the restore; never treat an unreadable completion bit as done.

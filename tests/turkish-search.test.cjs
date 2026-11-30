@@ -36,3 +36,15 @@ assert.equal(foodSearch.search(official,'1 adet greyfurt',1)[0]?.id,grapefruit.i
   'a Turkish count is not a new invented portion or food');
 assert.ok(foodSearch.displayLabel(grapefruit).includes(grapefruit.name),
   'the original English source name must remain visible');
+
+// Actual FNDDS blueberries have a distinct Turkish whole-fruit name.
+// The user must not see an empty result or a blueberry-flavoured drink.
+const blueberries=foodSearch.search(official,'yaban mersini',1)[0];
+assert.equal(blueberries?.id,'usda-2709275',
+  'Turkish yaban mersini must find the sourced FNDDS whole blueberry');
+assert.equal(blueberries.name,'Blueberries, raw');
+assert.equal(blueberries.kcal,64);
+assert.equal(blueberries.portions.length,3);
+assert.equal(foodSearch.search(official,'1 kase yaban mersini',1)[0]?.id,blueberries.id,
+  'a Turkish bowl phrase must not invent an unsourced portion or recipe');
+assert.ok(foodSearch.displayLabel(blueberries).includes(blueberries.name));

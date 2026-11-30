@@ -149,6 +149,12 @@ public final class ActivityBehaviorHarness {
    web[0].lastUrl="file:///android_asset/index.html";
    set(a,"view",web[0]);set(a,"migrationPrefs",prefs);return a;
  }
+ static CheckActivity capturedMigrationActivity(MigrationPrefs prefs,ProbeWebView[] web)throws Exception{
+   // A normal HTTPS restore starts only AFTER all six old file origins
+   // have been durably captured. Keep capture-phase tests separate.
+   prefs.captureComplete=true;
+   return migrationActivity(prefs,web);
+ }
  static class CheckActivity extends MainActivity {
    int opened=0,closed=0;
    int printRequests=0;
@@ -860,6 +866,26 @@ public final class ActivityBehaviorHarness {
    check(recreated.opened==0,"recreated Activity must not write missing backup");
    check(Toast.messages.get(Toast.messages.size()-1).contains("yeniden"),"recreated Activity must warn user");
    ProbeWebView[] web=new ProbeWebView[1];
+   // An in-page HTTPS navigation can race the six old file-origin captures.
+   // Even if the empty/partial merged script reports true, the Activity
+   // must never mark migration complete without a durable capture marker.
+   MigrationPrefs prematureRestorePrefs=new MigrationPrefs();
+   CheckActivity prematureRestore=migrationActivity(prematureRestorePrefs,web);
+   web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
+   runMigration(prematureRestore,"restoreLegacyStorage",web[0]);
+   check(!prematureRestorePrefs.migrationComplete && prematureRestorePrefs.commits==0 && web[0].reloads==0,
+     "unfinished six-origin capture must not be certified complete by premature HTTPS navigation");
+   MigrationPrefs unreadableCaptureMarker=new MigrationPrefs();
+   CheckActivity unreadableCaptureRestore=capturedMigrationActivity(unreadableCaptureMarker,web);
+   web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
+   unreadableCaptureMarker.failReadCaptureDone=true;
+   runMigration(unreadableCaptureRestore,"restoreLegacyStorage",web[0]);
+   check(!unreadableCaptureMarker.migrationComplete && unreadableCaptureMarker.commits==0 && web[0].reloads==0,
+     "unreadable durable capture marker must fail closed before HTTPS restore");
+   unreadableCaptureMarker.failReadCaptureDone=false;
+   runMigration(unreadableCaptureRestore,"restoreLegacyStorage",web[0]);
+   check(unreadableCaptureMarker.migrationComplete && web[0].reloads==1,
+     "the saved six-page capture must remain safely retryable when its marker becomes readable");
    // A genuine evaluateJavascript callback arrives AFTER its initiating
    // method returned. If a WebView renderer detaches before getUrl(), the
    // origin check can throw on the UI thread outside the initiating try/catch.
@@ -882,7 +908,7 @@ public final class ActivityBehaviorHarness {
      "legacy capture must retry after an asynchronous renderer error");
 
    MigrationPrefs asyncRestorePrefs=new MigrationPrefs();
-   CheckActivity asyncRestoreActivity=migrationActivity(asyncRestorePrefs,web);
+   CheckActivity asyncRestoreActivity=capturedMigrationActivity(asyncRestorePrefs,web);
    web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
    web[0].delayJavascript=true;
    runMigration(asyncRestoreActivity,"restoreLegacyStorage",web[0]);
@@ -897,7 +923,7 @@ public final class ActivityBehaviorHarness {
      "HTTPS restore must retry after asynchronous renderer origin failure");
 
    MigrationPrefs detachedKickoffPrefs=new MigrationPrefs();
-   CheckActivity detachedKickoffActivity=migrationActivity(detachedKickoffPrefs,web);
+   CheckActivity detachedKickoffActivity=capturedMigrationActivity(detachedKickoffPrefs,web);
    web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
    web[0].throwOnGetUrl=true;
    runMigration(detachedKickoffActivity,"restoreLegacyStorage",web[0]);
@@ -925,7 +951,7 @@ public final class ActivityBehaviorHarness {
    check(captureEvaluateFailed.commits==1 && web[0].navigations==1,
       "same Activity must allow a later legacy snapshot retry after JS failure");
    MigrationPrefs restoreEvaluateFailed=new MigrationPrefs();
-   CheckActivity restoreEvaluateActivity=migrationActivity(restoreEvaluateFailed,web);
+   CheckActivity restoreEvaluateActivity=capturedMigrationActivity(restoreEvaluateFailed,web);
    web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
    web[0].throwOnEvaluate=true;
    runMigration(restoreEvaluateActivity,"restoreLegacyStorage",web[0]);
@@ -940,7 +966,7 @@ public final class ActivityBehaviorHarness {
    // getString. It must neither crash restore nor silently replace the old
    // snapshots with an empty object; retry the unchanged copy when readable.
    MigrationPrefs unreadablePending=new MigrationPrefs();unreadablePending.failReadPending=true;
-   CheckActivity unreadableActivity=migrationActivity(unreadablePending,web);
+   CheckActivity unreadableActivity=capturedMigrationActivity(unreadablePending,web);
    web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
    runMigration(unreadableActivity,"restoreLegacyStorage",web[0]);
    check(!((Boolean)get(unreadableActivity,"migrationInProgress")) &&
@@ -951,7 +977,7 @@ public final class ActivityBehaviorHarness {
    check(unreadablePending.migrationComplete && web[0].reloads==1,
      "same Activity must retry safely once migration preferences become readable");
    MigrationPrefs unreadableDone=new MigrationPrefs();unreadableDone.failReadDone=true;
-   CheckActivity unreadableDoneActivity=migrationActivity(unreadableDone,web);
+   CheckActivity unreadableDoneActivity=capturedMigrationActivity(unreadableDone,web);
    web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
    runMigration(unreadableDoneActivity,"restoreLegacyStorage",web[0]);
    check(!((Boolean)get(unreadableDoneActivity,"migrationInProgress")) &&
@@ -1012,25 +1038,25 @@ public final class ActivityBehaviorHarness {
    check(((Integer)get(thrownCaptureActivity,"legacyPageIndex"))==5 && !"{}".equals(captureThrown.durablePending),
      "throwing final capture marker must keep the same old page and durable data available for retry");
    MigrationPrefs doneFailed=new MigrationPrefs();doneFailed.failKey="complete";
-   CheckActivity doneActivity=migrationActivity(doneFailed,web);
+   CheckActivity doneActivity=capturedMigrationActivity(doneFailed,web);
    web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
    runMigration(doneActivity,"restoreLegacyStorage",web[0]);
    check(web[0].reloads==0 && web[0].clears==0 && !doneFailed.migrationComplete && !doneFailed.durableMigrationComplete,
      "failed durable migration completion must not reload or certify restored data");
    MigrationPrefs doneThrown=new MigrationPrefs();doneThrown.failKey="complete";doneThrown.throwCommit=true;
-   CheckActivity thrownDoneActivity=migrationActivity(doneThrown,web);
+   CheckActivity thrownDoneActivity=capturedMigrationActivity(doneThrown,web);
    web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
    runMigration(thrownDoneActivity,"restoreLegacyStorage",web[0]);
    check(web[0].reloads==0 && !doneThrown.migrationComplete,
      "exception during final completion commit must fail closed without crashing");
    MigrationPrefs doneSaved=new MigrationPrefs();
-   CheckActivity completeActivity=migrationActivity(doneSaved,web);
+   CheckActivity completeActivity=capturedMigrationActivity(doneSaved,web);
    web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
    runMigration(completeActivity,"restoreLegacyStorage",web[0]);
    check(doneSaved.commits==1 && doneSaved.migrationComplete && web[0].reloads==1 && web[0].clears==1,
      "successful durable completion may reload and clear legacy navigation");
    MigrationPrefs restoreMoved=new MigrationPrefs();
-   CheckActivity movedActivity=migrationActivity(restoreMoved,web);
+   CheckActivity movedActivity=capturedMigrationActivity(restoreMoved,web);
    web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
    web[0].divertDuringRestore="file:///android_asset/history.html";
    runMigration(movedActivity,"restoreLegacyStorage",web[0]);
@@ -1039,7 +1065,7 @@ public final class ActivityBehaviorHarness {
    check(!((Boolean)get(movedActivity,"migrationInProgress")),
      "discarded navigation-raced restore callback must release the migration retry guard");
    MigrationPrefs wrongOrigin=new MigrationPrefs();
-   CheckActivity wrongActivity=migrationActivity(wrongOrigin,web);
+   CheckActivity wrongActivity=capturedMigrationActivity(wrongOrigin,web);
    runMigration(wrongActivity,"restoreLegacyStorage",web[0]);
    check(wrongOrigin.commits==0 && web[0].reloads==0 && !wrongOrigin.migrationComplete,
      "a legacy file-origin page must never be allowed to report HTTPS migration completion");

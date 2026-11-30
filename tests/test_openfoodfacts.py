@@ -52,6 +52,17 @@ class OFFTests(unittest.TestCase):
     def test_country_tags_with_spaces(self):
         row=self.valid();row["countries_tags"]="en:france, en:turkey"
         self.assertIsNotNone(row_to_product(row))
+    def test_off_last_modified_source_must_be_an_actual_timestamp(self):
+        # An arbitrary community string must not be republished under a
+        # trusted-looking source modification date, e.g. a fake stock claim.
+        row=self.valid();row["last_modified_datetime"]="Anpa Gross stokta"
+        self.assertIsNone(row_to_product(row))
+        row=self.valid();row["last_modified_datetime"]="2024-02-30"
+        self.assertIsNone(row_to_product(row))
+        for stamped in ("1787482638", "2024-02-29", "2024-02-29T12:30:00Z", ""):
+            with self.subTest(timestamp=stamped):
+                row=self.valid();row["last_modified_datetime"]=stamped
+                self.assertIsNotNone(row_to_product(row))
     def test_unseen_bidi_direction_marks_cannot_be_published_as_source_labels(self):
         # LRM/RLM and the Arabic Letter Mark are invisible direction controls,
         # just like the previously rejected bidi overrides/isolates. A forged

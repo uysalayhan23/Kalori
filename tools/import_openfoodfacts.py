@@ -10,6 +10,7 @@ License: Open Food Facts ODbL; attribution/share-alike obligations apply.
 """
 import argparse,csv,json,re,sys,gzip,unicodedata,os,tempfile,math
 from decimal import Decimal, InvalidOperation
+from datetime import datetime
 from pathlib import Path
 
 FIELDS=("code","product_name_tr","product_name","brands","stores","countries_tags",
@@ -53,6 +54,22 @@ SOURCE_LABEL_CONTROLS=re.compile(r'[\x00-\x1f\x7f-\x9f\u061c\u200e-\u200f\u202a-
 
 def safe_source_label(value):
     return isinstance(value,str) and SOURCE_LABEL_CONTROLS.search(value) is None
+
+def safe_source_timestamp(value):
+    """Never publish arbitrary sales text as an OFF source update date.
+
+    The shipped OFF records use Unix-second strings; older exports may use
+    calendar ISO dates or full ISO datetime strings. Missing is still unknown.
+    """
+    if not safe_source_label(value) or len(value)>30:return False
+    if value=='':return True
+    if re.fullmatch(r'[0-9]{1,11}',value):return True
+    if not re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[T ][0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})?)?',value):return False
+    try:
+        datetime.fromisoformat(value.replace('Z','+00:00'))
+        return True
+    except ValueError:
+        return False
 
 def reported_market_tags(stores):
     """Classify *reported* shops, never infer current stock or stores from brands.
@@ -133,6 +150,7 @@ def valid_existing_product(entry):
         if field in entry:
             value=entry[field]
             if not safe_source_label(value) or len(value)>maximum:return False
+    if 'lastModified' in entry and not safe_source_timestamp(entry['lastModified']):return False
     def measured(value,maximum):
         return type(value) in (int,float) and math.isfinite(value) and 0<=value<=maximum
     if not measured(entry.get('kcal'),900):return False
@@ -259,8 +277,8 @@ def row_to_product(row):
     # Preserve serving-basis flag so the UI can avoid claiming gram equivalence.
     # Nutrient basis must be inspected against the package before claiming exact matching.
     brand=raw_brand.split(",")[0].strip()
-    if (len(brand)>90 or len(quantity)>80 or len(modified)>30
-            or not all(safe_source_label(value) for value in (brand,quantity,modified))):return None
+    if (len(brand)>90 or len(quantity)>80 or not safe_source_timestamp(modified)
+            or not all(safe_source_label(value) for value in (brand,quantity))):return None
     # OFF sometimes mistakenly puts the package quantity in the brands field.
     # Never promote such quantities as a manufacturer/brand label.
     if re.fullmatch(r"\d+(?:[.,]\d+)?\s*(?:g|gr|kg|l|ml)\.?",brand,re.IGNORECASE):

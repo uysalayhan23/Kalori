@@ -19,6 +19,15 @@
   let browserPrintPending=false,cancelPendingBrowserPrint=null;
   const printedBrowserFrames=new Set();
   const perPage=6;
+  // Same-tab writes do not emit StorageEvent in their own document. Retire
+  // printable private HTML on *local* edits/deletes as well as external
+  // changes; otherwise a deleted note remains in srcdoc for up to 60s.
+  function retireBrowserReports(){
+    const printCancelled=cancelPendingBrowserPrint?.()===true;
+    for(const frame of printedBrowserFrames)frame.remove();
+    printedBrowserFrames.clear();
+    return printCancelled;
+  }
   const feedback=(message,error=false)=>{status.textContent=message;status.className=error?'kh-error':'kh-success';};
   const restorePending=()=>{
     try{return localStorage.getItem('kalori_restore_pending_v1')!==null;}
@@ -82,6 +91,7 @@
     if(!confirm(actionLabel+' kaydı silinsin mi?'))return;
     try{
       data=api.removeRow(localStorage,kind,row.id,row);
+      retireBrowserReports();
       if(editing===row.id)reset();
       render();feedback('Kayıt silindi.');
       // Rendering removes the focused Sil button. Return keyboard/TalkBack
@@ -90,6 +100,9 @@
       try{records.tabIndex=-1;records.focus();}catch(error){}
     }
     catch(error){
+      // A storage provider can persist the write and then throw. Neither a
+      // stale completed PDF nor a pending report is safe in that ambiguity.
+      retireBrowserReports();
       if(restorePending())uncertainRestoreWrite();
       else if(error.code==='STALE_EDIT'){
         reload();feedback('Bu kayıt başka bir sekmede değiştirildi veya silindi. Liste güncellendi; silmek istersen yeniden seç.',true);
@@ -153,8 +166,9 @@
       feedback(isBP?'Ölçüm değerlerini kontrol et. Büyük tansiyon, küçük tansiyondan yüksek olmalı.':'Tarihleri kontrol et. Bitiş günü başlangıçtan önce olamaz.',true);
       return;
     }
-    try{data=editing?api.saveRow(localStorage,kind,row,editBaseline):api.createRow(localStorage,kind,row);reset();render();feedback('Kayıt kaydedildi.');}
+    try{data=editing?api.saveRow(localStorage,kind,row,editBaseline):api.createRow(localStorage,kind,row);retireBrowserReports();reset();render();feedback('Kayıt kaydedildi.');}
     catch(error){
+      retireBrowserReports();
       if(restorePending())uncertainRestoreWrite();
       else if(error.code==='PERIOD_OVERLAP')feedback('Seçtiğin günler başka bir adet dönemiyle çakışıyor. Mevcut dönemi düzenleyebilirsin.',true);
       else if(error.code==='STALE_EDIT')feedback('Bu kayıt başka bir sekmede değiştirildi veya silindi. Önce düzenlemeyi iptal edip güncel kaydı aç.',true);
@@ -318,12 +332,7 @@
     // the list leaves that deleted or temporarily restored note exposed.
     if(event.key===null)reset();
     if(event.key===null||event.key===api.KEYS[kind]||event.key==='kalori_restore_pending_v1'){
-      const printCancelled=cancelPendingBrowserPrint?.()===true;
-      // A print dialog may already have opened, leaving a now-obsolete
-      // srcdoc attached for up to 60 seconds. Clear it immediately when the
-      // underlying private history is replaced, deleted, or being restored.
-      for(const frame of printedBrowserFrames)frame.remove();
-      printedBrowserFrames.clear();
+      const printCancelled=retireBrowserReports();
       reload();
       if(editing){
         const current=data.records.find(row=>row.id===editing);

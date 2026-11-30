@@ -276,6 +276,41 @@ function screen(kind,options={}){
   assert.match(s.get('status').textContent,/geri yükleme|kurtarma|yedek/i);
 }
 {
+  // Storage events are not fired in the same document that writes localStorage.
+  // After deleting or editing one's OWN health record, the previous printed
+  // PDF iframe must not keep that superseded private note in the DOM for 60s.
+  for(const kind of ['bp','period']){
+    const s=screen(kind,{browserPrint:true});
+    if(kind==='bp'){
+      s.get('day').value='2026-11-30';s.get('time').value='12:00';
+      s.get('sys').value='120';s.get('dia').value='80';
+    }else{
+      s.get('start').value='2026-11-20';s.get('end').value='2026-11-22';
+    }
+    s.get('note').value='Kendi işlemimle silinecek hassas not';s.submit();
+    s.click('print');const oldFrame=s.frames[0];oldFrame.onload();
+    assert.match(oldFrame.srcdoc,/Kendi işlemimle silinecek hassas not/);
+    assert.equal(oldFrame.removed,undefined,'printed frame remains attached before local mutation');
+    s.get('records').children[0].children[1].children[1].dispatch('click');
+    assert.equal(api.read(s.storage,kind).records.length,0);
+    assert.equal(oldFrame.removed,true,
+      'same-tab '+kind+' deletion must immediately retire obsolete private PDF HTML');
+  }
+  // Changing a note while the first iframe is still loading must cancel the
+  // pending report, and a late onload must not print its older private text.
+  const editing=screen('bp',{browserPrint:true});
+  editing.get('day').value='2026-11-30';editing.get('time').value='12:30';
+  editing.get('sys').value='123';editing.get('dia').value='80';
+  editing.get('note').value='Eski özel not';editing.submit();
+  editing.click('print');const pending=editing.frames[0];
+  editing.get('records').children[0].children[1].children[0].dispatch('click');
+  editing.get('note').value='Güncel özel not';editing.submit();
+  assert.equal(pending.removed,true,'same-tab edit must cancel pending PDF before it prints stale private data');
+  pending.onload();
+  assert.equal(editing.browserPrinted.length,0,'late onload of cancelled own-edit PDF must never print');
+  assert.equal(api.read(editing.storage,'bp').records[0].note,'Güncel özel not');
+}
+{
   // Android's fallback ID generator can repeat when clock/randomness are
   // constrained. A new measurement with that ID must never overwrite the
   // older imported record; it is not an authorized edit.
