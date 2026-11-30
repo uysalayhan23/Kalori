@@ -19,7 +19,9 @@ for(const key of ['kalori_journal_v1','kalori_food_library_v1','kalori_profile_v
 }
 assert.match(java,/evaluateJavascript\(script,result->/);
 assert.match(java,/putString\(LEGACY_PENDING,copies\.toString\(\)\)/);
-assert.match(java,/typeof value==='string'&&localStorage\.getItem\(key\)===null/);
+assert.match(java,/if\(typeof value==='string'\)\{var existing=localStorage\.getItem\(key\)/);
+assert.match(java,/else if\(existing!==value\)throw Error\('Legacy conflicts with HTTPS data'\)/,
+  'an unequal HTTPS record must not be silently skipped while migration is marked complete');
 assert.match(java,/commitMigrationFlag\(LEGACY_CAPTURE_DONE\)/);
 assert.match(java,/commitMigrationFlag\(LEGACY_DONE\)/);
 assert.match(java,/putBoolean\(key,true\)\.commit\(\)/,
@@ -209,9 +211,27 @@ const successStore={getItem:k=>successTarget.get(k)??null,setItem:(k,v)=>success
 assert.equal(runRestore(fullCapture,successStore),true,'complete strict source copies must migrate successfully');
 assert.equal(successTarget.get(journal.KEY),journal.mergeLegacySnapshots(fullCapture,{strict:true})[journal.KEY],
   'successful Android restore preserves the exact merged journal data');
+// A valid HTTPS-origin journal may contain entirely different (newer) meals.
+// Skipping it while declaring the old journal migrated permanently hides the
+// user's earlier meals. Detect this conflict without overwriting either side.
+const newerOnlyJournal=JSON.stringify({entries:[{id:'newer-only',day:'2026-11-30',food:'Akşam yemeği',kcal:250}],water:{}});
+const conflictingTarget=new Map([[journal.KEY,newerOnlyJournal]]);
+const conflictingStorage={getItem:k=>conflictingTarget.get(k)??null,
+  setItem:(k,v)=>conflictingTarget.set(k,v),removeItem:k=>conflictingTarget.delete(k)};
+assert.equal(runRestore(fullCapture,conflictingStorage),false,
+  'Android migration must not certify old meal history while a conflicting newer journal occupies the destination');
+assert.equal(conflictingTarget.get(journal.KEY),newerOnlyJournal,
+  'the newer journal must not be overwritten when older meals are still pending');
+assert.equal(conflictingTarget.has('kalori_food_library_v1'),false,
+  'on conflict Android must not begin a partial food/profile migration');
 const protectedStore=new Map([[journal.KEY,'newer-journal-must-stay']]);
-assert.equal(runRestore(fullCapture,{getItem:k=>protectedStore.get(k)??null,setItem:(k,v)=>protectedStore.set(k,v),removeItem:k=>protectedStore.delete(k)}),true);
+assert.equal(runRestore(fullCapture,{getItem:k=>protectedStore.get(k)??null,setItem:(k,v)=>protectedStore.set(k,v),removeItem:k=>protectedStore.delete(k)}),false);
 assert.equal(protectedStore.get(journal.KEY),'newer-journal-must-stay','Android cannot overwrite an existing HTTPS-origin journal');
+const identicalSaved=journal.mergeLegacySnapshots(fullCapture,{strict:true})[journal.KEY];
+const alreadyMigrated=new Map([[journal.KEY,identicalSaved]]);
+assert.equal(runRestore(fullCapture,{getItem:k=>alreadyMigrated.get(k)??null,setItem:(k,v)=>alreadyMigrated.set(k,v),removeItem:k=>alreadyMigrated.delete(k)}),true,
+  'a byte-identical previous journal migration must be safely reusable on retry');
+assert.equal(alreadyMigrated.get(journal.KEY),identicalSaved,'idempotent retry cannot rewrite existing journal bytes');
 const raced=new Map();let foodReads=0;
 const raceStore={getItem(k){if(k==='kalori_food_library_v1'&&++foodReads===2)raced.set(k,'concurrent-newer-food');return raced.get(k)??null},
   setItem:(k,v)=>raced.set(k,v),removeItem:k=>raced.delete(k)};

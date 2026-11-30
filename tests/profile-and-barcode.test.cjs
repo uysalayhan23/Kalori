@@ -16,7 +16,7 @@ class El {
 function screen(page,needle,backing,extra={}){
   const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new El());return nodes.get(id);};
   const storage={
-    getItem:key=>backing.get(key)??null,
+    getItem(key){const value=backing.get(key)??null;extra.afterGetItem?.(key,backing);return value;},
     setItem(key,value){if(extra.failWrite)throw Error('storage blocked');backing.set(key,value);}
   };
   const ctx={document:{getElementById:get,createElement:()=>new El()},localStorage:storage,
@@ -80,6 +80,42 @@ function screen(page,needle,backing,extra={}){
   const stored=JSON.parse(backing.get('kalori_food_library_v1'));
   assert.equal(stored.length,1);assert.equal(stored[0].kcal,250);
   assert.equal(add.disabled,true,'no accidental double add');
+  // A different personal recipe may share a manufacturer's barcode. Saving
+  // the community OFF result must not erase that distinct user-authored food.
+  const personalSameBarcode={id:'my-family-cheese',barcode:'8691234567890',name:'Aile peyniri',kcal:310,notes:'Kendi tarifim'};
+  backing.set('kalori_food_library_v1',JSON.stringify([...stored,personalSameBarcode]));
+  const repeatedBarcode=screen('barcode.html','Open Food Facts',backing,{fetch:async()=>({ok:true,json:async()=>product})});
+  repeatedBarcode.get('barcode').value='8691234567890';await repeatedBarcode.get('search').click();
+  repeatedBarcode.get('result').children[0].children.at(-1).click();
+  const afterRescan=JSON.parse(backing.get('kalori_food_library_v1'));
+  assert.equal(afterRescan.length,2,'rescanning OFF must not silently delete a separate food with the same barcode');
+  assert.deepEqual(afterRescan.find(item=>item.id===personalSameBarcode.id),personalSameBarcode,
+    'same-barcode personal food must retain exact user-authored nutrition and notes');
+  backing.set('kalori_food_library_v1',JSON.stringify(stored));
+  const editedOffId={...stored[0],name:'Evde düzenlenen peynir',kcal:370,source:'Kişisel tarif',notes:'Kendi ölçümüm'};
+  const editedOffRaw=JSON.stringify([editedOffId]);
+  backing.set('kalori_food_library_v1',editedOffRaw);
+  const manualOverride=screen('barcode.html','Open Food Facts',backing,{fetch:async()=>({ok:true,json:async()=>product})});
+  manualOverride.get('barcode').value='8691234567890';await manualOverride.get('search').click();
+  manualOverride.get('result').children[0].children.at(-1).click();
+  assert.equal(backing.get('kalori_food_library_v1'),editedOffRaw,
+    'an OFF-shaped ID repurposed for a personal recipe must never be overwritten by barcode save');
+  assert.match(manualOverride.get('message').textContent,/kişisel|korun|değiştir/i,
+    'the protected custom food must receive an understandable conflict message');
+  backing.set('kalori_food_library_v1',JSON.stringify(stored));
+  const newerLibrary=JSON.stringify([...stored,{id:'other-tab-added',name:'Diğer sekmede peynir',kcal:140}]);
+  let injected=false;
+  const racedBarcode=screen('barcode.html','Open Food Facts',backing,{
+    fetch:async()=>({ok:true,json:async()=>product}),
+    afterGetItem(key,map){if(key==='kalori_food_library_v1'&&!injected){injected=true;map.set(key,newerLibrary);}}
+  });
+  racedBarcode.get('barcode').value='8691234567890';await racedBarcode.get('search').click();
+  racedBarcode.get('result').children[0].children.at(-1).click();
+  assert.equal(backing.get('kalori_food_library_v1'),newerLibrary,
+    'a concurrent food write after the first read must never be overwritten by barcode save');
+  assert.match(racedBarcode.get('message').textContent,/değişti|yeniden/i,
+    'concurrent change must receive a clear retry message');
+  backing.set('kalori_food_library_v1',JSON.stringify(stored));
   const absent=screen('barcode.html','Open Food Facts',backing,{fetch:async()=>({ok:true,json:async()=>({status:1,product:{product_name:'Ad',nutriments:{}}})})});
   absent.get('barcode').value='8691234567891';await absent.get('search').click();
   assert.equal(absent.get('result').children.length,0,'incomplete product is not auto-saved');

@@ -204,6 +204,14 @@
         const value=parsed(source,key);
         if(value!==null&&(!value||typeof value!=='object'||Array.isArray(value)))
           throw Error('Legacy '+key+' invalid');
+        // A syntactically valid object can still contain malformed profile
+        // measurements or menu quantities. The next v3 backup would refuse
+        // those records, so never certify a successful Android migration.
+        if(value!==null){
+          const validator=key==='kalori_profile_v1'?'validProfile':'validPlans';
+          if(typeof root.KaloriFullBackup?.[validator]!=='function'||
+            !root.KaloriFullBackup[validator](value))throw Error('Legacy '+key+' incompatible with v3');
+        }
       }
     }
     for(const key of ['kalori_profile_v1','kalori_daily_plans_v1']){

@@ -1,5 +1,7 @@
 const assert=require('node:assert/strict');
 const journal=require('../journal-data.js');
+require('../health-records.js');
+const fullBackup=require('../full-backup.js');
 function storage(initial=null,failWrite=false){let value=initial;return {getItem(k){return k===journal.KEY?value:null},setItem(k,v){assert.equal(k,journal.KEY);if(failWrite)throw Error('quota');value=v},snapshot(){return value}}}
 const day='2026-10-12',entry={id:'e1',day,food:'Peynirli sandviç',kcal:250,protein:null,carbs:20,fat:10};
 const disk=storage();
@@ -75,4 +77,31 @@ for(const invalid of [0,-250,250.5,5001,NaN])assert.throws(()=>journal.addWaterM
 for(const invalid of [null,[],{[day]:[-1]},{[day]:[1.25]},{[day]:[6000]},{notADate:[250]},{[day]:Array(1001).fill(250)}]){
  assert.equal(journal.valid({...legacyState,waterServings:invalid}),false,'invalid new ml log must fail closed');
 }
+// Android captures six legacy page origins. A JSON object can parse without
+// satisfying the v3 schema: accepting it as a successful migration strands
+// its profile/menu data in HTTPS storage and blocks every future full backup.
+const originPages=['index.html','meal-builder.html','foods.html','history.html','profile.html','barcode.html'];
+const origins=Object.fromEntries(originPages.map(page=>[page,{}]));
+const profileKey='kalori_profile_v1',plansKey='kalori_daily_plans_v1';
+const profileGood={nickname:'Ayhan',measurements:[]};
+const plansGood={'2026-11-30':{version:0,lines:[]}};
+const intact={...origins,'profile.html':{[profileKey]:JSON.stringify(profileGood)},
+  'meal-builder.html':{[plansKey]:JSON.stringify(plansGood)}};
+const imported=journal.mergeLegacySnapshots(intact,{strict:true});
+assert.equal(imported[profileKey],JSON.stringify(profileGood),'valid older profile bytes must be preserved');
+assert.equal(imported[plansKey],JSON.stringify(plansGood),'valid older menu bytes must be preserved');
+assert.ok(fullBackup.validProfile(JSON.parse(imported[profileKey])));
+assert.ok(fullBackup.validPlans(JSON.parse(imported[plansKey])));
+const brokenProfile={...intact,'profile.html':{[profileKey]:JSON.stringify({nickname:22,measurements:[]})}};
+assert.throws(()=>journal.mergeLegacySnapshots(brokenProfile,{strict:true}),/profile/i,
+  'a wrong-type profile field must not receive Android LEGACY_DONE');
+const brokenMeasurement={...intact,'profile.html':{[profileKey]:JSON.stringify({nickname:'Ayhan',measurements:[{date:'2026-11-30',weight:-20}]})}};
+assert.throws(()=>journal.mergeLegacySnapshots(brokenMeasurement,{strict:true}),/profile/i,
+  'a nested invalid personal measurement must block completed migration');
+const brokenPlan={...intact,'meal-builder.html':{[plansKey]:JSON.stringify({'2026-11-30':{version:0,lines:[{meal:'Kahvaltı',id:'food-x',grams:-1}]}})}};
+assert.throws(()=>journal.mergeLegacySnapshots(brokenPlan,{strict:true}),/plan/i,
+  'an invalid saved menu amount must not break all later v3 exports');
+const hiddenBrokenPlan={...intact,'history.html':{[plansKey]:JSON.stringify({'2026-11-30':{version:0,lines:[{meal:'Kahvaltı',id:'food-x',grams:-1}]}})}};
+assert.throws(()=>journal.mergeLegacySnapshots(hiddenBrokenPlan,{strict:true}),/plan/i,
+  'even a nonpreferred legacy screen with an invalid plan must be diagnosed');
 console.log('PASS: add, delete, water, invalid storage, failed writes and JSON restore.');

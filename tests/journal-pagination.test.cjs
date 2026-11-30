@@ -43,16 +43,17 @@ class Element{
 function mount(html){
   const elements=new Map(),get=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id)};
   const map=new Map([[journal.KEY,JSON.stringify(original)]]);
+  const listeners=new Map();
   const localStorage={getItem:key=>map.get(key)??null,setItem:(key,value)=>map.set(key,value),removeItem:key=>map.delete(key)};
   const ctx={document:{getElementById:get,createElement:()=>new Element()},localStorage,
     KaloriJournal:journal,KaloriHealthRecords:health,KaloriFullBackup:backup,
     KaloriFoodPackaged:[],KaloriPackagedFoods:[],KaloriFoodQuality:{warning:()=>null},
     Date,Math,Number,String,Map,Set,JSON,console,confirm:()=>true,
     Option:class{constructor(text,value){this.text=text;this.value=value}},
-    addEventListener:()=>{},crypto:{randomUUID:()=> 'test'},setTimeout:()=>{}};
+    addEventListener:(name,handler)=>listeners.set(name,handler),crypto:{randomUUID:()=> 'test'},setTimeout:()=>{}};
   ctx.globalThis=ctx;
   vm.runInNewContext(script(html),ctx,{timeout:2500});
-  return {get,map,localStorage};
+  return {get,map,localStorage,fire:(name,event)=>listeners.get(name)?.(event)};
 }
 
 // One day may contain many individual foods; show eight per page, never an endless feed.
@@ -88,4 +89,39 @@ history.get('day').value=priorDays[0].day;history.get('day').events.change();
 assert.equal(history.get('historyPageInfo').textContent,'1 / 1','history resets to first page after selecting date');
 assert.equal(history.get('historyPager').hidden,true);
 assert.equal(history.get('entries').children.length,1);
+// A second PWA browser tab can add a meal while this screen remains open.
+// The history and its summary/chart must not keep showing a stale snapshot.
+history.get('day').value=today;history.get('day').events.change();
+const externallyAdded={id:'external-new',day:today,food:'Yeni eşzamanlı öğün',meal:'Öğle',time:'20:10',kcal:300};
+const externallyUpdated={entries:[...original.entries,externallyAdded],water:{}};
+history.map.set(journal.KEY,JSON.stringify(externallyUpdated));
+history.fire('storage',{key:journal.KEY});
+assert.equal(history.get('historyCount').textContent,'26 öğün kaydı',
+  'history view must refresh when another tab writes the journal');
+assert.equal(history.get('historyPageInfo').textContent,'1 / 4',
+  'external updates must preserve selected day but keep the current page valid');
+assert.match(history.get('chart').children.at(-1).children[2].textContent,/2[.]?800 kcal/,
+  'the seven-day energy chart must recompute after external journal changes');
+history.map.set(journal.KEY,'{invalid-json');
+history.fire('storage',{key:journal.KEY});
+assert.equal(history.get('storageError').hidden,false,
+  'unreadable external updates must be disclosed instead of shown as an empty day');
+assert.equal(history.get('historyCount').textContent,'26 öğün kaydı',
+  'a corrupt other-tab write must not erase the last successfully rendered history');
+history.map.set(journal.KEY,JSON.stringify(externallyUpdated));
+history.fire('storage',{key:journal.KEY});
+assert.equal(history.get('storageError').hidden,true,'history recovers when storage is readable again');
+history.get('day').value=priorDays[0].day;history.get('day').events.change();
+assert.equal(history.get('entries').children.length,1);
+history.map.set(journal.KEY,JSON.stringify({...externallyUpdated,entries:[...externallyUpdated.entries,{id:'external-past',day:priorDays[0].day,food:'Geriye dönük öğün',meal:'Öğle',time:'13:00',kcal:210}]}));
+history.fire('storage',{key:journal.KEY});
+assert.equal(history.get('day').value,priorDays[0].day,'an update in another tab must not hijack selected history date');
+assert.equal(history.get('entries').children.length,2,'the selected historical date refreshes in place');
+history.map.delete(journal.KEY);
+history.fire('storage',{key:'unrelated-preferences'});
+assert.equal(history.get('entries').children.length,2,'changes to unrelated keys must not rewrite the history view');
+history.fire('storage',{key:null});
+assert.equal(history.get('historyCount').textContent,'0 öğün kaydı',
+  'clearing local storage in another tab must refresh history without preserving phantom meals');
+assert.equal(history.get('entries').children.length,1,'empty journal displays a single readable empty-state message');
 console.log('PASS: home/history capped at 8 entries, 25-entry paging, date switching, native calendar and compact insights for long histories.');

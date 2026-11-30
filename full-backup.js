@@ -107,6 +107,10 @@
     for(const name of [...marker.keys].reverse()){
       const key=KEYS[name],old=marker.before[name],current=storage.getItem(key);
       if(current===old)continue;
+      // Another tab may have updated a later key after the preflight pass.
+      // Recheck it when actually applying each rollback, before any write.
+      if(fingerprint(current)!==marker.next[name])
+        throw Error('Pending restore conflicts with newer changes');
       if(old===null)storage.removeItem(key);
       else storage.setItem(key,old); // A failed write must never delete the surviving value.
     }

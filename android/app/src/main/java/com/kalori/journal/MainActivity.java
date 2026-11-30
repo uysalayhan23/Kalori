@@ -126,7 +126,9 @@ public class MainActivity extends Activity {
         String script="(function(){var written=[];try{var copies=JSON.parse("+quoted+"),saved=KaloriJournal.mergeLegacySnapshots(copies,{strict:true});"+
                 "var keys=['kalori_journal_v1','kalori_food_library_v1','kalori_profile_v1','kalori_daily_plans_v1'],plan=[];"+
                 "for(var i=0;i<keys.length;i++){var key=keys[i],value=saved[key];"+
-                "if(typeof value==='string'&&localStorage.getItem(key)===null)plan.push({key:key,value:value});}"+
+                "if(typeof value==='string'){var existing=localStorage.getItem(key);"+
+                "if(existing===null)plan.push({key:key,value:value});"+
+                "else if(existing!==value)throw Error('Legacy conflicts with HTTPS data');}}"+
                 "for(var j=0;j<plan.length;j++){var next=plan[j];"+
                 "if(localStorage.getItem(next.key)!==null)throw Error('Destination changed');"+
                 "localStorage.setItem(next.key,next.value);written.push(next);}"+

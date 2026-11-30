@@ -10,12 +10,27 @@ Bu dosya, bu sohbet ve mevcut **Kalori Güvenli Geliştirme** saatlik otomasyonu
 4. Her turda bir veya birkaç gerçek hata/eksiklik için **test → kod onarımı → regresyon → commit** tamamla. Sadece analiz listesi üretme. Test araçlarının yokluğunu "geçti" olarak kaydetme.
 5. Otomasyon tamamlanan turun commit kimliğini, düzeltme özetini, kalan kalite kapılarını ve güvenli kurtarma konumunu sonraki turun devrine taşır. Manuel sohbet de en güncel turu devralır; önceki sürüme dönmez.
 
+## Çok ajanlı ana çalışma kuralı
+
+- Kullanıcı isteğiyle her geliştirme turunda **mevcut sınırlar içinde mümkün olan en fazla faydalı uzman ajan** kullanılır. Android yerel güvenliği, v3 yedek ve geri alma, besin keşfi, sağlık/günlük bütünlüğü, mobil erişilebilirlik ve bağımsız negatif QA birbirini tamamlayan görevlerdir; her görevde net **dosya sahipliği** belirlenir.
+- Her uzman önce gerçek kusuru kırmızı regresyonla kanıtlar, yalnız kendi dosyasında onarır, hedefli testi yeşile getirir. Teslim/commit/otomasyon güncellemesi **tek entegrasyon sorumlusundadır**; çalışma ağacına veya birbirinin dosyasına eşzamanlı force/reset yapılmaz. Belirsiz veya yalnız öneri düzeyindeki bulgular başarı diye teslim edilmez.
+- Entegrasyon sorumlusu çapraz testleri, `python3 tools/verify_pre_apk.py --release`, Android asset kontrolünü, gerçek Java derlemesini, uzak `main` SHA/tree eşleşmesini ve `[skip ci]` beklenen-HEAD güncellemesini tek kapıda doğrular. Saatlik otomasyona en son başarı ve kalan gerçek cihaz kapıları yazılır. Actions/ara APK yoktur.
+
 ## GitHub Actions yasağı ve güvenli yayın
 
 - **Actions, workflow_dispatch, re-run, PR, otomatik Pages yayımlaması ve workflow dosyası değiştirme yok.** Bu kural kullanıcı iptal edene kadar geçerlidir.
 - Uzak `main` değişmeden önce en yeni SHA'yı yeniden doğrula. Kodun tamamı otomatik testlerden geçmediyse GitHub'a yükleme; yarım veya çalışmayan ara sürüm bırakma.
 - Repo erişimi yetkiliyse yalnız mevcut `main` için doğrulanmış fast-forward/lease güncellemesi yap; yeni branch'in `create` olayı otomatik iş akışı başlatabilir. Mevcut `.github/workflows/` tetikleyicilerini **her teslimde yeniden kontrol et**. Actions tetiklenme riski varsa dur ve yerel + kalıcı kurtarma paketiyle devam et.
 - Kod yükleme sırasında Git kimlik doğrulaması yoksa güvenlik kısıtlarını aşma; mevcut yetkili GitHub bağlayıcısını değerlendir. Hiçbir aktarım kanalında erişim yoksa bunu açıkça bildir, source/bundle ile güvenli checkpoint bırak.
+
+## Çok ajanlı son onarım paketi
+
+- **Eski Android ile HTTPS kökeni çakışması:** `MainActivity.restoreLegacyStorage` önce farklı bir HTTPS günlük/profil/yiyecek/menü verisi varsa eski veriyi atlayıp `LEGACY_DONE` işaretleyebiliyordu. Artık yalnız byte-birebir aynı içerik idempotent kabul edilir; farklı hedef değer görüldüğünde aktarım tamamlanmış sayılmaz, eski kaynak ve yeni köken korunur. `tests/android-storage-migration.test.cjs` gömülü gerçek JS betiğini test-first doğrular. Çakışan iki kaynağı otomatik birleştirme hâlen ayrıca incelenecek; sahte başarı yok.
+- **Strict profil ve menü kopyası:** `journal-data.js` eski geçişte yalnız nesne türünü kontrol ederken v3'ü geçersiz kılan yanlış türde takma ad, negatif kilo veya negatif menü gramı aktarılabiliyordu. Katı Android aktarımı artık altı sayfadaki tüm profil/menü kopyalarını mevcut `KaloriFullBackup.validProfile`/`validPlans` şemasıyla kontrol eder. Veri uydurma/düzeltme yok; bozuk kaynak v3 yedeğini bozmak yerine güvenle durdurulur.
+- **Altı bölümlü yedekte eşzamanlı geri alma:** `KaloriFullBackup.recoverPending` ilk toplu kontrol sonrasında geri alma sırasındaki her anahtarın hâlâ aynı transaction değerinde olduğunu yeniden doğrular. Başka sekmenin güncel öğünü eski kayıtla ezilmez; çakışmada kurtarma işareti kalır.
+- **Barkod ve çevrimiçi gıda ekleme:** `KaloriFoodDiscovery.save` aynı barkodu kullanan farklı kişisel kaydı ve eski OFF kimliğiyle kaydedilmiş manuel tarifi silmez; çakışmayı güvenle bildirir ve başka sekmedeki değişiklikleri ikinci okumayla kontrol eder. `barcode.html` de aynı barkodlu farklı ID'li kişisel kaydı korur; aynı ID'nin `source` alanı kişiselleşmişse ezmez, başka sekmenin yeni kayıtlarını korur. Besin değeri/USDA/porsiyon verileri değiştirilmedi.
+- **Öğün geçmişinin canlı güncellenmesi:** `history.html` başka sekmeden gelen günlük değişikliğinde seçili tarihi ve sayfayı koruyup liste, 7 günlük grafik ve öğün saatini yeniler; okunamayan kayıtta eski geçerli görünümü ve erişilebilir uyarıyı korur. Offline kabuk `kalori-static-v34` ile yenilendi; gizli günlük/API yanıtı önbelleğe alınmaz.
+- **Release fail-closed araç kontrolü:** `tools/verify_pre_apk.py --release` Node.js, `javac` veya `java` eksikken testleri sessizce atlayarak başarılı olamaz. `tests/test_pre_apk_release_gate.py` boş `PATH` üzerinde ayrı alt süreçle önce kırmızı→yeşil doğrular. Android gerçek cihaz, PDF ve ekran okuyucu kabulü yerel JVM/DOM testlerinden ayrı kaldı.
 
 ## Kalite odakları ve sınırlar
 

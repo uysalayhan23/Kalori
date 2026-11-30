@@ -98,6 +98,26 @@ assert.throws(()=>backup.restore(crashed,saved),/rollback is pending/);
 const pending=JSON.parse(crashed.getItem(backup.TRANSACTION_KEY));
 assert.equal(pending.keys.length,6);
 assert.throws(()=>journal.write(crashed,first.journal),/restore pending/);
+// A new journal write can land AFTER the recovery preflight but BEFORE its
+// reverse-ordered rollback reaches that key. The interrupted restore must not
+// erase a newer meal that another browser tab just saved.
+const racingMap=new Map(crashed.map);
+let planReads=0;
+const latestJournal=JSON.stringify({entries:[{id:'other-tab',day:'2026-11-30',food:'Yeni öğün',kcal:90}],water:{}});
+const racingStore={
+  getItem(key){
+    if(key===backup.KEYS.plans&&++planReads===2)racingMap.set(journal.KEY,latestJournal);
+    return racingMap.get(key)??null;
+  },
+  setItem:(key,value)=>racingMap.set(key,String(value)),
+  removeItem:key=>racingMap.delete(key)
+};
+assert.throws(()=>backup.recoverPending(racingStore),/newer changes/,
+  'recovery must re-check every key immediately before rolling it back');
+assert.equal(racingMap.get(journal.KEY),latestJournal,
+  'a concurrent meal entry must survive recovery even if its write lands after preflight');
+assert.ok(racingMap.has(backup.TRANSACTION_KEY),
+  'conflicting recovery must retain its marker for a safe retry');
 crashed.fail(null);
 assert.equal(backup.recoverPending(crashed),true);
 assert.deepEqual(bytes(crashed),crashBefore);
@@ -109,4 +129,4 @@ const zero=backup.capture(empty);
 assert.deepEqual(zero.foods,[]);
 assert.deepEqual(zero.plans,{});
 assert.deepEqual(zero.profile.measurements,[]);
-console.log('PASS: v3 full-personal backup, older format migration, validation, corrupt-store protections, conflict and 6-section rollback.');
+console.log('PASS: v3 full-personal backup, older format migration, validation, corrupt-store protections, concurrent recovery guard and 6-section rollback.');

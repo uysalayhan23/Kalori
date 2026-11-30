@@ -89,15 +89,27 @@
         add.className='kh-barcode-save';add.textContent='Kontrol ettim, yiyeceklerime ekle';
         add.addEventListener('click',()=>{
           if(!pending)return;
-          let items;
+          let items,raw;
           try {
             if(localStorage.getItem('kalori_restore_pending_v1')!==null)throw Error('Geri yükleme bekliyor');
-            items=JSON.parse(localStorage.getItem('kalori_food_library_v1')||'[]');
+            raw=localStorage.getItem('kalori_food_library_v1');
+            items=JSON.parse(raw||'[]');
             if(!Array.isArray(items)||items.length>20000||items.some(item=>!item||typeof item.id!=='string'||typeof item.name!=='string'||!Number.isFinite(item.kcal)))throw Error('Yiyecek kayıtları bozuk');
           } catch {msg('Önceki yiyecek kayıtları okunamadı veya geri yükleme bekliyor. Kayıtların korunması için yeni ürün eklenmedi.');return;}
-          const next=items.filter(item=>item.id!==pending.id&&item.barcode!==pending.barcode);
+          if(items.some(item=>item.id===pending.id&&item.source!=='Open Food Facts')){
+            msg('Bu ürün kimliğiyle kişisel bir yiyecek zaten kayıtlı. Kişisel değişikliklerin korunması için ürün eklenmedi.');
+            return;
+          }
+          // Refresh only this OFF record; a different user-created food may
+          // legitimately share a barcode and must never be silently deleted.
+          const next=items.filter(item=>item.id!==pending.id);
           next.push(pending);
           try {
+            if(localStorage.getItem('kalori_restore_pending_v1')!==null)throw Error('Geri yükleme başladı');
+            if(localStorage.getItem('kalori_food_library_v1')!==raw){
+              msg('Yiyecek kayıtları başka sekmede değişti. Lütfen sayfayı yenileyip yeniden deneyin.');
+              return;
+            }
             if(next.length>20000)throw Error('Yiyecek kütüphanesi dolu');
             localStorage.setItem('kalori_food_library_v1',JSON.stringify(next));
             msg('Kaydedildi. Ürünü yiyeceklerim ve öğün ekleme ekranında bulabilirsin.');

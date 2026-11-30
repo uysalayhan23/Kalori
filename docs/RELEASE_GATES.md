@@ -16,6 +16,8 @@ Bu kayıt, kullanıcının **ara APK gönderme ve tekrar tekrar telefonda test y
 
 - [ ] **Eski Android aktarımında kalıcı disk yazımı:** Altı eski kaynak sayfasının her `LEGACY_PENDING` kopyası artık `commit()` sonucu doğrulanmadan sonraki sayfaya geçmez. `LEGACY_CAPTURE_DONE` başarı işareti kalıcı yazılmadan HTTPS kökene gidilmez; `LEGACY_DONE` kalıcı yazılmadan yeniden yükleme veya tamamlandı kabulü yoktur. Java/JVM kaynak davranış testi `apply()` kaybı, `commit()` false, `commit()` exception ve başarılı commit için geçti. Eşzamanlı kayıt koruması ve v3 veri gövdesi değişmedi. **Gerçek Android fiziksel/SQLite-WebView/SharedPreferences dosya sağlayıcısı ve güç kesintisi yükseltme testi henüz son cihaz kabul kapısında.**
 
+Çok ajanlı son onarımda Android eski/yeni köken **farklı içerik çakışması**, strict profil/menü doğrulaması, v3 geri alma sırasında eşzamanlı günlük güncellemesi, barkod/çevrimiçi kayıtta kişisel yiyecek silinmesi, başka sekmeden öğün geçmişi yenileme ve eksik Node/Java araçlarıyla yanlış yeşil release kapısı test-first ele alındı. Offline kabuk v34 oldu. Bu kod regresyonları **gerçek Android cihaz kabulü yerine geçmez**; hâlen açık olan cihaz/test kutularını kapalı gösterme.
+
 ## Tek son teslim kuralı
 
 1. Yukarıdaki maddelerden kullanılabilir otomasyonla doğrulanabilenleri yeşile çevir. İnceleme bulgusunu testle yeniden üret, düzelt, tekrar test et; yalnız kontrol listesi yazıp bırakma.

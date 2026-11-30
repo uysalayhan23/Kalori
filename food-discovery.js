@@ -60,9 +60,18 @@
     const raw=storage.getItem(STORE_KEY);
     const existing=raw===null?[]:JSON.parse(raw);
     if(!Array.isArray(existing)||existing.length>20000||existing.some(item=>!item||typeof item.id!=='string'||!item.id||typeof item.name!=='string'||!item.name.trim()||!Number.isFinite(item.kcal)))throw Error('Food library unreadable');
-    const next=existing.filter(item=>item&&item.id!==product.id&&item.barcode!==product.barcode);
+    // A personal food may have the same barcode but a different identity, or
+    // an old OFF identity with manually corrected source/nutrition. Neither
+    // is consent to erase that user's record during a network re-import.
+    if(existing.some(item=>(item.barcode===product.barcode&&item.id!==product.id)||
+      (item.id===product.id&&item.source!=='Open Food Facts')))
+      throw Error('Barkod çakışması: kişisel yiyecek kaydı korunuyor');
+    const next=existing.filter(item=>item.id!==product.id);
     next.push(product);
     if(next.length>20000)throw Error('Food library full (20000 records)');
+    // Best-effort stale-save guard across tabs; the document may have changed
+    // since this handler read its local snapshot.
+    if(storage.getItem(STORE_KEY)!==raw)throw Error('Food library changed during import');
     storage.setItem(STORE_KEY,JSON.stringify(next));
     return next;
   }

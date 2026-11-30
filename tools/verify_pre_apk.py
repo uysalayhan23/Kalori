@@ -11,6 +11,11 @@ required=["index.html","foods.html","meal-builder.html","profile.html","barcode.
           "food-catalog.js","packaged-foods.js","usda-foods.js","usda-nutrients.json","food-nutrition-ui.js","food-quality.js","food-search.js","food-discovery.js","journal-data.js","full-backup.js","health-records.js","health-ui.js","kalori-ui.css","kalori-nav.js","apple-touch-icon.png","icon-192.png","icon-512.png","manifest.webmanifest","service-worker.js",
           "tools/import_openfoodfacts.py","tools/import_usda.py","tools/build_usda_bulk.py","tools/audit_packaged.py"]
 failures=[]
+if args.release:
+    # A release validation is not green if its entire JS/JVM test family was
+    # skipped just because the runner lacks the required executable.
+    missing=[name for name in ("node","javac","java") if not shutil.which(name)]
+    if missing:failures.append("Missing required release tool(s): "+", ".join(missing))
 android_files=[
  "android/settings.gradle.kts", "android/build.gradle.kts", "android/gradle.properties",
  "android/app/build.gradle.kts", "android/app/src/main/AndroidManifest.xml",

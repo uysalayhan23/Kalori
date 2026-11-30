@@ -24,6 +24,31 @@ const storage=()=>{let content=null;return {getItem:key=>key===api.STORE_KEY?con
 const s=storage();api.save(s,normalized);api.save(s,{...normalized,name:'Güncellendi'});
 assert.equal(JSON.parse(s.raw()).length,1,'re-import same barcode updates');
 assert.equal(JSON.parse(s.raw())[0].name,'Güncellendi');
+// A user-authored record may share an imported product barcode but have a
+// different identity and manually measured nutrition. An online refresh must
+// never erase that personal record on the strength of barcode equality alone.
+const personal={id:'user-personal-peynir',barcode:normalized.barcode,name:'Ev yapımı peynir',
+  kcal:190,category:'Ev tarifleri',source:'user',notes:'Kendi ölçümüm'};
+const own=storage();own.setItem(api.STORE_KEY,JSON.stringify([personal]));
+const ownBefore=own.raw();
+assert.throws(()=>api.save(own,normalized),/barkod|barcode|çakış|existing/i,
+  'an OFF import must reject a barcode collision with a different personal ID');
+assert.equal(own.raw(),ownBefore,'failed OFF import must leave the entire personal library byte-identical');
+const editedOff={...personal,id:normalized.id,source:'user'};
+own.setItem(api.STORE_KEY,JSON.stringify([editedOff]));
+const editedBefore=own.raw();
+assert.throws(()=>api.save(own,normalized),/barkod|barcode|çakış|existing/i,
+  'a manually edited entry retaining an OFF identity must not be silently replaced');
+assert.equal(own.raw(),editedBefore,'online search must preserve hand-edited OFF fields exactly');
+const priorValue=JSON.stringify([{id:'user-safe',name:'Existing',kcal:120}]);
+const concurrentValue=JSON.stringify([{id:'user-safe',name:'Other tab newer',kcal:135}]);
+let reads=0,writes=0;
+const changedStorage={getItem(key){if(key==='kalori_restore_pending_v1')return null;
+    if(key===api.STORE_KEY)return ++reads===1?priorValue:concurrentValue;return null;},
+  setItem(){writes++;}};
+assert.throws(()=>api.save(changedStorage,normalized),/değiş|changed|conflict/i,
+  'a newer library written by another tab during online import must block stale save');
+assert.equal(writes,0,'online import must not overwrite a concurrently changed library');
 const invalid={getItem:key=>key===api.STORE_KEY?'{wrong':null,setItem:()=>{throw Error('must preserve bad data');}};
 assert.throws(()=>api.save(invalid,normalized),/JSON|Unexpected/);
 const quota={getItem:()=>null,setItem:()=>{throw Error('Full');}};
