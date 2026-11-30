@@ -28,6 +28,31 @@ def read_catalog(path):
     return json.loads(path.read_text(encoding="utf-8").split(PREFIX,1)[1].strip().removesuffix(";"))
 
 class ImportIntegrationTests(unittest.TestCase):
+    def test_historical_off_js_prelude_cannot_be_silently_discarded(self):
+        """Existing catalog wrapper is source evidence, not arbitrary JavaScript.
+
+        An older damaged file can contain executable statements before the
+        expected OFF global assignment.  Looking for the assignment anywhere
+        inside it rewrites that file as if it were our verified ODbL export,
+        silently concealing the unauthorized prelude instead of failing closed.
+        """
+        for prelude in (
+            'globalThis.verifiedMarket="Anpa Gross";\n',
+            '/* Historical ODbL test catalog */\nglobalThis.servingGrams=250;\n',
+        ):
+            with self.subTest(prelude=prelude),tempfile.TemporaryDirectory() as tmp:
+                target=Path(tmp)/"packaged-foods.js"
+                existing_catalog(target,[historic_product("96385074","Korumalı kayıt",210)])
+                original=target.read_text(encoding="utf-8")
+                target.write_text(prelude+original,encoding="utf-8")
+                before=target.read_bytes()
+                proc=subprocess.run([sys.executable,str(IMPORT),"--input",str(FIXTURE),
+                                     "--output",str(target)],capture_output=True,text=True)
+                self.assertNotEqual(proc.returncode,0,
+                    "A damaged historical OFF JS wrapper must not be normalized into a clean catalog")
+                self.assertEqual(target.read_bytes(),before,
+                    "Unknown historical wrapper code must remain intact for manual review")
+
     def test_historical_off_unknown_claim_fields_cannot_be_reratified(self):
         """An additive reimport must not legitimize arbitrary source claims.
 

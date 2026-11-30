@@ -175,6 +175,38 @@ const equallyEmptyPersonalFood={...origins,
  'foods.html':{kalori_food_library_v1:'[]'},'history.html':{kalori_food_library_v1:'[]'}};
 assert.deepEqual(JSON.parse(journal.mergeLegacySnapshots(equallyEmptyPersonalFood,{strict:true}).kalori_food_library_v1),[],
  'identical empty personal food libraries still migrate without inventing records');
+// A deletion is also possible while some personal foods remain. The older
+// file-origin may have [A,B] while the newer page has [A]. Treating both as
+// append-only imports silently brings deleted B back after the HTTPS cutover.
+const privateFoodA={id:'home-soup',name:'Ev çorbası',kcal:148};
+const privateFoodB={id:'home-bulgur',name:'Ev bulguru',kcal:219};
+const removedOneOfTwoPersonalFoods={...origins,
+ 'foods.html':{kalori_food_library_v1:JSON.stringify([privateFoodA,privateFoodB])},
+ 'history.html':{kalori_food_library_v1:JSON.stringify([privateFoodA])}};
+const originalPartialFoodSources=JSON.stringify(removedOneOfTwoPersonalFoods);
+assert.throws(()=>journal.mergeLegacySnapshots(removedOneOfTwoPersonalFoods,{strict:true}),
+ /food.*conflict|conflict.*food/i,
+ 'strict old-origin migration must not resurrect one deleted personal food from a larger older library');
+assert.equal(JSON.stringify(removedOneOfTwoPersonalFoods),originalPartialFoodSources,
+ 'ambiguous partial personal-food deletion must leave raw legacy page snapshots untouched');
+const reversedPartialFoodOrigins={...origins,
+ 'foods.html':{kalori_food_library_v1:JSON.stringify([privateFoodA])},
+ 'history.html':{kalori_food_library_v1:JSON.stringify([privateFoodA,privateFoodB])}};
+assert.throws(()=>journal.mergeLegacySnapshots(reversedPartialFoodOrigins,{strict:true}),
+ /food.*conflict|conflict.*food/i,
+ 'strict deletion protection must not depend on the old page origin merge order');
+const independentPersonalFoodOrigins={...origins,
+ 'foods.html':{kalori_food_library_v1:JSON.stringify([privateFoodA])},
+ 'history.html':{kalori_food_library_v1:JSON.stringify([privateFoodB])}};
+assert.equal(JSON.parse(journal.mergeLegacySnapshots(independentPersonalFoodOrigins,{strict:true}).kalori_food_library_v1).length,2,
+ 'independent non-subset custom foods still migrate together without arbitrary dropping');
+const equivalentPersonalFoodOrigins={...origins,
+ 'foods.html':{kalori_food_library_v1:JSON.stringify([privateFoodA,privateFoodB])},
+ 'history.html':{kalori_food_library_v1:JSON.stringify([
+  {kcal:219,name:'Ev bulguru',id:'home-bulgur'},
+  {kcal:148,name:'Ev çorbası',id:'home-soup'}])}};
+assert.equal(JSON.parse(journal.mergeLegacySnapshots(equivalentPersonalFoodOrigins,{strict:true}).kalori_food_library_v1).length,2,
+ 'the same personal-food library with record and field order differences must not block migration');
 // A meal is also deletable: the complete journal [A] and [] from separate
 // file:// origins are not two append-only batches. The older page may still
 // contain a meal the user deleted. Importing the union into HTTPS resurrects

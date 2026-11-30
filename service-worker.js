@@ -1,5 +1,5 @@
 /* Offline app shell only: never cache API responses or private diary data. */
-const VERSION="kalori-static-v63";
+const VERSION="kalori-static-v64";
 const SHELL=["./","./index.html","./foods.html","./meal-builder.html","./profile.html","./barcode.html","./history.html","./tracking.html","./blood-pressure.html","./period-tracker.html","./health-records.js","./health-ui.js","./food-search.js","./food-discovery.js","./food-catalog.js","./packaged-foods.js","./usda-foods.js","./usda-nutrients.json","./food-nutrition-ui.js","./food-quality.js","./journal-data.js","./full-backup.js","./kalori-ui.css","./kalori-nav.js","./apple-touch-icon.png","./icon-192.png","./icon-512.png","./manifest.webmanifest"];
 function trustedShellMime(url,response){
   // A 200 login/error document can be served at the exact same URL as a JS,
@@ -26,13 +26,21 @@ function trustedShellMime(url,response){
 }
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(VERSION).then(async cache=>{
+    const verified=async()=>{
+      for(const relative of SHELL){
+        const expected=new URL(relative,self.registration.scope).href;
+        const response=await cache.match(expected);
+        if(!response||!response.ok||response.url!==expected||!trustedShellMime(new URL(expected),response))return false;
+      }
+      return true;
+    };
+    // A second worker can install with the same static version while a
+    // complete, verified shell is already cached. Re-downloading into that
+    // cache may overwrite a good entry and then delete the whole offline
+    // diary if another origin response redirects or fails validation.
+    if(await verified())return;
     await cache.addAll(SHELL);
-    for(const relative of SHELL){
-      const expected=new URL(relative,self.registration.scope).href;
-      const response=await cache.match(expected);
-      if(!response||!response.ok||response.url!==expected||!trustedShellMime(new URL(expected),response))
-        throw new Error("Untrusted app shell redirect or content-type during install");
-    }
+    if(!await verified())throw new Error("Untrusted app shell redirect or content-type during install");
   }).catch(async error=>{
     await caches.delete(VERSION);
     throw error;

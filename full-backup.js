@@ -18,6 +18,16 @@
     const parsed=new Date(v+'T12:00:00Z');
     return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===v;
   };
+  function validExportTimestamp(value){
+    // Early v2/v3 bundles may lack this optional metadata, but an explicit
+    // invalid value must not certify a damaged file for a six-section restore.
+    if(value===undefined)return true;
+    if(typeof value!=='string'||value.length>40)return false;
+    const match=/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:Z|[+-](\d{2}):(\d{2}))$/.exec(value);
+    return !!match&&day(match[1])&&Number(match[2])<=23&&Number(match[3])<=59&&
+      Number(match[4])<=59&&(match[5]===undefined||Number(match[5])<=23)&&
+      (match[6]===undefined||Number(match[6])<=59)&&Number.isFinite(Date.parse(value));
+  }
   const boundedString=(v,max)=>v===undefined||(typeof v==='string'&&v.length<=max);
   const decimalQuantity=v=>typeof v==='number'||(typeof v==='string'&&
     /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(v.trim()));
@@ -60,7 +70,7 @@
   }
   function validBundle(value){
     if(!record(value)||!journal.valid(value.journal)||!health.validData('bp',value.bp)||
-       !health.validData('period',value.period))return false;
+       !health.validData('period',value.period)||!validExportTimestamp(value.exportedAt))return false;
     if(value.format===PREVIOUS_FORMAT&&value.version===2){
       // v2 defined only the nutrition/water and two health sections. A file
       // labeled v2 but explicitly carrying profile, personal foods or plans

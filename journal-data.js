@@ -295,21 +295,12 @@
       else merged[KEY]=JSON.stringify(journal);
     }
     const foods=[];const foodIds=new Set(),foodRevisions=new Map();let foundFoods=false,foodMigrationSuffix=0;
-    let explicitEmptyFoods=false,explicitNonemptyFoods=false;
+    const explicitFoodRevisions=[];
     for(const source of [snapshots['foods.html'],snapshots['meal-builder.html'],...originals].filter(Boolean)){
       const data=parsed(source,'kalori_food_library_v1');
       if(data===null)continue;
       if(!Array.isArray(data)){if(strict)throw Error('Legacy foods invalid');continue;}
-      // Unlike a truly absent key on a page that never used custom foods,
-      // an explicit [] can mean the user deleted their last personal food.
-      // A different origin's older nonempty library must not resurrect it
-      // during strict file:// → HTTPS migration; retain both raw origins.
-      if(strict){
-        if(data.length===0)explicitEmptyFoods=true;
-        else explicitNonemptyFoods=true;
-        if(explicitEmptyFoods&&explicitNonemptyFoods)
-          throw Error('Legacy food library conflict between page origins');
-      }
+      const revisions=new Set();
       foundFoods=true;
       for(const item of data){
         if(!item||typeof item.id!=='string'||typeof item.name!=='string'||!Number.isFinite(item.kcal)){
@@ -323,6 +314,7 @@
           !root.KaloriFullBackup.validFoods([item])))throw Error('Legacy food incompatible with v3');
         if(foods.length>=20000){if(strict)throw Error('Legacy food library too large');continue;}
         const revision=legacyRevision(item);
+        revisions.add(revision);
         const known=foodRevisions.get(item.id);
         if(known?.has(revision))continue;
         if(known)known.add(revision);
@@ -337,6 +329,20 @@
           stored={...item,id};
         }
         foodIds.add(stored.id);foods.push(stored);
+      }
+      if(strict){
+        // Personal-food libraries are complete per-origin snapshots, not
+        // append-only batches. [A,B] versus [A], just like [A] versus [],
+        // may mean that B was deleted on one page. A strict subset cannot be
+        // safely unioned and certified as migrated. Missing keys are ignored;
+        // disjoint, independently created foods can still be merged.
+        for(const previous of explicitFoodRevisions){
+          const currentIsSubset=[...revisions].every(revision=>previous.has(revision));
+          const previousIsSubset=[...previous].every(revision=>revisions.has(revision));
+          if(currentIsSubset!==previousIsSubset)
+            throw Error('Legacy food library conflict between page origins');
+        }
+        explicitFoodRevisions.push(revisions);
       }
     }
     if(foundFoods)merged.kalori_food_library_v1=JSON.stringify(foods);

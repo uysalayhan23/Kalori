@@ -118,6 +118,9 @@
     'Spices, pepper, black':'Karabiber (baharat)',
     'Spices, thyme, dried':'Kurutulmuş kekik',
     'Thyme, fresh':'Taze kekik',
+    'Spearmint, dried':'Kurutulmuş kıvırcık nane (spearmint)',
+    'Peppermint, fresh':'Taze biber nanesi (peppermint)',
+    'Spearmint, fresh':'Taze kıvırcık nane (spearmint)',
     'Coriander (cilantro) leaves, raw':'Çiğ kişniş yaprağı',
     'Spices, coriander leaf, dried':'Kurutulmuş kişniş yaprağı',
     'Spices, coriander seed':'Kişniş tohumu',
@@ -157,6 +160,7 @@
     ekmek:'bread',tavuk:'chicken',balik:'fish',sogan:'onion',domates:'tomato',patates:'potato',
     elma:'apple',muz:'banana',cilek:'strawberry',yogurt:'yogurt',cay:'tea',kahve:'coffee',
     kofte:'meatball',mercimek:'lentil',fasulye:'bean',nohut:'chickpea',yulaf:'oat',
+    nane:['spearmint','peppermint'],
     seker:'sugar',tuz:'salt',yag:['oil','fat'],tereyagi:'butter',findik:'hazelnut',badem:'almond',
     salatalik:'cucumber',limon:'lemon',portakal:'orange',uzum:'grape',ceviz:'walnut',
     makarna:'pasta',kirmizi:'red',et:['meat','beef','lamb'],taze:'fresh',corba:'soup',tatli:'dessert',
@@ -302,6 +306,9 @@
     // No generic USDA "thyme"/"coriander" nutrition is asserted here:
     // these broad labels offer each existing, explicitly qualified source.
     kekik:'thyme',
+    // Original distinct USDA mint herb species are offered by generic nane.
+    // Explicit dried nane selects the actual shipped dried spearmint record.
+    'kuru nane':'spearmint dried',
     kisnis:'coriander',
     karanfil:'spices cloves ground',
     'kuru kekik':'spices thyme dried',

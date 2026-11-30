@@ -25,6 +25,13 @@ HISTORIC_PRODUCT_FIELDS=frozenset({
     "verification","sourceReference","basis","lastModified",
 })
 
+# The JS bundle may have its shipped ODbL attribution block comment before
+# the global assignment, but no executable statements. Searching for the
+# assignment anywhere in a damaged previous file would silently discard an
+# unknown script prefix and re-publish the remaining rows as clean OFF data.
+# Tempered comment matching rejects embedded */ followed by arbitrary code.
+HISTORIC_JS_PRELUDE=re.compile(r'\s*(?:/\*(?:(?!\*/)[\s\S])*\*/\s*)*')
+
 MARKET_PATTERN = (
     ("BİM", r"bim(?: market(?:ler(?:i)?)?)?"),
     ("A101", r"a101(?: market(?:ler(?:i)?)?)?"),
@@ -310,9 +317,12 @@ def run():
         try:
             previous_raw=target.read_text(encoding="utf-8")
             prefix="globalThis.KaloriPackagedFoods="
-            if prefix not in previous_raw or not previous_raw.strip().endswith(";"):
+            assignment_start=previous_raw.find(prefix)
+            if (assignment_start<0 or
+                    HISTORIC_JS_PRELUDE.fullmatch(previous_raw[:assignment_start]) is None or
+                    not previous_raw.strip().endswith(";")):
                 raise ValueError("unrecognized existing catalog")
-            previous=json.loads(previous_raw.split(prefix,1)[1].strip()[:-1],
+            previous=json.loads(previous_raw[assignment_start+len(prefix):].strip()[:-1],
                                 object_pairs_hook=unambiguous_json_object)
             if not isinstance(previous,list):raise ValueError("catalog must be an array")
             seen=set()

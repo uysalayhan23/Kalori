@@ -77,6 +77,8 @@ public final class ActivityBehaviorHarness {
    boolean throwOnEvaluate=false;
    boolean throwOnStopLoading=false,throwOnRemoveBridge=false,throwOnDestroy=false;
    boolean throwOnPause=false,throwOnResume=false;
+   boolean throwOnCanGoBack=false,throwOnGoBack=false,hasHistory=false;
+   int backNavigations=0;
    boolean delayJavascript=false,throwOnGetUrl=false;
    ValueCallback<String> pendingJavascriptCallback;
    String pendingJavascriptResult;
@@ -128,6 +130,14 @@ public final class ActivityBehaviorHarness {
    @Override public void onResume(){
      resumes++;
      if(throwOnResume)throw new IllegalStateException("WebView renderer died during foregrounding");
+   }
+   @Override public boolean canGoBack(){
+     if(throwOnCanGoBack)throw new IllegalStateException("WebView renderer died during back-history lookup");
+     return hasHistory;
+   }
+   @Override public void goBack(){
+     if(throwOnGoBack)throw new IllegalStateException("WebView renderer died during back navigation");
+     backNavigations++;
    }
  }
  static void runMigration(MainActivity activity,String method,ProbeWebView browser)throws Exception{
@@ -342,6 +352,37 @@ public final class ActivityBehaviorHarness {
    interruptedLifecycle.resumeActivity();
    check(detachedLifecycle.pauses==2 && detachedLifecycle.resumes==2,
      "healthy resumed WebView must still receive future lifecycle calls");
+   // Android's Back gesture can race a WebView renderer crash. Neither
+   // reading history nor navigating it may take down the Activity; fall back
+   // to native Back, without writing migration flags or personal records.
+   CheckActivity backActivity=new CheckActivity();
+   ProbeWebView backBrowser=new ProbeWebView(backActivity);
+   MigrationPrefs backPrefs=new MigrationPrefs();
+   backPrefs.migrationComplete=true;
+   set(backActivity,"migrationPrefs",backPrefs);
+   set(backActivity,"view",backBrowser);
+   int beforeFallbacks=android.app.Activity.backFallbacks;
+   backBrowser.throwOnCanGoBack=true;
+   backActivity.onBackPressed();
+   check(android.app.Activity.backFallbacks==beforeFallbacks+1 &&
+     backBrowser.backNavigations==0 && backPrefs.commits==0,
+     "renderer failure while checking WebView back history must use native Back safely");
+   backBrowser.throwOnCanGoBack=false;
+   backBrowser.hasHistory=true;
+   backBrowser.throwOnGoBack=true;
+   backActivity.onBackPressed();
+   check(android.app.Activity.backFallbacks==beforeFallbacks+2 &&
+     backBrowser.backNavigations==0 && backPrefs.commits==0,
+     "renderer failure during WebView back navigation must use native Back safely");
+   backBrowser.throwOnGoBack=false;
+   backActivity.onBackPressed();
+   check(android.app.Activity.backFallbacks==beforeFallbacks+2 &&
+     backBrowser.backNavigations==1,
+     "healthy WebView navigation should remain in-app and not finish the Activity");
+   backBrowser.hasHistory=false;
+   backActivity.onBackPressed();
+   check(android.app.Activity.backFallbacks==beforeFallbacks+3,
+     "empty WebView history should preserve native Back fallback");
    // Android may recreate an Activity using WebView navigation history saved
    // while a legacy file:// page was still open. Migration may meanwhile
    // finish on disk, so blindly restoring that stale file-origin history
@@ -951,6 +992,8 @@ def main():
             if name=="android/app/Activity.java":
                 body=body.replace('public void runOnUiThread(Runnable r){}',
                     'public void runOnUiThread(Runnable r){r.run();}')
+                body=body.replace('public void onBackPressed(){}',
+                    'public static int backFallbacks=0;public void onBackPressed(){backFallbacks++;}')
             if name=="org/json/JSONArray.java":
                 # The migration capture callback uses a JSON-quoted string;
                 # the stub supplies a valid empty object for the harness.

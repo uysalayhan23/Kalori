@@ -302,7 +302,9 @@
     catch(error){frameSettled=true;browserPrintPending=false;frame.remove();feedback('PDF hazırlanamadı. Kayıtlar korunuyor; tekrar deneyebilirsin.',true);}
   });
   window.addEventListener('storage',event=>{
-    if(event.key===api.KEYS[kind]||event.key==='kalori_restore_pending_v1')reload();
+    // A different tab's localStorage.clear() publishes key === null. Refresh
+    // private health records too, so cleared data cannot remain on-screen.
+    if(event.key===null||event.key===api.KEYS[kind]||event.key==='kalori_restore_pending_v1')reload();
   });
   reset();reload();
 })();

@@ -575,7 +575,20 @@ public class MainActivity extends Activity {
         }
     }
     @Override public void onBackPressed() {
-        if(view != null && view.canGoBack()) view.goBack(); else super.onBackPressed();
+        if(view!=null){
+            try{
+                if(view.canGoBack()){
+                    view.goBack();
+                    return;
+                }
+            }catch(RuntimeException error){
+                // A detached renderer may throw both when querying history
+                // and when following it. Keep the native Back gesture usable;
+                // no private journal or migration state is changed here.
+                android.util.Log.e("Kalori","WebView back navigation unavailable",error);
+            }
+        }
+        super.onBackPressed();
     }
     @Override public void onDestroy() {
         activityDestroyed=true;

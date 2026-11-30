@@ -565,4 +565,25 @@ function screen(kind,options={}){
   assert.equal(cancelled.document.activeElement,cancelledAction,
     'cancelled deletion must not steal focus from the original action');
 }
+{
+  // localStorage.clear() in another tab dispatches a storage event with a
+  // null key. After clearing personal data, the visible health history and
+  // printable report must not keep exposing stale blood-pressure/period rows.
+  for(const kind of ['bp','period']){
+    const row=kind==='bp'
+      ?{id:'bp-private',day:'2026-11-28',time:'09:30',sys:122,dia:82,pulse:70,note:'Özel ölçüm'}
+      :{id:'period-private',start:'2026-11-20',end:'2026-11-23',flow:'Orta',note:'Özel adet notu'};
+    const key=api.KEYS[kind],raw=JSON.stringify({records:[row]});
+    const s=screen(kind,{initialEntries:[[key,raw]]});
+    assert.equal(s.get('records').children.length,1,'saved health history is initially displayed');
+    s.storage.removeItem(key);
+    s.window.dispatch('storage',{key:null});
+    assert.equal(s.get('records').children.length,1,'the cleared view must show its single empty-state message');
+    assert.equal(s.get('records').children[0].tag,'p',
+      'a cross-tab localStorage.clear() must immediately hide erased private '+kind+' records');
+    assert.equal(s.get('print').disabled,true,'erased '+kind+' records must not remain exportable');
+    assert.equal(s.get('count').textContent,'0 / 0 kayıt','the record count must follow cleared storage');
+    assert.equal(s.storage.getItem(key),null,'the health UI must never recreate cleared raw data');
+  }
+}
 console.log('PASS: simulated health UI saves, stale edits, period overlaps and range filters, deletes and Android PDF bridge.');

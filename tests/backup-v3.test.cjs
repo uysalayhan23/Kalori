@@ -35,6 +35,26 @@ assert.equal(saved.format,'kalori_backup_v3');
 assert.equal(saved.version,3);
 for(const name of Object.keys(first))assert.deepEqual(saved[name],first[name],name+' included in one export');
 assert.equal(backup.validBundle(saved),true);
+// An explicit export timestamp is part of the file's source information. A
+// malformed date must not be accepted as a trustworthy complete six-section
+// backup, since restore would overwrite every existing personal section.
+// Missing timestamps remain compatible with historical v2/v3 files.
+for(const badTimestamp of [null,{},'not-a-date','2026-02-30T12:00:00.000Z',
+  '2026-11-29T99:00:00.000Z']){
+  const invalidTimestamp={...saved,exportedAt:badTimestamp};
+  assert.equal(backup.validBundle(invalidTimestamp),false,
+    'invalid explicit export timestamp must fail bundle verification');
+  const target=storage(second),before=bytes(target);
+  assert.throws(()=>backup.restore(target,invalidTimestamp),/invalid|incomplete/i,
+    'invalid timestamp must be rejected before any personal data is overwritten');
+  assert.deepEqual(bytes(target),before,'all six personal sections must be untouched');
+  assert.equal(target.getItem(backup.TRANSACTION_KEY),null,
+    'no restore marker should be installed for invalid source metadata');
+}
+assert.equal(backup.validBundle({...saved,exportedAt:undefined}),true,
+  'v3 legacy backup without an export timestamp must remain readable');
+assert.equal(backup.validBundle({...saved,exportedAt:'2026-11-29T09:15:00Z'}),true,
+  'historical ISO timestamps without milliseconds must remain readable');
 // A file labeled v3 with a seventh personal-data section must not be
 // silently treated as our six-section schema. Otherwise restore reports
 // success but simply discards records the supplied file explicitly contains.
@@ -293,6 +313,11 @@ assert.deepEqual(bytes(ignoredCleanup),bytes(storage(second)),
 
 // The old combined v2 backup must not erase any newer profile, custom food or plan.
 const v2={format:'kalori_backup_v2',version:2,journal:first.journal,bp:first.bp,period:first.period};
+assert.equal(backup.validBundle(v2),true,'old v2 files without timestamps remain supported');
+assert.equal(backup.validBundle({...v2,exportedAt:'2026-11-29T12:15:00+03:00'}),true,
+  'historical v2 ISO timestamps with local timezone offsets remain supported');
+assert.equal(backup.validBundle({...v2,exportedAt:'2026-02-30T12:15:00+03:00'}),false,
+  'damaged v2 explicit source metadata must fail the same validation as v3');
 const v2Extra={...v2,hydrationNotes:[{day:'2026-11-29',note:'Eski su notu'}]};
 assert.equal(backup.validBundle(v2Extra),false,
   'a v2 file with an unknown personal section cannot be downgraded to three sections');

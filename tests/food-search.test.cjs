@@ -163,6 +163,37 @@ assert.ok(api.search(official,'kişniş',10).some(f=>f.id==='usda-169997'),
   'unqualified coriander should also offer the real fresh leaf source');
 assert.equal(api.search(official,'karanfil',1)[0]?.id,'usda-171321',
   'generic spice lookup should show its explicitly ground source, not fabricate a whole clove');
+// Turkish nane is neither English "cane" syrup nor "nance" fruit. The
+// shipped USDA catalogue has two distinct fresh mint species and dried
+// spearmint; source kcal/portions must remain distinct rather than guessing
+// a single nane energy value or assigning a bundle/teaspoon gram weight.
+for(const [id,name,kcal] of [
+  ['usda-172239','Spearmint, dried',285],
+  ['usda-173474','Peppermint, fresh',70],
+  ['usda-173475','Spearmint, fresh',44]
+]){
+  const food=official.find(item=>item.id===id);
+  assert.equal(food?.name,name,'original USDA mint source record exists: '+id);
+  assert.equal(food.kcal,kcal,'original USDA mint source nutrition remains unchanged: '+id);
+  assert.equal(food.source,'USDA SR Legacy 2018','mint must remain source-backed: '+id);
+  assert.ok(food.portions.some(portion=>Number.isFinite(portion.grams)&&portion.grams>0),
+    'original mint source portions must survive: '+id);
+  assert.ok(api.displayLabel(food).includes(name),'mint label must preserve English source name: '+id);
+}
+const genericMint=api.search(official,'nane',10).map(food=>food.id);
+for(const id of ['usda-172239','usda-173474','usda-173475']){
+  assert.ok(genericMint.includes(id),'generic Turkish nane must show distinct fresh/dried source: '+id);
+}
+assert.equal(api.search(official,'kuru nane',1)[0]?.id,'usda-172239',
+  'explicit dried mint must select the original dried spearmint, not fresh or candy');
+for(const id of ['usda-173474','usda-173475']){
+  assert.ok(api.search(official,'taze nane',10).some(food=>food.id===id),
+    'explicit fresh mint must expose both original fresh sources: '+id);
+}
+assert.ok(api.search(official,'1 demet nane',10).some(food=>food.id==='usda-173475'),
+  'a bundle in a Turkish query must find a source food without inventing bundle grams');
+assert.equal(api.search(official,'mint julep',1)[0]?.id,'usda-2710643',
+  'the original mint cocktail must remain separately searchable in English');
 // Turkey's 'hurma' (date) and 'cennet/Trabzon hurması' (persimmon)
 // are DIFFERENT sourced fruits; fresh/dried and Medjool/Deglet Noor
 // are also different original FDC foods. Do not infer interchangeable
