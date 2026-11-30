@@ -30,6 +30,19 @@ assert.equal(saved.format,'kalori_backup_v3');
 assert.equal(saved.version,3);
 for(const name of Object.keys(first))assert.deepEqual(saved[name],first[name],name+' included in one export');
 assert.equal(backup.validBundle(saved),true);
+// Profile measurements and saved menu dates must use actual calendar days.
+// Regex-only validation used to accept February 30 and month 13 in a v3
+// backup, which would become inaccessible from real Android date pickers.
+for(const impossibleDay of ['2026-02-30','2025-02-29','2026-04-31','2026-13-01']){
+  assert.equal(backup.validProfile({...first.profile,measurements:[{...first.profile.measurements[0],date:impossibleDay}]}),false,
+    'v3 profile must reject an impossible measurement date: '+impossibleDay);
+  assert.equal(backup.validPlans({[impossibleDay]:first.plans['2026-11-29']}),false,
+    'v3 saved menu must reject an impossible date key: '+impossibleDay);
+}
+assert.equal(backup.validProfile({...first.profile,measurements:[{date:'2024-02-29',height:'185',weight:'108'}]}),true,
+  'valid leap-day measurements must survive old v3 backups');
+assert.equal(backup.validPlans({'2024-02-29':first.plans['2026-11-29']}),true,
+  'valid leap-day saved menus must stay compatible');
 // An export reads six independent storage keys. If another tab updates a
 // section while those reads are in progress, the exported file must not mix
 // records from two different points in time and claim a successful snapshot.
@@ -78,9 +91,11 @@ for(const invalid of [
   {...saved,foods:[{id:'user-x',name:'',kcal:12}]},
   {...saved,foods:[...first.foods,first.foods[0]]},
   {...saved,profile:{...first.profile,measurements:[{date:'bad',height:'185',weight:'108'}]}},
+  {...saved,profile:{...first.profile,measurements:[{date:'2026-02-30',height:'185',weight:'108'}]}},
   {...saved,profile:{...first.profile,diet:'unknown'}},
   {...saved,journal:{...first.journal,waterServings:{'2026-11-29':[-500]}}},
   {...saved,plans:{'2026-11-29':{version:0,lines:[{meal:'Kahvaltı',id:'user-one',grams:-10}]}}},
+  {...saved,plans:{'2026-02-30':first.plans['2026-11-29']}},
   {...saved,version:4}
 ]){
   const target=storage(second),before=bytes(target);

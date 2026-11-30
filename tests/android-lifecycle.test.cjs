@@ -17,7 +17,12 @@ assert.match(java,/view\.onPause\(\)/);
 assert.match(java,/view\.onResume\(\)/);
 assert.match(java,/view\.stopLoading\(\)/);
 assert.match(java,/view\.removeJavascriptInterface\("KaloriAndroid"\)/);
-assert.match(java,/uploadCallback\.onReceiveValue\(null\)/);
+assert.match(java,/private void finishFileChooser\(Uri\[\] result\)/,
+ 'file chooser completion must use the hardened callback cleanup');
+assert.match(java,/uploadCallback=null;\s*if\(callback==null\)return;\s*try\{callback\.onReceiveValue\(result\);\}\s*catch\(RuntimeException/,
+ 'stale renderer callback exceptions must not abort Activity cleanup');
+assert.match(java,/if\(uploadCallback!=null\)finishFileChooser\(null\);/,
+ 'destroying the WebView must cancel and release a pending import callback');
 assert.match(java,/pendingBackup=null/);
 assert.doesNotMatch(java,/outState\.putString\([^\n]*pendingBackup/);
 assert.match(manifest,/android:allowBackup="false"/);

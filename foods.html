@@ -81,6 +81,16 @@ $('onlineSearch').addEventListener('click',async()=>{
 $('addOwnFood').addEventListener('click',()=>{const panel=$('editorPanel');panel.open=true;panel.scrollIntoView?.({behavior:'smooth',block:'start'});$('name').focus?.()});
 $('editor').addEventListener('submit',e=>{e.preventDefault();const id=$('id').value;const kcal=Number($('kcal').value);if(!Number.isFinite(kcal)||kcal<0||kcal>1000)return;const record={id:'user-'+Date.now()+'-'+Math.random().toString(36).slice(2),name:$('name').value.trim(),brand:$('brand').value.trim(),store:$('store').value.trim(),category:$('cat').value.trim(),kcal,notes:$('notes').value.trim(),source:'user'};if(!record.name||!record.category)return;if(id&&!id.startsWith('user-'))record.replaces=id;const next=[...custom.filter(x=>x.id!==id),record];if(persist(next)){$('editor').reset();$('id').value='';render()}});
 $('reset').addEventListener('click',()=>{$('editor').reset();$('id').value=''});$('search').addEventListener('input',()=>{page=0;$('onlineResults').replaceChildren();$('onlineStatus').textContent='İnternet araması yalnızca bu düğmeye basınca yapılır.';render()});$('category').addEventListener('change',()=>{page=0;render()});$('portionFood').addEventListener('change',calc);$('portionSearch').addEventListener('input',portionOptions);$('grams').addEventListener('input',calc);
-$('export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({format:'kalori_food_library_v1',custom,starterVersion:1},null,2)],{type:'application/json'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download='kalori-yiyeceklerim.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)});
+$('export').addEventListener('click',()=>{
+ if(foodUnreadable){$('status').textContent='Yiyecek kayıtları okunamadı. Eksik yedek oluşturmamak için dışa aktarma durduruldu.';return}
+ try{
+   if(localStorage.getItem('kalori_restore_pending_v1')!==null){$('status').textContent='Geri yükleme devam ediyor. Güvenilir yiyecek yedeği için işlemi tamamlayıp tekrar deneyin.';return}
+   const snapshot=localStorage.getItem(KEY);
+   if(snapshot!==libraryRaw){$('status').textContent='Yiyecekler başka sekmede değişti. Eksik yedek oluşturmamak için sayfayı yeniden açın.';return}
+   const payload=JSON.stringify({format:'kalori_food_library_v1',custom,starterVersion:1},null,2);
+   if(localStorage.getItem(KEY)!==snapshot||localStorage.getItem('kalori_restore_pending_v1')!==null){$('status').textContent='Yiyecekler veya geri yükleme durumu değişti. Sayfayı yenileyip tekrar deneyin.';return}
+   const blob=new Blob([payload],{type:'application/json'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download='kalori-yiyeceklerim.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
+ }catch{$('status').textContent='Yiyecek yedeği hazırlanamadı. Önceki kayıtlar korunuyor.'}
+});
 $('restore').addEventListener('click',()=>{if(confirm('Eklediğiniz ve değiştirdiğiniz bütün yiyecekler silinsin, örnek katalog geri gelsin mi?')&&persist([]))render()});const initial=new URLSearchParams(globalThis.location?.search||'').get('q');if(initial)$('search').value=initial.slice(0,80);render()})();
 </script><script>if('serviceWorker' in navigator && location.protocol!=='file:' && location.hostname!=='appassets.androidplatform.net'){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}))}</script><script src="kalori-nav.js"></script></body></html>

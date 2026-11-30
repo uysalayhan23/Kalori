@@ -95,7 +95,7 @@
   form.addEventListener('submit',event=>{
     event.preventDefault();
     if(blocked){feedback('Veriler okunamadığı için yeni kayıt yapılmadı; önce depolamayı kontrol et.',true);return;}
-    const id=editing||('k'+Date.now().toString(36)+Math.random().toString(36).slice(2,10));
+    const id=editing||(globalThis.crypto?.randomUUID?.()||'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,10));
     const row=isBP?{
       id,day:$('day').value,time:$('time').value,sys:Number($('sys').value),dia:Number($('dia').value),
       pulse:$('pulse').value===''?null:Number($('pulse').value),note:$('note').value
@@ -104,10 +104,11 @@
       feedback(isBP?'Ölçüm değerlerini kontrol et. Büyük tansiyon, küçük tansiyondan yüksek olmalı.':'Tarihleri kontrol et. Bitiş günü başlangıçtan önce olamaz.',true);
       return;
     }
-    try{data=api.saveRow(localStorage,kind,row,editBaseline);reset();render();feedback('Kayıt kaydedildi.');}
+    try{data=editing?api.saveRow(localStorage,kind,row,editBaseline):api.createRow(localStorage,kind,row);reset();render();feedback('Kayıt kaydedildi.');}
     catch(error){
       if(error.code==='PERIOD_OVERLAP')feedback('Seçtiğin günler başka bir adet dönemiyle çakışıyor. Mevcut dönemi düzenleyebilirsin.',true);
       else if(error.code==='STALE_EDIT')feedback('Bu kayıt başka bir sekmede değiştirildi veya silindi. Önce düzenlemeyi iptal edip güncel kaydı aç.',true);
+      else if(error.code==='DUPLICATE_ID')feedback('Kayıt kimliği zaten kullanılıyor. Önceki kayıtlar korunuyor; tekrar dene.',true);
       else feedback('Kayıt kaydedilemedi. Cihaz depolamasını kontrol et; önceki veriler korunuyor.',true);
     }
   });

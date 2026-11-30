@@ -83,6 +83,10 @@
     'diyet kola':'soft drink cola diet','kola diyet':'soft drink cola diet',
     'light kola':'soft drink cola diet','kola light':'soft drink cola diet',
     'diet cola':'soft drink cola diet','cola diet':'soft drink cola diet',
+    // These qualifiers have distinct verified USDA milk products. Preserve
+    // exact source composition; do not infer 1% or 2% from vague "az yağlı".
+    'tam yagli sut':'milk whole','yagsiz sut':'milk fat free skim',
+    'laktozsuz sut':'milk lactose free','sut tozu':'milk dry not reconstituted',
     'patates kizartmasi':'potato french fries','elma suyu':'apple juice',
     'uzum suyu':'grape juice','nar suyu':'pomegranate juice',
     'mercimek corbasi':'soup lentil',
@@ -172,6 +176,13 @@
       .map(match=>Number((match[1]||match[2]).replace(',','.')));
     const percentQuery=queryPercents.length>0;
     const verifiedDietCola=phraseAliases[q]==='soft drink cola diet';
+    // A bare Cola Zero query is ambiguous against the NOS Zero energy drink,
+    // whose manufacturer is 'Coca-Cola Company'. Explicit NOS/guarana/energy
+    // drink qualifiers unambiguously identify that actual source and must
+    // not be hidden, especially when searching its full original title.
+    const zeroColaQuery=words.includes('zero')&&words.some(word=>word==='kola'||word==='cola')&&
+      !words.includes('nos')&&!words.includes('guarana')&&
+      !(words.includes('energy')&&words.includes('drink'));
     const ranking=[],seen=new Set();
     function collect(tokens,penalty,strict=[]){
       const phrase=tokens.join(' ');
@@ -183,6 +194,12 @@
         // variants; do not silently hide the user's own non-USDA foods.
         if(verifiedDietCola&&/^USDA (FNDDS|SR Legacy) /.test(food.source||'')&&
           !(title.startsWith('soft drink cola')&&title.includes('diet')))continue;
+        // 'Coca-Cola Company' in a producer field is not the branded cola
+        // product itself: NOS Zero is a guarana energy drink, not Cola Zero.
+        // Require the zero-cola product phrase in the original USDA title.
+        // A user's own exact product stays searchable without invented kcal.
+        if(zeroColaQuery&&/^USDA (FNDDS|SR Legacy) /.test(food.source||'')&&
+          !/(?:^| )(?:cola zero|zero cola)(?: |$)/.test(title))continue;
         // Percentages identify a different composition, not a prefix token:
         // 3% milk must not match 3.7% or 3.25% milk. This check uses only
         // percentages explicitly present in the unmodified source name.
@@ -244,7 +261,7 @@
     }
     for(const row of expansions(words))collect(row.tokens,2,row.strict);
     // Typo suggestions are deliberately considered only when there is no exact/prefix match.
-    if(!ranking.length&&q.length>=4&&!words.some(word=>unsourcedTurkishDishes.has(word))){
+    if(!ranking.length&&!zeroColaQuery&&q.length>=4&&!words.some(word=>unsourcedTurkishDishes.has(word))){
       for(const food of foods){
         const tokens=indexed(food).tokens;
         if(words.every(word=>tokens.some(token=>word.length>=4&&distanceOne(word,token))))ranking.push({food,score:10});

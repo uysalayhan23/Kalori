@@ -43,6 +43,21 @@ assert.equal(invalidPeriodStorage.getItem(api.KEYS.period),invalidPeriodJSON,
 assert.equal(api.validRecord('period',period('p',{flow:'Riskli'})),false);
 const store=mem();
 assert.equal(api.read(store,'bp').records.length,0);
+// A newly generated BP/period ID can collide with an older imported record
+// (or a frozen clock/random source). The create path must never silently
+// interpret that as an edit and overwrite existing personal health history.
+const collision=mem();
+api.saveRow(collision,'bp',bp('same-id'));
+const protectedBp=collision.getItem(api.KEYS.bp);
+assert.throws(()=>api.createRow(collision,'bp',bp('same-id',{sys:200})),
+ error=>error.code==='DUPLICATE_ID','a new BP ID collision must fail without replacing a saved measurement');
+assert.equal(collision.getItem(api.KEYS.bp),protectedBp,'rejected duplicate BP leaves original JSON unchanged');
+api.saveRow(collision,'period',period('same-period'));
+const protectedPeriod=collision.getItem(api.KEYS.period);
+assert.throws(()=>api.createRow(collision,'period',period('same-period',{start:'2026-12-11',end:'2026-12-13'})),
+ error=>error.code==='DUPLICATE_ID','a new period ID collision must fail without replacing a saved cycle');
+assert.equal(collision.getItem(api.KEYS.period),protectedPeriod,'rejected period collision leaves original JSON unchanged');
+assert.equal(api.createRow(collision,'bp',bp('new-safe-id')).records.length,2,'distinct new health ID must save normally');
 api.saveRow(store,'bp',bp('a'));
 api.saveRow(store,'bp',bp('b',{pulse:null}));
 api.saveRow(store,'bp',bp('a',{sys:124}));

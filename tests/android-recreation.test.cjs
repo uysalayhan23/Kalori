@@ -8,7 +8,11 @@ assert.doesNotMatch(java,/outState\.putString\([^\n]*pendingBackup/);
 assert.match(java,/if\(resultCode==RESULT_OK && data!=null && data\.getData\(\)!=null && json==null\)/);
 assert.match(java,/Uygulama yeniden açıldığı için yedekleme tamamlanamadı/);
 assert.match(java,/else if\(resultCode==RESULT_OK\)\{\s*Toast\.makeText\(this,"Dosya seçimi/);
-assert.match(java,/uploadCallback\.onReceiveValue\(null\);uploadCallback=null/);
+assert.match(java,/private void finishFileChooser\(Uri\[\] result\)/);
+assert.match(java,/uploadCallback=null;\s*if\(callback==null\)return;\s*try\{callback\.onReceiveValue\(result\);\}/,
+ 'callback must be cleared before invoking a potentially invalidated WebView renderer');
+assert.match(java,/if\(uploadCallback!=null\)finishFileChooser\(null\);/,
+ 'destroy must not leave a stale import callback in a recreated Activity');
 assert.match(java,/pendingBackup=null/);
 assert.match(java,/view\.removeJavascriptInterface\("KaloriAndroid"\)/);
 assert.match(java,/if\(stream==null\)throw new IOException/);

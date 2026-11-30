@@ -11,7 +11,11 @@
   const entries=Object.entries(KEYS);
   const own=(obj,key)=>Object.prototype.hasOwnProperty.call(obj,key);
   const record=v=>v&&typeof v==='object'&&!Array.isArray(v);
-  const day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v);
+  const day=v=>{
+    if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;
+    const parsed=new Date(v+'T12:00:00Z');
+    return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===v;
+  };
   const boundedString=(v,max)=>v===undefined||(typeof v==='string'&&v.length<=max);
   const quantity=(v,min,max)=>v===undefined||v===''||((typeof v==='string'||typeof v==='number')&&
     String(v).trim()!==''&&Number.isFinite(Number(v))&&Number(v)>=min&&Number(v)<=max);

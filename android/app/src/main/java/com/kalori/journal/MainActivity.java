@@ -52,6 +52,18 @@ public class MainActivity extends Activity {
     private void backupError(String message) {
         runOnUiThread(()->Toast.makeText(MainActivity.this,message,Toast.LENGTH_LONG).show());
     }
+    private void finishFileChooser(Uri[] result){
+        ValueCallback<Uri[]> callback=uploadCallback;
+        // Release before invoking WebView code: a stale renderer callback may
+        // throw, but must not retain a dead chooser or abort Activity cleanup.
+        uploadCallback=null;
+        if(callback==null)return;
+        try{callback.onReceiveValue(result);}
+        catch(RuntimeException error){
+            android.util.Log.e("Kalori","File chooser callback failed",error);
+            Toast.makeText(this,"Dosya seçimi tamamlanamadı. Lütfen yeniden deneyin.",Toast.LENGTH_LONG).show();
+        }
+    }
     private boolean commitMigrationFlag(String key){
         try{
             if(migrationPrefs.edit().putBoolean(key,true).commit())return true;
@@ -256,13 +268,13 @@ public class MainActivity extends Activity {
         },"KaloriAndroid");
         view.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> callback, FileChooserParams params) {
-                if(uploadCallback!=null){uploadCallback.onReceiveValue(null);uploadCallback=null;}
+                if(uploadCallback!=null)finishFileChooser(null);
                 uploadCallback=callback;
                 Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
                 intent.setType("application/json");
                 try { startActivityForResult(intent,FILE_PICKER_REQUEST);return true; }
-                catch(android.content.ActivityNotFoundException error){uploadCallback=null;callback.onReceiveValue(null);return false;}
+                catch(android.content.ActivityNotFoundException error){finishFileChooser(null);return false;}
             }
         });
         final WebViewAssetLoader assetLoader=new WebViewAssetLoader.Builder()
@@ -337,8 +349,7 @@ public class MainActivity extends Activity {
         if(requestCode!=FILE_PICKER_REQUEST)return;
         if(uploadCallback!=null){
             Uri uri=resultCode==RESULT_OK&&data!=null?data.getData():null;
-            uploadCallback.onReceiveValue(uri==null?null:new Uri[]{uri});
-            uploadCallback=null;
+            finishFileChooser(uri==null?null:new Uri[]{uri});
         } else if(resultCode==RESULT_OK){
             Toast.makeText(this,"Dosya seçimi uygulama yeniden açıldığı için tamamlanamadı. Tekrar seçin.",Toast.LENGTH_LONG).show();
         }
@@ -348,7 +359,7 @@ public class MainActivity extends Activity {
     }
     @Override public void onDestroy() {
         pendingBackup=null;
-        if(uploadCallback!=null){uploadCallback.onReceiveValue(null);uploadCallback=null;}
+        if(uploadCallback!=null)finishFileChooser(null);
         if(view != null){view.stopLoading();view.removeJavascriptInterface("KaloriAndroid");view.destroy();view=null;}
         if(printView!=null){printView.destroy();printView=null;}
         super.onDestroy();

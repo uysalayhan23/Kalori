@@ -123,6 +123,32 @@ const familiarSources=[
 ];
 require('../usda-foods.js');
 const official=globalThis.KaloriUSDAFoods.foods;
+// Common Turkish milk forms currently return no USDA result (or an unrelated
+// sweetened light milk drink). The FNDDS catalogue actually contains exact,
+// distinct whole/skim/lactose-free/dry-milk source records. An incorrect
+// source here changes kcal/100g substantially, so prefer explicit records.
+const wholeMilk=official.find(food=>food.id==='usda-2705385'&&food.name==='Milk, whole');
+const skimMilk=official.find(food=>food.id==='usda-2705388'&&food.name==='Milk, fat free (skim)');
+const dryMilk=official.find(food=>food.id==='usda-2705585'&&food.name==='Milk, dry, not reconstituted');
+const lactoseFreeMilk=official.filter(food=>/^Milk, lactose free,/.test(food.name));
+assert.ok(wholeMilk&&wholeMilk.kcal===61&&skimMilk&&skimMilk.kcal===34&&dryMilk&&dryMilk.kcal===362,
+  'verified FNDDS source nutrition for whole, skim and unreconstituted dry milk');
+assert.equal(lactoseFreeMilk.length,4,'four genuinely different FNDDS lactose-free milk compositions exist');
+for(const query of ['tam yağlı süt','tam yagli sut'])
+  assert.equal(api.search(official,query,1)[0]?.id,wholeMilk.id,
+    'whole-fat milk must not silently fall back to a source-free food: '+query);
+for(const query of ['yağsız süt','yagsiz sut'])
+  assert.equal(api.search(official,query,1)[0]?.id,skimMilk.id,
+    'skim milk must not be replaced by whole milk with nearly twice its energy: '+query);
+for(const query of ['laktozsuz süt','laktozsuz sut']){
+  const found=api.search(official,query,10);
+  assert.ok(found.length>=4,'lactose-free milk search must find the original sourced options: '+query);
+  assert.ok(lactoseFreeMilk.every(food=>found.some(result=>result.id===food.id)),
+    'show all four original fat-specific lactose-free variants, without assuming a fat percentage: '+query);
+}
+for(const query of ['süt tozu','sut tozu'])
+  assert.equal(api.search(official,query,1)[0]?.id,dryMilk.id,
+    'dry milk powder must not be confused with ready-to-drink reconstituted milk: '+query);
 // An unqualified "yoğurt" must not default to a sweetened tube, and a plain
 // yogurt request must not fuzzy-match "sade" to "made" in a fruit smoothie.
 // These are different USDA foods and have different sourced energy values.
@@ -152,6 +178,24 @@ for(const query of ['diyet kola','light kola','diet cola']){
     /^Soft drink, cola,/.test(food.name)&&/diet/.test(food.name)),
   'diet cola suggestions must not mix alcoholic cocktails into subsequent meal choices: '+query);
 }
+// 'Coca-Cola Zero' is not equivalent to USDA 'NOS Zero': the latter is a
+// guarana energy drink made by the same company. A one-letter fuzzy match
+// kola->cola plus the shared brand would falsify the food and calorie source.
+const nosEnergyDrink=official.find(food=>food.id==='usda-174809');
+assert.ok(nosEnergyDrink&&/NOS Zero, energy drink/.test(nosEnergyDrink.name)&&nosEnergyDrink.kcal===4,
+  'the real USDA entry is NOS energy drink, not Coca-Cola Zero');
+for(const query of ['kola zero','zero kola','cola zero','zero cola','Coca-Cola Zero'])
+  assert.deepEqual(api.search(official,query,5),[],
+    'a zero-cola brand search must not fabricate an USDA brand match to a guarana energy drink: '+query);
+const userZeroCola={id:'user-zero-cola',name:'Kola Zero',language:'tr',source:'user',kcal:null};
+assert.equal(api.search([nosEnergyDrink,userZeroCola],'kola zero',1)[0]?.id,userZeroCola.id,
+  'existing personal Zero Cola must remain findable without inventing its nutrition');
+assert.equal(api.search(official,'NOS Zero energy drink',1)[0]?.id,nosEnergyDrink.id,
+  'an explicit search for the actual NOS product must remain available');
+assert.equal(api.search(official,nosEnergyDrink.name,1)[0]?.id,nosEnergyDrink.id,
+  'the unchanged full USDA source title must always retrieve its own record');
+assert.equal(api.search(official,'Coca-Cola Company NOS Zero',1)[0]?.id,nosEnergyDrink.id,
+  'an explicit NOS brand/manufacturer query must not be mistaken for an ambiguous Cola Zero search');
 for(const [query,expectedId] of [['Rum and diet cola','usda-2710661'],
   ['Vodka and diet cola','usda-2710667'],['Whiskey and diet cola','usda-2710658']])
   assert.equal(api.search(official,query,1)[0]?.id,expectedId,

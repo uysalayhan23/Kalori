@@ -23,6 +23,7 @@ const store=new Map();
 const storage={getItem:key=>store.get(key)??null,setItem:(key,v)=>store.set(key,v)};
 const elements=new Map(),get=id=>{if(!elements.has(id))elements.set(id,new El());return elements.get(id);};
 let fetched=0;
+const downloads=[];
 const sample={code:'8691234567890',product_name_tr:'Bisküvi özel seri',brands:'Örnek',quantity:'90 g',nutriments:{'energy-kcal_100g':410}};
 const water={code:'8691234567891',product_name_tr:'Şişe su',brands:'Örnek',quantity:'500 ml',nutriments:{'energy-kcal_100g':0,proteins_100g:0,carbohydrates_100g:0,fat_100g:0}};
 const ctx={
@@ -33,6 +34,8 @@ const ctx={
   Option:class{constructor(text,value){this.text=text;this.value=value;}},
   fetch:async()=>{fetched++;return {ok:true,json:async()=>({products:[sample,water]})};},
   AbortController:class{constructor(){this.signal={};}abort(){}},
+  Blob:class{constructor(parts,options){this.parts=parts;this.options=options;}},
+  URL:{createObjectURL(blob){downloads.push(blob);return 'blob:kalori-test'},revokeObjectURL(){}},
   setTimeout:()=>1,clearTimeout:()=>{},
   Date,Math,JSON,URLSearchParams,Number,String,Set,console,confirm:()=>true,
   location:{search:''},globalThis:null
@@ -79,5 +82,32 @@ get('search').value='bisküvi';get('search').input();
   get('grams').value='330';get('grams').input();
   assert.equal(get('portionAmountLabel').textContent,'Miktar (ml)');
   assert.match(get('calc').textContent,/330 ml.*0,0 kcal/,'source zero drink is computed without guessing 100g or 100ml basis');
+  // Export must never silently omit food another tab saved after this screen
+  // opened. An apparently successful stale JSON export can later overwrite
+  // the newer personal library during restore.
+  const beforeExport=storage.getItem(discovery.STORE_KEY);
+  const newerFood={id:'user-other-tab',name:'Başka sekmeden yeni yiyecek',category:'Özel',kcal:125,source:'user'};
+  store.set(discovery.STORE_KEY,JSON.stringify([...JSON.parse(beforeExport),newerFood]));
+  get('export').click();
+  assert.equal(downloads.length,0,'stale personal food export must not download a JSON file missing newer records');
+  assert.match(get('status').textContent,/başka sekmede değişti|yeniden aç/i,'stale food export should explain how to recover');
+  store.set(discovery.STORE_KEY,beforeExport);
+  store.set('kalori_restore_pending_v1','{"pending":true}');
+  get('export').click();
+  assert.equal(downloads.length,0,'export must refuse a pending combined-v3 restore instead of exporting a partial library');
+  store.delete('kalori_restore_pending_v1');
+  get('export').click();
+  assert.equal(downloads.length,1,'stable personal-food export should still work');
+  assert.deepEqual(JSON.parse(downloads[0].parts[0]).custom.map(food=>food.id),JSON.parse(beforeExport).map(food=>food.id));
+  const corruptStore=new Map([[discovery.STORE_KEY,'{"broken":']]);
+  const corruptElements=new Map(),corruptGet=id=>{if(!corruptElements.has(id))corruptElements.set(id,new El());return corruptElements.get(id)};
+  const corruptCtx={...ctx,document:{getElementById:corruptGet,createElement:()=>new El()},
+    localStorage:{getItem:key=>corruptStore.get(key)??null,setItem:(key,value)=>corruptStore.set(key,value)},globalThis:null};
+  corruptCtx.globalThis=corruptCtx;
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../food-nutrition-ui.js'),'utf8'),corruptCtx,{timeout:2000});
+  vm.runInNewContext(script,corruptCtx,{timeout:2000});
+  corruptGet('export').click();
+  assert.equal(downloads.length,1,'unreadable existing food records must not be exported as an apparently complete empty backup');
+  assert.match(corruptGet('status').textContent,/okunamadı|eksik yedek/i,'corrupt food export must explain its fail-closed state');
   console.log('PASS: paginated food screen, no network on typing, explicit remote search and safe product-to-library save.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

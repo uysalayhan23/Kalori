@@ -34,8 +34,12 @@ assert.match(java,/view\.saveState\(webState\)/);
 assert.match(java,/view\.restoreState\(previous\)/);
 assert.match(java,/if\(stream==null\)throw new IOException/);
 assert.match(java,/try\(OutputStream stream=/);
-assert.match(java,/uploadCallback\.onReceiveValue\(uri==null\?null:new Uri\[\]\{uri\}\)/);
-assert.match(java,/if\(uploadCallback!=null\)\{uploadCallback\.onReceiveValue\(null\)/);
+assert.match(java,/finishFileChooser\(uri==null\?null:new Uri\[\]\{uri\}\)/,
+ 'selected SAF URI must complete the outstanding file chooser');
+assert.match(java,/if\(uploadCallback!=null\)finishFileChooser\(null\);/,
+ 'cancel/recreation must release the pending chooser');
+assert.match(java,/uploadCallback=null;\s*if\(callback==null\)return;\s*try\{callback\.onReceiveValue\(result\);\}\s*catch\(RuntimeException/,
+ 'callback cleanup must happen before WebView callback execution and survive stale renderer failures');
 assert.ok(java.indexOf('stream.write(json.getBytes')<java.indexOf('JSON yedeği kaydedildi.'),'success notification must follow write');
 assert.match(java,/boolean saved=false/);
 assert.ok(java.indexOf('saved=true;')>java.indexOf('catch(Exception error){android.util.Log.e("Kalori","Backup export failed"'),'success flag must follow stream close and error handling');

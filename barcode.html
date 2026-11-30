@@ -39,17 +39,23 @@
     'use strict';
     const $=id=>document.getElementById(id);
     const msg=text=>{$('message').textContent=text;};
-    let pending=null;
+    let pending=null,searchGeneration=0;
     const numeric=(value,max)=>{
       if(value===null||value===undefined||value==='')return null;
       const n=Number(value);
       return Number.isFinite(n)&&n>=0&&n<=max?n:null;
     };
     const search=async()=>{
+      const generation=++searchGeneration;
       const code=$('barcode').value.trim();
       pending=null;
       $('result').replaceChildren();
-      if(!/^\d{8,14}$/.test(code)){msg('Geçerli bir 8–14 haneli barkod gir.');return;}
+      if(!/^\d{8,14}$/.test(code)){
+        // This input supersedes an in-flight request even if invalid. Its
+        // obsolete finally handler will not unlock the button for us.
+        $('search').disabled=false;
+        msg('Geçerli bir 8–14 haneli barkod gir.');return;
+      }
       msg('Ürün aranıyor…');
       $('search').disabled=true;
       try {
@@ -61,8 +67,10 @@
             signal:controller.signal,headers:{Accept:'application/json'}
           });
         } finally {clearTimeout(timeout);}
+        if(generation!==searchGeneration)return; // An Enter-triggered newer search superseded this response.
         if(!response.ok)throw Error('HTTP '+response.status);
         const payload=await response.json();
+        if(generation!==searchGeneration)return;
         if(payload.status!==1||!payload.product){msg('Ürün bulunamadı. Barkodu kontrol et.');return;}
         const product=payload.product,nutrients=product.nutriments||{};
         const energy=numeric(nutrients['energy-kcal_100g'],900);
@@ -98,7 +106,9 @@
         const add=document.createElement('button');add.type='button';
         add.className='kh-barcode-save';add.textContent='Kontrol ettim, yiyeceklerime ekle';
         add.addEventListener('click',()=>{
-          if(!pending)return;
+          // Never save a detached result from an older request, even if a
+          // keyboard Enter started a newer lookup while the button was busy.
+          if(!pending||generation!==searchGeneration)return;
           let items,raw;
           try {
             if(localStorage.getItem('kalori_restore_pending_v1')!==null)throw Error('Geri yükleme bekliyor');
@@ -128,8 +138,8 @@
         });
         panel.append(title,details,link,add);$('result').append(panel);
         msg('Ürün bulundu. Kaydetmeden önce ambalajla karşılaştır.');
-      } catch {msg('Bağlantı kurulamadı veya yanıt alınamadı. Kayıtlı yiyeceklerin etkilenmedi.');}
-      finally {$('search').disabled=false;}
+      } catch {if(generation===searchGeneration)msg('Bağlantı kurulamadı veya yanıt alınamadı. Kayıtlı yiyeceklerin etkilenmedi.');}
+      finally {if(generation===searchGeneration)$('search').disabled=false;}
     };
     $('search').addEventListener('click',search);
     $('barcode').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();search();}});

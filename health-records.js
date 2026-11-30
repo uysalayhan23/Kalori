@@ -65,6 +65,17 @@
     const firstKeys=Object.keys(first).sort(),secondKeys=Object.keys(second).sort();
     return firstKeys.length===secondKeys.length&&firstKeys.every((key,i)=>key===secondKeys[i]&&first[key]===second[key]);
   }
+  function createRow(storage,type,record){
+    if(!validRecord(type,record))throw Error('Record invalid');
+    const state=loaded(storage,type),original=state.data;
+    // A newly generated ID can collide with a historical/imported ID. An
+    // insert must never become an implicit edit of a different measurement.
+    if(original.records.some(row=>row.id===record.id))
+      throw recordError('New record ID already exists; records protected','DUPLICATE_ID');
+    if(type==='period'&&original.records.some(row=>periodOverlaps(row,record)))
+      throw recordError('Period dates overlap another entry','PERIOD_OVERLAP');
+    return write(storage,type,{records:[...original.records,record]},state.raw);
+  }
   function saveRow(storage,type,record,editBaseline){
     if(!validRecord(type,record))throw Error('Record invalid');
     const state=loaded(storage,type),original=state.data;
@@ -113,7 +124,7 @@
       '</h1><p>Toplam '+rows.length+' kayıt · '+new Date().toLocaleDateString('tr-TR')+'</p><table><thead><tr>'+columns.map(x=>'<th>'+x+'</th>').join('')+
       '</tr></thead><tbody>'+body+'</tbody></table><footer>Kişisel kayıt dökümüdür; tıbbi değerlendirme veya tanı içermez. Dosyayı güvenli bir yerde saklayın.</footer></body></html>';
   }
-  const api={KEYS,dateOk,timeOk,validRecord,validData,read,write,saveRow,removeRow,periodDays,escapeHtml,reportHtml};
+  const api={KEYS,dateOk,timeOk,validRecord,validData,read,write,createRow,saveRow,removeRow,periodDays,escapeHtml,reportHtml};
   root.KaloriHealthRecords=api;
   if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);

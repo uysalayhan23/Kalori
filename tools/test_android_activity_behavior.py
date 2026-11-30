@@ -152,6 +152,17 @@ public final class ActivityBehaviorHarness {
    check(responses[0]==1,"picker callback not called on cancellation");
    check(get(a,"uploadCallback")==null,"picker callback not released");
 
+   // A WebView upload callback can become stale after navigation or a
+   // renderer failure. Its exception must never crash the Activity or keep
+   // the old callback installed, preventing all later SAF imports.
+   final int[] brokenPickerResponses={0};
+   set(a,"uploadCallback",(ValueCallback<Uri[]>)value->{brokenPickerResponses[0]++;throw new IllegalStateException("renderer gone");});
+   a.handle(301,-1,document());
+   check(brokenPickerResponses[0]==1,"stale upload callback invoked once");
+   check(get(a,"uploadCallback")==null,"throwing upload callback must release pending picker");
+   check(Toast.messages.get(Toast.messages.size()-1).contains("Dosya seçimi"),
+     "failed callback must tell the user to select the import file again");
+
    set(a,"pendingBackup","{\"entries\":[],\"water\":{}}");
    a.handle(302,0,null);
    check(get(a,"pendingBackup")==null,"cancel must release backup");
@@ -200,6 +211,15 @@ public final class ActivityBehaviorHarness {
    check(destroyedResponses[0]==1,"destroy must cancel pending picker");
    check(get(a,"uploadCallback")==null,"destroy must clear picker callback");
    check(get(a,"pendingBackup")==null,"destroy must clear pending backup");
+
+   CheckActivity staleDestroy=new CheckActivity();
+   final int[] staleCancelResponses={0};
+   set(staleDestroy,"uploadCallback",(ValueCallback<Uri[]>)value->{staleCancelResponses[0]++;throw new IllegalStateException("renderer gone during destroy");});
+   set(staleDestroy,"pendingBackup","{\"entries\":[],\"water\":{}}");
+   staleDestroy.onDestroy();
+   check(staleCancelResponses[0]==1,"destroy must attempt cancelling a stale file chooser once");
+   check(get(staleDestroy,"uploadCallback")==null&&get(staleDestroy,"pendingBackup")==null,
+     "destroy must release privacy-sensitive pending state even when callback throws");
 
    CheckActivity recreated=new CheckActivity();
    recreated.handle(302,-1,document());

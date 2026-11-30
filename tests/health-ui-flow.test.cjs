@@ -22,11 +22,30 @@ function screen(kind,options={}){
   const bridge={printReport:(html,title)=>printed.push({html,title})};
   const sourceApi=options.afterReport?{...api,reportHtml(...args){const html=api.reportHtml(...args);options.afterReport(storage);return html;}}:api;
   const context={document,window,localStorage:storage,KaloriHealthRecords:sourceApi,KaloriAndroid:bridge,confirm:()=>true,
-    Date,Math,setTimeout:()=>{},globalThis:null};
+    Date:options.Date||Date,Math:options.Math||Math,setTimeout:()=>{},globalThis:null};
   context.globalThis=context;
   vm.runInNewContext(code,context,{timeout:1000});
   return {nodes,printed,storage,click:id=>nodes.get(id).dispatch('click'),change:id=>nodes.get(id).dispatch('change'),
     submit:()=>nodes.get('recordForm').dispatch('submit'),get:id=>nodes.get(id)};
+}
+{
+  // Android's fallback ID generator can repeat when clock/randomness are
+  // constrained. A new measurement with that ID must never overwrite the
+  // older imported record; it is not an authorized edit.
+  class FixedClock extends Date {static now(){return 123456;}}
+  const fixedMath=Object.create(Math);fixedMath.random=()=>0;
+  const s=screen('bp',{Date:FixedClock,Math:fixedMath});
+  const duplicateId='k'+FixedClock.now().toString(36);
+  const previous={id:duplicateId,day:'2026-11-28',time:'08:00',sys:118,dia:78,pulse:65,note:'Eski kayıt'};
+  const previousRaw=JSON.stringify({records:[previous]});
+  s.storage.setItem(api.KEYS.bp,previousRaw);
+  s.get('day').value='2026-11-29';s.get('time').value='11:00';
+  s.get('sys').value='150';s.get('dia').value='90';s.get('pulse').value='75';s.get('note').value='Yeni ölçüm';
+  s.submit();
+  assert.equal(s.storage.getItem(api.KEYS.bp),previousRaw,
+    'a new health form must not silently overwrite an imported measurement on ID collision');
+  assert.match(s.get('status').textContent,/kimlik|tekrar|korun|değişt/i,
+    'duplicate ID failure needs understandable feedback');
 }
 {
   const s=screen('bp');
