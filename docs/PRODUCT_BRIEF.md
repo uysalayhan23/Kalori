@@ -4,6 +4,8 @@
 
 Manuel geliştirme ve saatlik otomasyonun çakışmadan devamı için [geliştirme devri protokolünü](DEVELOPMENT_HANDOFF.md) oku.
 
+**30 Kasım yeni test-first devri:** Android PDF'de yerel `content://`/`file://` alt kaynaklarını yükleme izni kapalı, tansiyon/adet raporu hazırlığı sırasında kayıt/restore yarışları veya yazdırma köprüsü hataları güvenle bildiriliyor. V3 restore işareti kaldırıldıktan sonra başka sekme işlemi yeniden denetleniyor. Eski Android altı-köken su aktarımında farklı ölçülmüş ml dizileri silinmek yerine katı göçü durduruyor. USDA'nın mevcut `Corn, raw`, `Rice, cooked, NFS`, `Fish, NFS` kayıtları yalın Türkçe sorgulardan bulunuyor; OFF TSV tekrar eden kaynak sütun başlıklarını reddediyor. Hiçbir eski kaynak, porsiyon, 85 OFF veya v3 bölüm anlamı değiştirilmedi. Ayrıntı ve gerçek cihaz açık kapıları [yeni sohbet devrinde](NEW_CHAT_HANDOFF.md).
+
 ## Ürün odağı
 
 Kalori, önce **kalori/beslenme/su günlüğü** olmak üzere Android'de kolay kullanılabilen kişisel kayıt uygulamasıdır. **Tansiyon** ve **adet takvimi** tek bir **Takip** alt sekmesinden açılan, isteğe bağlı ve birbirinden bağımsız modüllerdir.

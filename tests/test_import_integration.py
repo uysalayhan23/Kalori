@@ -28,6 +28,27 @@ def read_catalog(path):
     return json.loads(path.read_text(encoding="utf-8").split(PREFIX,1)[1].strip().removesuffix(";"))
 
 class ImportIntegrationTests(unittest.TestCase):
+    def test_duplicate_tsv_column_names_cannot_override_off_source_evidence(self):
+        """DictReader otherwise silently uses the last of two conflicting nutrition columns."""
+        lines=FIXTURE.read_text(encoding="utf-8").splitlines()
+        header=lines[0].split("\t")
+        for duplicate,forged_value in (("energy-kcal_100g","700"),("code","8691234567883")):
+            with self.subTest(column=duplicate),tempfile.TemporaryDirectory() as tmp:
+                directory=Path(tmp)
+                source=directory/"ambiguous.tsv"
+                row=lines[1].split("\t")
+                self.assertIn(duplicate,header)
+                source.write_text("\t".join([*header,duplicate])+"\n"+
+                                  "\t".join([*row,forged_value])+"\n",encoding="utf-8")
+                target=directory/"packaged-foods.js"
+                existing_catalog(target,[historic_product("96385074","Protected record",210)])
+                old=target.read_bytes()
+                proc=subprocess.run([sys.executable,str(IMPORT),"--input",str(source),
+                                     "--output",str(target)],capture_output=True,text=True)
+                self.assertNotEqual(proc.returncode,0,
+                    "ambiguous OFF header must not allow a later column to forge barcode or kcal")
+                self.assertEqual(target.read_bytes(),old,"failed import must preserve original bytes")
+
     def test_real_shipped_85_records_remain_identical_after_additive_import(self):
         """Fixture growth must never drop historical GTIN anomalies or change data."""
         with tempfile.TemporaryDirectory() as tmp:

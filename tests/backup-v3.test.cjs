@@ -375,6 +375,39 @@ assert.equal(lateSectionEdit.getItem(backup.KEYS.journal),otherTabJournal,
   'a failed restore must never roll back another tab\'s newer meal record');
 assert.ok(lateSectionEdit.getItem(backup.TRANSACTION_KEY),
   'conflicting restore must retain its write-ahead marker for investigation');
+// Marker cleanup is a storage mutation too. A newer tab can write while this
+// tab removes its completed marker; the old success path never reread the six
+// sections after removal and falsely announced a fully restored account.
+const cleanupChanged=storage(second);
+const postCleanupJournal=JSON.stringify({entries:[{id:'post-cleanup',day:'2026-11-30',
+  food:'Diğer sekmenin yeni kaydı',kcal:130}],water:{}});
+const cleanupChangedAdapter={
+  getItem:key=>cleanupChanged.getItem(key),
+  setItem:(key,value)=>cleanupChanged.setItem(key,value),
+  removeItem(key){
+    cleanupChanged.removeItem(key);
+    if(key===backup.TRANSACTION_KEY)cleanupChanged.setItem(journal.KEY,postCleanupJournal);
+  }
+};
+assert.throws(()=>backup.restore(cleanupChangedAdapter,saved),/changed|concurrent/i,
+  'a valid newer meal during marker cleanup must not report a complete restore');
+assert.equal(cleanupChanged.getItem(journal.KEY),postCleanupJournal,
+  'post-cleanup journal changes belong to the other tab and must survive');
+assert.equal(cleanupChanged.getItem(backup.TRANSACTION_KEY),null,
+  'a completed prior marker may not be reconstructed after another tab writes');
+const cleanupNewMarker=storage(second);
+const cleanupNewMarkerAdapter={
+  getItem:key=>cleanupNewMarker.getItem(key),
+  setItem:(key,value)=>cleanupNewMarker.setItem(key,value),
+  removeItem(key){
+    cleanupNewMarker.removeItem(key);
+    if(key===backup.TRANSACTION_KEY)cleanupNewMarker.setItem(key,foreignMarker);
+  }
+};
+assert.throws(()=>backup.restore(cleanupNewMarkerAdapter,saved),/changed|concurrent|restore/i,
+  'a second pending restore created during marker cleanup must block stale success');
+assert.equal(cleanupNewMarker.getItem(backup.TRANSACTION_KEY),foreignMarker,
+  'post-cleanup marker ownership must remain with the second restore');
 // A 32-bit FNV checksum can collide for different, equally long valid meal
 // records. The old pending-marker guard mistook the second tab's new meal for
 // the in-progress restore's own write and silently rolled that newer data back.

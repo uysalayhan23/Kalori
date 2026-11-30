@@ -339,6 +339,23 @@ public final class ActivityBehaviorHarness {
      "living Activity must still launch SAF picker and retain backup only until result");
    active.handle(302,0,null);
    check(get(active,"pendingBackup")==null,"living Activity cancellation must release backup bytes");
+   // HTML handed to the PDF bridge is rendered in a separate WebView. Even
+   // with JavaScript and network blocked, its default content:// access can
+   // silently embed local provider data in a health PDF. The report renderer
+   // must never resolve file:// or content:// subresources.
+   Method activePrint=activeBridge.getClass().getDeclaredMethod("printReport",String.class,String.class);
+   activePrint.setAccessible(true);
+   activePrint.invoke(activeBridge,
+     "<img src='content://private.provider/medical'><img src='file:///sdcard/records'>",
+     "Kalori-Tansiyon");
+   active.flush();
+   check(get(active,"printView")!=null,
+     "health PDF must still prepare in a living Activity");
+   check(Boolean.FALSE.equals(android.webkit.WebSettings.contentAccessEnabled) &&
+     Boolean.FALSE.equals(android.webkit.WebSettings.fileAccessEnabled) &&
+     Boolean.FALSE.equals(android.webkit.WebSettings.javascriptEnabled) &&
+     Boolean.TRUE.equals(android.webkit.WebSettings.networkBlocked),
+     "PDF report WebView must block local content/file sources as well as JavaScript and network");
 
    final int[] responses={0};
    ValueCallback<Uri[]> callback=value->{responses[0]++;check(value==null,"cancel should return null");};

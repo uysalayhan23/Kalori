@@ -48,6 +48,9 @@
     'Grapes, raw':'Çiğ üzüm',
     'Onions, raw':'Çiğ soğan',
     'Cheese, NFS':'Peynir (türü belirtilmemiş)',
+    'Corn, raw':'Çiğ mısır',
+    'Rice, cooked, NFS':'Pişmiş pirinç (tarif belirtilmemiş)',
+    'Fish, NFS':'Balık (türü belirtilmemiş)',
     Hazelnuts:'Fındık',
     'Olives, NFS':'Zeytin (türü belirtilmemiş)',
     'Tomatoes, raw':'Çiğ domates',
@@ -121,6 +124,12 @@
     badem:'almonds nfs',ceviz:'walnuts excluding honey roasted',
     findik:'hazelnuts',zeytin:'olives nfs',uzum:'grapes raw',
     sogan:'onions raw',peynir:'cheese nfs',
+    // Source-backed generic staples should not default to corn dogs, rice
+    // cakes or eel because their shorter English names sort first. The
+    // cooked/raw qualifiers remain visible; never relabel as an unknown raw
+    // or cooked alternative, and keep explicit prepared-product searches.
+    misir:'corn raw',pirinc:'rice cooked nfs',balik:'fish nfs',
+    'misir yagi':'corn oil',
     // Simple Turkish fruit/fish names must not resolve to strawberry-flavored
     // milk or a salmon salad merely because the translated single token is
     // a prefix. The exact FNDDS whole foods exist with their own measures.

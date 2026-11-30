@@ -155,6 +155,11 @@ def run():
         rows=csv.DictReader(fh,delimiter="\t")
         if not {"code","countries_tags","energy-kcal_100g"}.issubset(rows.fieldnames or []):
             p.error("Wrong format or missing required Open Food Facts TSV columns")
+        # DictReader silently applies last-column-wins when headers repeat.
+        # In a damaged dump this can reassign a GTIN or kcal to a different
+        # source value while still producing a syntactically valid catalog.
+        if len(rows.fieldnames)!=len(set(rows.fieldnames)):
+            p.error("Ambiguous OFF TSV: duplicate column names; catalog unchanged")
         for row in rows:
             count+=1
             barcode=(row.get("code") or "").strip()

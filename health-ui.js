@@ -164,7 +164,30 @@
         feedback('PDF raporu Android yazdırma sınırını (3 MB) aşıyor. Yazdırma başlatılmadı; tüm kayıtların korunuyor. Ana ekrandan tam JSON yedeği oluşturabilirsin.',true);
         return;
       }
-      globalThis.KaloriAndroid.printReport(html,isBP?'Kalori-Tansiyon':'Kalori-Adet-Takvimi');
+      // UTF-8 encoding can be costly for a large history. A concurrent tab
+      // may modify a measurement or begin v3 restore after the initial PDF
+      // snapshot guard, while its HTML size is being calculated. Recheck at
+      // the final native handoff; do not export the superseded health data.
+      try{
+        if(localStorage.getItem('kalori_restore_pending_v1')!==null){
+          feedback('Yedek geri yüklemesi tamamlanmadı. Ana ekranı açıp kurtarmayı tamamla, ardından PDF çıktısını tekrar dene.',true);
+          return;
+        }
+        if(localStorage.getItem(api.KEYS[kind])!==reportRaw){
+          reload();
+          feedback('Kayıtlar PDF hazırlanırken başka sekmede değişti. Listeyi kontrol edip PDF çıktısını yeniden dene.',true);
+          return;
+        }
+      }catch(error){
+        feedback('PDF gönderilmeden önce kayıtlar yeniden doğrulanamadı. Kayıtlar korunuyor; tekrar dene.',true);
+        return;
+      }
+      try{
+        globalThis.KaloriAndroid.printReport(html,isBP?'Kalori-Tansiyon':'Kalori-Adet-Takvimi');
+      }catch(error){
+        feedback('Android PDF yazdırma ekranı açılamadı. Kayıtların korunuyor; tekrar deneyebilirsin.',true);
+        return;
+      }
       feedback('Yazdırma ekranında “PDF olarak kaydet” seçeneğini seç.');return;
     }
     // The browser's print-to-PDF option is used when outside the Android shell.

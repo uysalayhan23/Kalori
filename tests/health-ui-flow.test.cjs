@@ -21,10 +21,13 @@ function screen(kind,options={}){
   for(const id of ['recordForm','records','status','day','time','sys','dia','pulse','note','start','end','flow','save','cancel','count','from','to','clearFilter','print','prevPage','nextPage','pageInfo'])nodes.set(id,element(id));
   const document={body:{dataset:{kaloriKind:kind},appendChild(frame){frames.push(frame);}},getElementById:id=>nodes.get(id),createElement:element};
   const window={addEventListener(){}};
-  const bridge={printReport:(html,title)=>printed.push({html,title})};
+  const bridge={printReport:(html,title)=>{
+    if(options.nativePrintError)throw options.nativePrintError;
+    printed.push({html,title});
+  }};
   const sourceApi=options.afterReport?{...api,reportHtml(...args){const html=api.reportHtml(...args);options.afterReport(storage);return html;}}:api;
   const context={document,window,localStorage:storage,KaloriHealthRecords:sourceApi,KaloriAndroid:options.browserPrint?undefined:bridge,confirm:()=>true,
-    Date:options.Date||Date,Math:options.Math||Math,TextEncoder,setTimeout:()=>{},globalThis:null};
+    Date:options.Date||Date,Math:options.Math||Math,TextEncoder:options.TextEncoder||TextEncoder,setTimeout:()=>{},globalThis:null};
   context.globalThis=context;
   vm.runInNewContext(code,context,{timeout:1000});
   return {nodes,printed,browserPrinted,frames,storage,click:id=>nodes.get(id).dispatch('click'),change:id=>nodes.get(id).dispatch('change'),
@@ -223,5 +226,58 @@ function screen(kind,options={}){
   assert.match(s.get('status').textContent,/büyük|boyut|böl|fazla|3\s*MB/i,
     'Android should explain why printing did not start rather than claiming success');
   assert.equal(api.read(s.storage,'bp').records.length,4000,'all records must remain untouched');
+}
+{
+  // Encoding a multi-megabyte PDF is synchronous work after the initial
+  // freshness guard. Android must not receive a stale sensitive report if a
+  // second tab updates the record while the encoder is running.
+  let currentScreen,intervened=false;
+  class InterleavedEncoder extends TextEncoder {
+    encode(html){
+      const bytes=super.encode(html);
+      const row=api.read(currentScreen.storage,'bp').records[0];
+      api.saveRow(currentScreen.storage,'bp',{...row,sys:148,note:'Taze ölçüm'});
+      intervened=true;
+      return bytes;
+    }
+  }
+  currentScreen=screen('bp',{TextEncoder:InterleavedEncoder});
+  const s=currentScreen;
+  s.get('day').value='2026-11-29';s.get('time').value='15:00';
+  s.get('sys').value='120';s.get('dia').value='80';s.get('note').value='Eski ölçüm';s.submit();
+  s.click('print');
+  assert.equal(intervened,true,'the injected edit must run during Android PDF UTF-8 size checking');
+  assert.equal(s.printed.length,0,'native Android bridge must not receive a stale BP report');
+  assert.equal(api.read(s.storage,'bp').records[0].sys,148,'fresh BP value must remain stored');
+  assert.match(s.get('status').textContent,/değiş|yeniden|tekrar|güncel/i);
+}
+{
+  // A combined v3 restore may also begin during the same encoding window.
+  let currentScreen;
+  class RestoreDuringEncode extends TextEncoder {
+    encode(html){
+      currentScreen.storage.setItem('kalori_restore_pending_v1','{"version":1}');
+      return super.encode(html);
+    }
+  }
+  currentScreen=screen('period',{TextEncoder:RestoreDuringEncode});
+  const s=currentScreen;
+  s.get('start').value='2026-11-20';s.get('end').value='2026-11-24';s.submit();
+  s.click('print');
+  assert.equal(s.printed.length,0,'Android must not print a health section while combined restore starts');
+  assert.match(s.get('status').textContent,/geri yükleme|kurtarma|yedek/i);
+}
+{
+  // An Android print bridge can synchronously reject the handoff (for
+  // example, PrintManager access failure). The page must handle the error
+  // without escaping the click handler or claiming that PDF started.
+  const s=screen('bp',{nativePrintError:new Error('PrintManager unavailable')});
+  s.get('day').value='2026-11-29';s.get('time').value='16:30';
+  s.get('sys').value='122';s.get('dia').value='82';s.submit();
+  assert.doesNotThrow(()=>s.click('print'),'native PDF rejection must not crash the health page');
+  assert.equal(s.printed.length,0);
+  assert.match(s.get('status').textContent,/yazdır|PDF|açılam|tekrar|kontrol/i,
+    'a failed Android PDF handoff needs explicit retry feedback');
+  assert.equal(api.read(s.storage,'bp').records.length,1,'failed printing cannot change a personal health record');
 }
 console.log('PASS: simulated health UI saves, stale edits, period overlaps and range filters, deletes and Android PDF bridge.');

@@ -321,6 +321,14 @@ public class MainActivity extends Activity {
                         WebView printable=new WebView(MainActivity.this);
                         printable.getSettings().setJavaScriptEnabled(false);
                         printable.getSettings().setBlockNetworkLoads(true);
+                        // A printable HTML body must never load a private
+                        // content provider or a local file as an image/CSS
+                        // subresource. Network blocking alone does not
+                        // disable Android's content:// and file:// access.
+                        printable.getSettings().setAllowContentAccess(false);
+                        printable.getSettings().setAllowFileAccess(false);
+                        printable.getSettings().setAllowFileAccessFromFileURLs(false);
+                        printable.getSettings().setAllowUniversalAccessFromFileURLs(false);
                         printable.setWebViewClient(new WebViewClient(){
                             @Override public void onPageFinished(WebView loaded,String url){
                                 if(loaded!=printView)return;

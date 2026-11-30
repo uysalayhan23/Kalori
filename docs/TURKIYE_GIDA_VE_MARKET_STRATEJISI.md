@@ -66,6 +66,8 @@ temizleme seçeneği sunmalı; sonsuz kaydırma veya otomatik ağ çağrısı ol
 
 ## 30 Kasım 2026 kaynak taraması ve yeni ithalat güvenliği
 
+**d118a54 tabanlı yeni kaynak doğruluğu turu:** `mısır`, `pirinç`, `balık` yalın sorguları yanlış `Corn dog`/`Rice cake`/`Fish, eel` yerine gerçek USDA FNDDS `Corn, raw` (86), `Rice, cooked, NFS` (129), `Fish, NFS` (238 kcal/100g) kayıtlarına bağlandı. Kaynağın çiğ/pişmiş/türü belirtilmemiş etiketi korunur; `mısır yağı`, `pirinç pilavı`, `corn dog`, `rice cake`, `fish eel` ayrı açık sorguyla erişilir. USDA 13.224 kayıt, kaynak ID/100g/kaynak porsiyon gramı aynen. OFF TSV'de aynı `code` veya `energy-kcal_100g` başlığının ikinci kez bulunması ithalatı fail-closed durdurur; Python'un son alanı seçmesiyle sahte barkod/kalori üretilemez. Yeni gerçek ürün yok: 85 OFF, şüpheli tarihsel `18921102`, Anpa Gross 0 market topluluk bildirimi ve ODbL temeli aynı; stok iddiası yok.
+
 **Altıncı kaynak güvenliği turu:** Yalın Türkçe `üzüm`, `soğan`, `peynir` aramalarında zaten bulunan resmî USDA `Grapes, raw`, `Onions, raw`, `Cheese, NFS` ilk eşleşir; açık `üzüm suyu`, `onion dip`, `cheese dip` aramaları aynı özgün kaynaklara ulaşmaya devam eder. USDA kaynak ID, kcal, gram ve 13.224 kayıt değişmez. OFF tek sayfa API isteminde HTTP yönlendirmesi başka kökene veya resmî alan adında başka yola giderse dönen JSON **OFF kaynağı sayılmaz**, katalog fail-closed korunur. Var olan 85 OFF ürününün tüm alanları ve tarihsel `18921102` aynı kalır; kaynakla kanıtlanmamış yeni gerçek ürün veya Anpa Gross stok ilişkisi eklenmedi.
 
 **Yedinci tur kaynak kanıtı:** Resmî Open Food Facts API tek sınırlı

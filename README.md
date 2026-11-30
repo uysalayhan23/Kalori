@@ -15,6 +15,7 @@ Türkçe, mobil uyumlu, ilk sürümü internet olmadan kullanılabilen beslenme 
 - Yalın `üzüm`, `soğan` ve `peynir` de mevcut resmî USDA temel kayıtlarını sos/su sonuçlarının önüne alır; açıkça sos ve meyve suyu aramaları çalışmaya devam eder. Resmî besin ve porsiyon değerleri değiştirilmez.
 - Yalın `üzüm`, `patlıcan` ve `nohut` sorguları da gerçek USDA temel ürünlerini önce gösterir; meyve suyu, ezme ve un açık aramayla bulunabilir. Kaydedilmiş menüde artık bulunmayan ürün veya gram/ml enerji temeli belirsiz içecek varsa `0 kcal` tam toplamı uydurulmaz, doğrulanabilen enerji ayrı belirtilir.
 - Yalın `soğan`, `mantar`, `yulaf` ve `fasulye` aramaları da aynı şekilde gerçek USDA temel kayıtlarını öne çıkarır; özel tarifler açık aramayla bulunabilir. Yedi günlük geçmişte enerjisi bilinmeyen öğün varsa kalori toplamı kısmi olduğu belirtilir, gerçek 0 kcal kayıtları korunur.
+- Yalın `mısır`, `pirinç` ve `balık` aramaları da kaynağın gerçek `Corn, raw`, `Rice, cooked, NFS`, `Fish, NFS` kayıtlarını bulur; çiğ/pişmiş/türü bilinmeyen ayrımı ekranda açıktır. Mısır yağı, pirinç pilavı ve açıkça aranan kaynak özel ürünler karıştırılmaz; kcal/gram verileri uydurulmaz.
 - Büyük yiyecek kataloğunda her harfte kategori listesinin yeniden hesaplanması engellenmiştir. Birden çok sekmede açık profil, kişisel yiyecek veya menü düzenleyicileri daha yeni kaydı sessizce ezmez.
 - **13.224 resmî USDA FoodData Central kaydı** (FNDDS 2021–2023 + SR Legacy 2018) uygulamayla birlikte çevrimdışı gelir. Bunların **12.964'ünde en az bir kaynak porsiyon ağırlığı** bulunur. İlk ekranda yalnızca kısa bir örnek listesi vardır; 13 bin ürün aynı anda gösterilmez.
 - Porsiyon seçimi gramajı otomatik doldurur. Kaydı açarak protein, karbonhidrat, yağ, lif, şeker, sodyum ve diğer ölçümlerin 100 g değerleri görüntülenebilir. Tam mikrobesin dosyası yalnızca ayrıntı açılınca yüklenir.
@@ -42,6 +43,7 @@ Türkçe, mobil uyumlu, ilk sürümü internet olmadan kullanılabilen beslenme 
 - Saklama cihaz/tarayıcıya özeldir; tarayıcı verisi temizlenirse kayıtlar silinir. Dışa aktarılan JSON dosyasını güvenli saklayın.
 - Ürün yönü ve ölçülebilir kabul maddeleri: [Kalıcı ürün geliştirme talimatı](docs/PRODUCT_BRIEF.md).
 - Sağlık kayıtları ayrıca yerel ve isteğe bağlıdır; hiçbir tanı, risk sınıflaması, döngü/gebelik tahmini ya da tıbbi öneri yapılmaz. **v3 birleşik JSON yedeği** profil/ölçümler, özel yiyecekler, menü planları ve tüm günlükleri kapsar. Yarım kalan geri yüklemeye karşı koruma vardır; JSON dosyaları kişisel sağlık bilgileri içerir ve güvenli tutulmalıdır.
+- Aynı anda başka sekmede değişen ölçülü su geçmişleri eski Android göçünde sessizce düşürülmez; uyumsuz geçmişte aktarım durur ve eski veriler korunur. V3 geri yüklemede işlem işaretinin silinmesinden sonraki çakışmalar ve PDF hazırlığı sırasındaki sağlık değişiklikleri başarı diye bildirilmez. OFF TSV yinelenen sütun başlıkları ithal edilmez.
 
 ## Yol haritası
 1. Android cihazda WebView, çevrimdışı kullanım, dışa/geri yedekleme ve barkod aramasını doğrulama

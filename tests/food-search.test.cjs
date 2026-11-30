@@ -222,6 +222,29 @@ for(const [query,expectedId,name,kcal] of basicIngredients){
   assert.ok(api.displayLabel(result).includes(result.name),
     'localized search label must keep the original USDA name: '+query);
 }
+// A bare Turkish staple is not an American snack or a special species:
+// corn dog (250), rice cake (392), or eel (273). FNDDS already includes
+// an actual raw corn, generic cooked rice and unspecified-fish record.
+for(const [query,id,name,kcal] of [
+  ['mısır','usda-2709783','Corn, raw',86],
+  ['pirinç','usda-2708402','Rice, cooked, NFS',129],
+  ['balık','usda-2706224','Fish, NFS',238]
+]){
+  const result=api.search(official,query,1)[0];
+  assert.equal(result?.id,id,`unqualified ${query} must not select a prepared snack/special species`);
+  assert.equal(result.name,name,`the USDA source title remains exact for ${query}`);
+  assert.equal(result.kcal,kcal,`the original kcal/100g remains unchanged for ${query}`);
+  assert.match(result.source,/^USDA FNDDS /);
+  assert.ok(result.portions.some(p=>Number.isFinite(p.grams)&&p.grams>0),`published gram measures for ${query}`);
+}
+assert.equal(api.search(official,'mısır yağı',1)[0]?.id,'usda-2710183',
+  'explicit Turkish corn-oil query must still find the real 900-kcal source, not raw corn');
+assert.equal(api.search(official,'pirinç pilavı',1)[0]?.id,'usda-2709077',
+  'explicit rice pilaf stays its own cooked prepared dish');
+for(const [query,id] of [
+  ['corn dog','usda-2707044'],['rice cake','usda-2708162'],['fish eel','usda-2706247']
+])assert.equal(api.search(official,query,1)[0]?.id,id,
+  'explicit English source search must not disappear due to generic Turkish mapping: '+query);
 // These staple Turkish ingredient queries currently place grape juice,
 // onion dip and cheese dip above the actual whole food. The source foods
 // already exist with distinct FNDDS identities, energy and gram measures.

@@ -287,6 +287,18 @@
       catch(rollback){throw Error('Restore failed and automatic rollback is pending: '+rollback.message)}
       throw error;
     }
+    // Removing our marker does not lock out another WebView tab. Verify the
+    // post-cleanup state before claiming all six sections were restored. At
+    // this point our marker is already gone: preserve any newer writer's
+    // records/marker and report the race without attempting unsafe rollback.
+    if(storage.getItem(TRANSACTION_KEY)!==null)
+      throw Error('Concurrent restore started during restore completion');
+    for(const name of keys){
+      if(storage.getItem(KEYS[name])!==serialized[name])
+        throw Error('Records changed during restore completion');
+    }
+    if(storage.getItem(TRANSACTION_KEY)!==null)
+      throw Error('Concurrent restore started during restore completion');
     return {kind,journal:data.journal,restoredKeys:keys.slice()};
   }
   const api=Object.freeze({FORMAT,VERSION,KEYS,TRANSACTION_KEY,validBundle,validProfile,validFoods,validPlans,identify,snapshot,capture,restore,recoverPending});

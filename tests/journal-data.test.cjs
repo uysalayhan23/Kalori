@@ -125,6 +125,22 @@ assert.equal(imported[profileKey],JSON.stringify(profileGood),'valid older profi
 assert.equal(imported[plansKey],JSON.stringify(plansGood),'valid older menu bytes must be preserved');
 assert.ok(fullBackup.validProfile(JSON.parse(imported[profileKey])));
 assert.ok(fullBackup.validPlans(JSON.parse(imported[plansKey])));
+// During six-origin Android migration, measured-water logs from different
+// page origins are complete snapshots, not numbers that can be summed. Only
+// an identical/prefix log can be safely deduplicated. Two divergent logs must
+// block LEGACY_DONE instead of silently losing a user's measured water event.
+const waterOrigin=(servings)=>JSON.stringify({entries:[],water:{},waterServings:{[day]:servings}});
+const prefixSnapshots={...origins,'index.html':{[journal.KEY]:waterOrigin([250,500])},
+ 'history.html':{[journal.KEY]:waterOrigin([250,500,250])}};
+assert.deepEqual(JSON.parse(journal.mergeLegacySnapshots(prefixSnapshots,{strict:true})[journal.KEY]).waterServings[day],
+ [250,500,250],'a longer complete measured-water history supersedes its exact prefix');
+const conflictingWaterSnapshots={...origins,'index.html':{[journal.KEY]:waterOrigin([250,500])},
+ 'history.html':{[journal.KEY]:waterOrigin([250,750])}};
+const unchangedWaterSources=JSON.stringify(conflictingWaterSnapshots);
+assert.throws(()=>journal.mergeLegacySnapshots(conflictingWaterSnapshots,{strict:true}),/water.*conflict|conflict.*water/i,
+ 'divergent measured-water logs must fail closed instead of discarding an origin');
+assert.equal(JSON.stringify(conflictingWaterSnapshots),unchangedWaterSources,
+ 'migration failure must not rewrite or discard any legacy origin snapshot');
 const brokenProfile={...intact,'profile.html':{[profileKey]:JSON.stringify({nickname:22,measurements:[]})}};
 assert.throws(()=>journal.mergeLegacySnapshots(brokenProfile,{strict:true}),/profile/i,
   'a wrong-type profile field must not receive Android LEGACY_DONE');
