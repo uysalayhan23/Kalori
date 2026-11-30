@@ -40,6 +40,10 @@
     'Grapes, raw':'Çiğ üzüm',
     'Eggplant, raw':'Çiğ patlıcan',
     'Chickpeas, NFS':'Nohut (hazırlama türü belirtilmemiş)',
+    'Onions, raw':'Çiğ soğan',
+    'Mushrooms, raw':'Çiğ mantar',
+    'Oats, raw':'Çiğ yulaf',
+    'Beans, NFS':'Fasulye (türü belirtilmemiş)',
     'Walnuts, excluding honey roasted':'Ceviz (balla kavrulmuşlar hariç)',
     Hazelnuts:'Fındık',
     'Olives, NFS':'Zeytin (türü belirtilmemiş)',
@@ -121,6 +125,10 @@
     // eggplant dip and chickpea flour in plain Turkish ingredient searches.
     uzum:'grapes raw',patlican:'eggplant raw',nohut:'chickpeas nfs',
     'nohut unu':'chickpea flour',
+    // The source's whole onion/mushroom/oat/bean is not a dip, soup, milk
+    // or cake. Use exact existing USDA terms without changing their values.
+    sogan:'onions raw',mantar:'mushrooms raw',yulaf:'oats raw',fasulye:'beans nfs',
+    'yulaf sutu':'oat milk',
     domates:'tomatoes raw',havuc:'carrots raw',
     'patates puresi':'potato mashed nfs',
     'badem yagi':'almond oil','ceviz yagi':'walnut oil',

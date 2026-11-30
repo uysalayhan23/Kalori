@@ -147,6 +147,31 @@ assert.deepEqual(adjustedPeriod.records[0].importDetails,{source:'personal-calen
 assert.equal(adjustedPeriod.sourceLabel,'Personal calendar export',
   'period journal-level annotations must survive an edit');
 
+// A legacy health export may carry deeply nested source provenance. The
+// stored JSON and the v3 validator accept it, so editing an unrelated blood
+// pressure value must not crash while comparing the unchanged annotation.
+const deepHealth=mem();
+let oldSource={device:'personal cuff'};
+for(let depth=0;depth<3000;depth++)oldSource={detail:oldSource};
+const deepRow={...bp('nested-legacy'),sourceMetadata:oldSource};
+deepHealth.setItem(api.KEYS.bp,JSON.stringify({records:[deepRow]}));
+assert.equal(api.validData('bp',api.read(deepHealth,'bp')),true,
+  'valid historical nested metadata must remain readable');
+const deepBaseline=api.read(deepHealth,'bp').records[0];
+assert.doesNotThrow(()=>api.saveRow(deepHealth,'bp',bp('nested-legacy',{sys:126}),deepBaseline),
+  'editing an old measurement must not overflow the call stack comparing valid annotations');
+assert.equal(JSON.stringify(api.read(deepHealth,'bp').records[0].sourceMetadata),JSON.stringify(oldSource),
+  'deep but valid source metadata must survive a BP edit');
+const oldDeepBaseline=api.read(deepHealth,'bp').records[0];
+const changedDeepJournal=JSON.parse(deepHealth.getItem(api.KEYS.bp));
+let changedSource=changedDeepJournal.records[0].sourceMetadata;
+for(let depth=0;depth<3000;depth++)changedSource=changedSource.detail;
+changedSource.device='new provenance in another tab';
+deepHealth.setItem(api.KEYS.bp,JSON.stringify(changedDeepJournal));
+assert.throws(()=>api.saveRow(deepHealth,'bp',bp('nested-legacy',{sys:127}),oldDeepBaseline),
+  error=>error.code==='STALE_EDIT',
+  'iterative comparison must still reject concurrent edits in deeply nested provenance');
+
 // A second Android/PWA tab can write between our first read and the final
 // localStorage.setItem. The write must not erase that newer, distinct entry
 // or skip its period-overlap validation just because the first read was old.

@@ -172,6 +172,32 @@ for(const [query,id] of [
   ['nohut unu','usda-174288']
 ])assert.equal(api.search(official,query,1)[0]?.id,id,
   `explicit ${query} must still access its actual distinct source product`);
+// Four everyday Turkish single-word ingredients have official generic/raw
+// records, yet old prefix ranking favors onion dip, dried Asian mushrooms,
+// oat milk and bean cake. These are nutritionally distinct actual foods.
+for(const [query,id,name,kcal] of [
+  ['soğan','usda-2709795','Onions, raw',38],
+  ['mantar','usda-2709793','Mushrooms, raw',31],
+  ['yulaf','usda-2708489','Oats, raw',379],
+  ['fasulye','usda-2707347','Beans, NFS',189]
+]){
+  const found=api.search(official,query,1)[0];
+  assert.equal(found?.id,id,`${query}: basic source food should precede a dip, drink or prepared recipe`);
+  assert.equal(found.name,name,`${query}: the original USDA source name must not change`);
+  assert.equal(found.kcal,kcal,`${query}: no nutritional data may be fabricated`);
+  assert.match(found.source,/^USDA FNDDS/);
+  assert.ok(found.portions.some(p=>p.grams>0&&p.label!=='Quantity not specified'),
+    `${query}: real USDA portion gram weights must be retained`);
+  assert.ok(api.displayLabel(found).includes(name),`${query}: translated display retains original source name`);
+}
+assert.equal(api.search(official,'yulaf sütü',1)[0]?.id,'usda-2705412',
+  'explicit oat milk query still locates the real sourced liquid, not raw oats');
+assert.equal(api.search(official,'onion dip',1)[0]?.id,'usda-2705622',
+  'explicit onion dip must stay accessible instead of being renamed raw onion');
+assert.equal(api.search(official,'mushroom soup',1)[0]?.id,'usda-172901',
+  'an explicit prepared mushroom soup must stay available');
+assert.equal(api.search(official,'bean cake',1)[0]?.id,'usda-2707409',
+  'an explicit prepared bean product must stay available');
 // Basic Turkish food names currently rank a high-calorie oil/paste/juice over
 // the source's actual ingredient (e.g. "zeytin" -> 900 kcal olive oil rather
 // than 116 kcal olives). Exact source names, kcal and source serving grams

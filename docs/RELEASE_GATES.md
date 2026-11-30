@@ -6,6 +6,25 @@ Bu kayıt, kullanıcının **ara APK gönderme ve tekrar tekrar telefonda test y
 
 **Türkiye market/marka kabulü:** BİM, A101, ŞOK, Migros, Anpa Gross seçimleri; yalnız kaynakta bildirilen market bağlantıları; Türk markalarının `Eti`/`ETİ`, `Pınar`/`Pinar` yazım varyantları; stok garantisi olmayan şeffaf etiket; kaynak yoksa dürüst boş sonuç; ilk öğün ekranında kaynaklı Türk ürünleri; yalnız istenince Türkiye öncelikli OFF araması test edilmeli. 85 kayıt, tüm Türkiye market ürünleri tamamlandı demek değildir. Yeni besin kaydında kaynak/lisans/kcal/gram doğrulaması şart. [Veri politikası](TURKIYE_GIDA_VE_MARKET_STRATEJISI.md).
 
+**Yedinci tur yeni RED→GREEN kapıları (30 Kasım):** Android dış HTTPS
+kaynak bağlantısı ACTION_VIEW `SecurityException` ile açılamazsa Activity
+çökmemeli, özel WebView dış adrese gitmemeli ve Türkçe yeniden-dene uyarısı
+sunulmalı. Yeni v3 restore marker'ı aynı uzunluk ve FNV32 özetini taşıyan
+**farklı geçerli öğün JSON'larını** eşdeğer saymamalı; iki bağımsız
+kompakt iz ile başka sekmenin günlüğünü korumalı, eski tek-izli marker
+kurtarmasını kırmamalı. Sağlık geçmişinde 3.000 katmanlı geçerli JSON
+metadata `sameRecord` yığınını taşırmamalı, gerçek eşzamanlı
+farklılığı `STALE_EDIT` saymaya devam etmeli. Ana ekran gün geçmişi
+enerjisi bilinmeyen öğünü 0 kcal kabul etmeyip toplamı `(kısmi)`
+olarak gösterilmeli. Yalın `soğan`, `mantar`, `yulaf`, `fasulye`
+sorguları gerçek USDA temel kaydına giderken açık alternatifler korunmalı.
+OFF TSV'de aynı geçerli GTIN'in reddedilmiş ikinci kaynak satırı saklanıp
+iyi görünen diğer ürün ithal edilmemeli. İsteğe bağlı OFF kişisel kayıt
+setItem sonrası başka sekmenin değişimi sahte başarı sayılmamalı. Shell
+`v49`; **tüm Python/Node/DOM/JVM, gerçek Gradle Java ve 28/28 asset**
+teslimden önce yeniden doğrulanmalı. Fiziksel Android/SAF/PDF/TalkBack,
+emülatör ve güç kesintisi **açık**; resmî OFF API 503, yeni ürün 0.
+
 **Altıncı devam turu RED→GREEN kapıları (30 Kasım):** Android eski
 `file://`→HTTPS aktarımında depolama `setItem` yazdıktan sonra hata atarsa
 o anahtar rollback'e dahil; daha önce yazılmış anahtar başka sekmede

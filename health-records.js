@@ -72,12 +72,23 @@
     return first.start<=(second.end||second.start)&&second.start<=(first.end||first.start);
   }
   function sameRecord(first,second){
-    if(first===second)return true;
-    if(!first||!second||typeof first!=='object'||typeof second!=='object'||
-      Array.isArray(first)!==Array.isArray(second))return false;
-    const firstKeys=Object.keys(first).sort(),secondKeys=Object.keys(second).sort();
-    return firstKeys.length===secondKeys.length&&firstKeys.every((key,i)=>key===secondKeys[i]&&
-      (first[key]===second[key]||sameRecord(first[key],second[key])));
+    // Valid older JSON can carry nested source annotations. Traversing them
+    // recursively overflows the JS call stack before a legitimate BP/period
+    // edit, even when JSON.parse/stringify and the stored data remain valid.
+    const pending=[[first,second]];
+    while(pending.length){
+      const [left,right]=pending.pop();
+      if(left===right)continue;
+      if(!left||!right||typeof left!=='object'||typeof right!=='object'||
+        Array.isArray(left)!==Array.isArray(right))return false;
+      const leftKeys=Object.keys(left).sort(),rightKeys=Object.keys(right).sort();
+      if(leftKeys.length!==rightKeys.length)return false;
+      for(let i=0;i<leftKeys.length;i++){
+        if(leftKeys[i]!==rightKeys[i])return false;
+        pending.push([left[leftKeys[i]],right[rightKeys[i]]]);
+      }
+    }
+    return true;
   }
   function preserveAnnotations(type,original,replacement){
     // Existing and valid imported entries may carry extra source fields.

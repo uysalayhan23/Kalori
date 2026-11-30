@@ -132,11 +132,14 @@
     // changing the library until its later section writes. Refuse the import
     // while its transaction owns storage, even if the library bytes match.
     if(storage.getItem('kalori_restore_pending_v1')!==null)throw Error('Combined restore pending');
-    storage.setItem(STORE_KEY,JSON.stringify(next));
+    const expected=JSON.stringify(next);
+    storage.setItem(STORE_KEY,expected);
     // A restore can also start while setItem is in progress. We cannot safely
     // roll back another tab's writes without an atomic transaction; fail the
     // success acknowledgement and leave the recovery marker untouched.
     if(storage.getItem('kalori_restore_pending_v1')!==null)throw Error('Combined restore pending');
+    if(storage.getItem(STORE_KEY)!==expected)
+      throw Error('Food library changed during import');
     return next;
   }
   const api=Object.freeze({url,numeric,normalize,reportedMarketTags,search,save,STORE_KEY});

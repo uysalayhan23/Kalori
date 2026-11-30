@@ -134,6 +134,19 @@ const restoreDuringWrite={
 assert.throws(()=>api.save(restoreDuringWrite,normalized),/restore pending|restore/i,
   'a restore marker appearing during setItem must not result in a confirmed import');
 assert.equal(afterWriteCalls,1,'the late marker must not trigger a destructive rollback of an unknown concurrent state');
+// A second tab may write the personal food library during setItem itself,
+// after the earlier read-back guard. The import must not claim success for
+// a snapshot that no longer exists or roll back the other tab's bytes.
+const concurrentAfterWrite=JSON.stringify([{id:'user-later',name:'Yeni kişisel ürün',kcal:null}]);
+let importRaceRaw=priorValue;
+const duringLibraryWrite={
+  getItem(key){return key===api.STORE_KEY?importRaceRaw:null},
+  setItem(key,value){assert.equal(key,api.STORE_KEY);importRaceRaw=value;importRaceRaw=concurrentAfterWrite;}
+};
+assert.throws(()=>api.save(duringLibraryWrite,normalized),/changed|değiş|conflict/i,
+  'an OFF import replaced during setItem must not falsely acknowledge a saved product');
+assert.equal(importRaceRaw,concurrentAfterWrite,
+  'stale import rejection must preserve the other tab\'s newer personal food bytes');
 const invalid={getItem:key=>key===api.STORE_KEY?'{wrong':null,setItem:()=>{throw Error('must preserve bad data');}};
 assert.throws(()=>api.save(invalid,normalized),/JSON|Unexpected/);
 const quota={getItem:()=>null,setItem:()=>{throw Error('Full');}};

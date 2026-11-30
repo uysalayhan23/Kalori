@@ -76,6 +76,34 @@ class ImportIntegrationTests(unittest.TestCase):
             self.assertEqual(output.read_bytes(),original,
                              "conflicting TSV rows must never rewrite the previously shipped catalog")
 
+    def test_rejected_source_row_same_gtin_must_not_hide_conflict(self):
+        """An incomplete/invalid nutrition report cannot make another GTIN row trustworthy."""
+        original_rows=FIXTURE.read_text(encoding="utf-8").splitlines()
+        header=original_rows[0]
+        columns=header.split("\t")
+        valid=original_rows[1]
+        for case,field,value in [
+            ("missing kcal", "energy-kcal_100g", ""),
+            ("contradictory zero kcal", "energy-kcal_100g", "0"),
+            ("missing name", "product_name_tr", ""),
+        ]:
+            with self.subTest(case=case),tempfile.TemporaryDirectory() as tmp:
+                target=Path(tmp)/"packaged-foods.js"
+                existing_catalog(target,[historic_product("96385074","Original old product",210)])
+                before=target.read_bytes()
+                broken=valid.split("\t")
+                broken[columns.index(field)]=value
+                if case=="missing name":broken[columns.index("product_name")]=""
+                source=Path(tmp)/"disagree.tsv"
+                for order in ((valid,"\t".join(broken)),("\t".join(broken),valid)):
+                    source.write_text("\n".join([header,*order,""]),encoding="utf-8")
+                    proc=subprocess.run([sys.executable,str(IMPORT),"--input",str(source),
+                                         "--output",str(target)],capture_output=True,text=True)
+                    self.assertNotEqual(proc.returncode,0,
+                        "opposing same-GTIN source row was silently skipped: "+case)
+                    self.assertEqual(target.read_bytes(),before,
+                        "conflicting OFF records must never replace the shipped source catalog")
+
     def test_reimport_adds_only_new_barcodes_without_rewriting_existing_records(self):
         """An OFF dump page cannot silently replace a previously shipped row."""
         with tempfile.TemporaryDirectory() as tmp:

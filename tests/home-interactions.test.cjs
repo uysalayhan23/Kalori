@@ -59,6 +59,21 @@ async function scenario(failWrite=false,initial=null,restoreFile=null,confirmRes
  assert.equal(translated.backing.get(journal.KEY),persistedBeforeRedraw,'repeated daily journal rendering cannot alter any existing stored bytes');
  assert.equal(journal.read(translated.store).entries[0].food,'Soup, lentil','existing journal raw food name must not change');
  assert.deepEqual(journal.read(translated.store).water,{'2023-11-12':2},'old water data is preserved during journal view');
+ // The compact seven-day history must not present a sum of only some known
+ // meals as the complete day's energy when another meal has unknown kcal.
+ const historyLine=translated.get('history').children.find(child=>child.textContent.includes('2026-10-12'));
+ assert.ok(historyLine,'the saved day appears in the compact history');
+ assert.match(historyLine.textContent,/kısmi|bilinmeyen/i,
+  'history should visibly distinguish a partial known-kcal subtotal from a complete 0/known energy total');
+ const zeroHistory=await scenario(false,{entries:[{id:'zero-meal',day:'2026-10-12',food:'Su',kcal:0}],water:{}});
+ const zeroMeals=journal.read(zeroHistory.store);
+ zeroMeals.entries=zeroMeals.entries.map(e=>({...e,kcal:0}));
+ journal.write(zeroHistory.store,zeroMeals);
+ zeroHistory.windowEvents.storage({key:journal.KEY});
+ const zeroLine=zeroHistory.get('history').children.find(child=>child.textContent.includes('2026-10-12'));
+ assert.match(zeroLine.textContent,/0 kcal kayıtlı/,'a sourced or manually entered real zero remains a known zero');
+ assert.doesNotMatch(zeroLine.textContent,/kısmi|bilinmeyen/i,
+  'a fully known zero day must not be mistaken for missing information');
  const s=await scenario();
  s.get('day').value='2024-03-01';s.get('prevDay').click();assert.equal(s.get('day').value,'2024-02-29','previous day handles leap years');
  s.get('nextDay').click();assert.equal(s.get('day').value,'2024-03-01','next day handles month boundaries');

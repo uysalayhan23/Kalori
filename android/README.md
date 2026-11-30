@@ -39,6 +39,7 @@ TalkBack veya emülatör testi anlamına gelmez.
 - Eski WebView kökeninden HTTPS'e aktarım sırasında depolama yazıp sonra hata atarsa kısmen yazılmış yeni anahtarlar güvenli şekilde geri alınır; başka sekmenin güncellediği hedef satırı silmeden göç tamamlandı işareti durdurulur. Bu JDK/JS negatif kaynak testlerinden geçti; fiziksel cihaz göçü kabulü hâlâ açıktır.
 - Open Food Facts internetli sorgu ve mobil ağ senaryoları fiziksel cihazda ayrıca test edilmelidir.
 - Android belge seçicisi izin/güvenlik hatasıyla açılamazsa dosya içe alma ve JSON yedek dışa aktarma güvenle iptal edilip yeniden denenebilir; bekleyen özel yedek baytları tutulmaz. Bu davranış gerçek Java kaynak testinden geçmiştir, fiziksel Android SAF sağlayıcısında henüz kabul edilmemiştir.
+- Dış HTTPS yiyecek kaynağı bağlantısı Android güvenlik politikası nedeniyle başlatılamazsa Activity çökmez, kullanıcıya Türkçe uyarı verir ve kaynağı uygulamanın özel WebView günlüğünde açmaz. Bu davranış gerçek JDK kaynak testiyle doğrulanmıştır, fiziksel cihazda denenmemiştir.
 - **Verileri korumak için** mevcut uygulamayı kaldırmadan aynı imzayla üretilmiş güncel APK'yı üzerine yükleyin. APK imzası farklıysa yükleme başarısız olabilir; önce eski sürümden JSON yedeği alın.
 - WebView depolaması tarayıcı verisinden ayrıdır; JSON yedeği uygulama üzerinden dosyaya dışa aktarılabilir.
 - Uygulama otomatik kalori hedefi ve tıbbi beslenme önerisi vermez. Kullanıcı katkılı yiyecek bilgileri kesin ölçüm olarak görülmemelidir.

@@ -364,7 +364,17 @@ public class MainActivity extends Activity {
                 for(String page:LEGACY_PAGES)if((LEGACY_ORIGIN+page).equals(uri.toString()))return false;
                 if (request.isForMainFrame() && "https".equals(uri.getScheme())) {
                     try {startActivity(new Intent(Intent.ACTION_VIEW,uri));}
-                    catch(android.content.ActivityNotFoundException error){android.util.Log.w("Kalori","No HTTPS handler");}
+                    catch(android.content.ActivityNotFoundException error){
+                        android.util.Log.w("Kalori","No HTTPS handler");
+                        Toast.makeText(MainActivity.this,"Dış bağlantı açılamadı. Daha sonra yeniden deneyin.",Toast.LENGTH_LONG).show();
+                    }
+                    catch(RuntimeException error){
+                        // A configured browser may exist but Android security
+                        // policy can deny launching it. Keep private journal
+                        // navigation on its trusted origin without crashing.
+                        android.util.Log.e("Kalori","External HTTPS handler unavailable",error);
+                        Toast.makeText(MainActivity.this,"Dış bağlantı açılamadı. Daha sonra yeniden deneyin.",Toast.LENGTH_LONG).show();
+                    }
                 }
                 return true;
             }

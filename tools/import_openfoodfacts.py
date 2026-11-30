@@ -97,9 +97,12 @@ def valid_gtin(barcode):
         checksum+=int(digit)*(3 if index%2==0 else 1)
     return checksum%10==0
 
-def row_to_product(row):
+def reported_in_turkey(row):
     countries=[x.strip() for x in (row.get("countries_tags") or "").lower().split(",")]
-    if "en:turkey" not in countries and "tr:turkiye" not in countries:return None
+    return "en:turkey" in countries or "tr:turkiye" in countries
+
+def row_to_product(row):
+    if not reported_in_turkey(row):return None
     barcode=(row.get("code") or "").strip()
     name=((row.get("product_name_tr") or "").strip() or
           (row.get("product_name") or "").strip())
@@ -142,6 +145,11 @@ def run():
     if not 1<=args.limit<=300000:p.error("limit out of range")
     if not 1024<=args.max_bytes<=100_000_000:p.error("max-bytes out of range")
     products={};count=0;rejected=0
+    # A second, incomplete community report for a *valid* Turkish GTIN
+    # cannot quietly disappear during nutrition filtering and leave another
+    # source snapshot looking uniquely authoritative. This set is scoped to
+    # the bounded input window; no nutrition values are inferred or repaired.
+    rejected_turkey_gtins=set()
     opener=gzip.open if str(args.input).lower().endswith(".gz") else open
     with opener(args.input,mode="rt",encoding="utf-8",newline="") as fh:
         rows=csv.DictReader(fh,delimiter="\t")
@@ -149,15 +157,23 @@ def run():
             p.error("Wrong format or missing required Open Food Facts TSV columns")
         for row in rows:
             count+=1
+            barcode=(row.get("code") or "").strip()
             f=row_to_product(row)
             if f:
+                if barcode in rejected_turkey_gtins:
+                    p.error("Conflicting incomplete Open Food Facts records for barcode " + barcode)
                 # Conflicting source rows cannot be settled by arbitrary TSV
                 # order: a later row may contain stale or malformed nutrition.
                 previous_row=products.get(f["barcode"])
                 if previous_row is not None and previous_row!=f:
                     p.error("Conflicting Open Food Facts records for barcode " + f["barcode"])
                 products[f["barcode"]]=f
-            else:rejected+=1
+            else:
+                rejected+=1
+                if valid_gtin(barcode) and reported_in_turkey(row):
+                    if barcode in products:
+                        p.error("Conflicting incomplete Open Food Facts records for barcode " + barcode)
+                    rejected_turkey_gtins.add(barcode)
             if len(products)>=args.limit:break
     # Importing a newer TSV must be additive by default.  A later snapshot
     # may omit previously shipped products, including historical community

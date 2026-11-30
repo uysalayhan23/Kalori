@@ -80,12 +80,25 @@
     return value;
   }
   const same=(before,actual,keys)=>keys.every(name=>before[name]===actual[name]);
-  // FNV is a compact accidental-concurrent-change guard, not a cryptographic signature.
+  // Compact accidental-concurrent-change guards, not cryptographic signatures.
+  // Older interrupted restores contain only the original one-way FNV32;
+  // preserve their exact format so their historical records remain recoverable.
+  // New restores independently hash both forward and reverse character order
+  // to avoid a single 32-bit collision silently discarding another tab's data.
   function fingerprint(value){
     if(value===null)return null;
-    let hash=2166136261;
+    let hash=2166136261,guard=0x9e3779b9;
     for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);
-    return value.length+':'+(hash>>>0).toString(16);
+    for(let i=value.length-1;i>=0;i--)guard=Math.imul(guard^value.charCodeAt(i),2246822519);
+    return value.length+':'+(hash>>>0).toString(16)+':'+(guard>>>0).toString(16);
+  }
+  function matchesFingerprint(value,expected){
+    if(value===null||typeof expected!=='string')return false;
+    const calculated=fingerprint(value);
+    // Released marker-v1 files used only the first 32-bit digest. We cannot
+    // reconstruct extra evidence for those interrupted historical restores.
+    return expected.includes(':',expected.indexOf(':')+1)?calculated===expected:
+      calculated.slice(0,calculated.lastIndexOf(':'))===expected;
   }
   function recoverableProfile(value){
     if(validProfile(value))return true;
@@ -147,7 +160,8 @@
       if(!own(KEYS,name)||seen.has(name)||!own(marker.before,name)||!own(marker.next,name))return false;
       seen.add(name);
       if(marker.before[name]!==null&&typeof marker.before[name]!=='string')return false;
-      if(typeof marker.next[name]!=='string')return false;
+      if(typeof marker.next[name]!=='string'||
+        !/^(?:0|[1-9]\d*):[0-9a-f]{1,8}(?::[0-9a-f]{1,8})?$/.test(marker.next[name]))return false;
       if(!validStoredSection(name,marker.before[name],marker.transactionId===undefined))return false;
     }
     return true;
@@ -162,7 +176,7 @@
     // Check every key before touching any; never overwrite another tab's newer data.
     for(const name of marker.keys){
       const current=storage.getItem(KEYS[name]),old=marker.before[name];
-      if(current!==old&&fingerprint(current)!==marker.next[name])
+      if(current!==old&&!matchesFingerprint(current,marker.next[name]))
         throw Error('Pending restore conflicts with newer changes');
     }
     for(const name of [...marker.keys].reverse()){
@@ -172,7 +186,7 @@
       if(current===old)continue;
       // Another tab may have updated a later key after the preflight pass.
       // Recheck it when actually applying each rollback, before any write.
-      if(fingerprint(current)!==marker.next[name])
+      if(!matchesFingerprint(current,marker.next[name]))
         throw Error('Pending restore conflicts with newer changes');
       if(old===null)storage.removeItem(key);
       else storage.setItem(key,old); // A failed write must never delete the surviving value.

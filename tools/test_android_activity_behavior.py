@@ -19,6 +19,7 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import android.webkit.ValueCallback;
 import android.webkit.WebView;
+import android.webkit.WebResourceRequest;
 import android.widget.Toast;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -105,6 +106,8 @@ public final class ActivityBehaviorHarness {
    boolean failWrite=false,failClose=false;
    boolean failPrefsLookup=false;
    boolean denyPickerLaunch=false;
+   boolean denyExternalLaunch=false;
+   int externalLaunches=0;
    int launchedPickers=0;
    MigrationPrefs startupPrefs;
    ByteArrayOutputStream contents=new ByteArrayOutputStream();
@@ -112,6 +115,10 @@ public final class ActivityBehaviorHarness {
    @Override public void startActivityForResult(Intent intent,int request){
      launchedPickers++;
      if(denyPickerLaunch)throw new SecurityException("document provider requires unavailable permission");
+   }
+   @Override public void startActivity(Intent intent){
+     externalLaunches++;
+     if(denyExternalLaunch)throw new SecurityException("policy denied external HTTPS handler");
    }
    @Override public SharedPreferences getSharedPreferences(String name,int mode){
      if(failPrefsLookup)throw new IllegalStateException("migration preference file unreadable");
@@ -219,6 +226,31 @@ public final class ActivityBehaviorHarness {
    check(WebView.loadedUrls.size()==1 &&
      "https://appassets.androidplatform.net/assets/index.html".equals(WebView.loadedUrls.get(0)),
      "already-complete migration must not need obsolete capture flag to open current records");
+   // Android may reject an external HTTPS ACTION_VIEW with a security policy
+   // exception even when a browser exists. Tapping an attribution/source
+   // link must not crash the nutrition journal or navigate its WebView away.
+   CheckActivity blockedExternal=new CheckActivity();
+   blockedExternal.startupPrefs=new MigrationPrefs();
+   blockedExternal.startupPrefs.migrationComplete=true;
+   blockedExternal.onCreate(null);
+   blockedExternal.denyExternalLaunch=true;
+   int priorExternalToast=Toast.messages.size();
+   WebResourceRequest externalRequest=new WebResourceRequest(){
+     public Uri getUrl(){return new Uri(){
+       @Override public String getScheme(){return "https";}
+       @Override public String toString(){return "https://example.org/source";}
+     };}
+     public boolean isForMainFrame(){return true;}
+   };
+   check(WebView.lastWebViewClient.shouldOverrideUrlLoading(null,externalRequest),
+     "external HTTPS navigation must remain outside the private journal WebView");
+   check(blockedExternal.externalLaunches==1 && Toast.messages.size()>priorExternalToast &&
+     Toast.messages.get(Toast.messages.size()-1).contains("bağlantı"),
+     "denied HTTPS handler must explain the failure in Turkish without crashing");
+   blockedExternal.denyExternalLaunch=false;
+   check(WebView.lastWebViewClient.shouldOverrideUrlLoading(null,externalRequest) &&
+     blockedExternal.externalLaunches==2,
+     "a later permitted external link should remain retryable");
    // A SAF picker can exist yet reject launch with a SecurityException. A
    // failed external Activity must not strand file import or retain private
    // backup bytes; both requests must work again after the restriction ends.
@@ -548,10 +580,12 @@ def main():
                 body=body.replace('public void loadDataWithBaseURL(String base,String data,String mime,String encoding,String history){}',
                     'public void loadDataWithBaseURL(String base,String data,String mime,String encoding,String history){lastDataHtml=data;}')
                 body=body.replace('public void addJavascriptInterface(Object obj,String name){}',
-                    'public static Object lastJavascriptInterface;public static WebChromeClient lastChromeClient;'+
+                    'public static Object lastJavascriptInterface;public static WebChromeClient lastChromeClient;public static WebViewClient lastWebViewClient;'+
                     'public void addJavascriptInterface(Object obj,String name){lastJavascriptInterface=obj;}')
                 body=body.replace('public void setWebChromeClient(WebChromeClient c){}',
                     'public void setWebChromeClient(WebChromeClient c){lastChromeClient=c;}')
+                body=body.replace('public void setWebViewClient(WebViewClient c){}',
+                    'public void setWebViewClient(WebViewClient c){lastWebViewClient=c;}')
             if name=="org/json/JSONObject.java":
                 # Minimal v3 stub: lets the native bridge reach Android's
                 # picker; the real JSON schema is tested separately in JS.

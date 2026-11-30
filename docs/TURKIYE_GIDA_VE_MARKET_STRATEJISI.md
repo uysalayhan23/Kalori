@@ -66,6 +66,19 @@ temizleme seçeneği sunmalı; sonsuz kaydırma veya otomatik ağ çağrısı ol
 
 ## 30 Kasım 2026 kaynak taraması ve yeni ithalat güvenliği
 
+**Yedinci tur kaynak kanıtı:** Resmî Open Food Facts API tek sınırlı
+ürün/marka sorgusunda HTTP 503 döndürdü. Yeni Türk marka/market ürünü
+için tam GTIN+ODbL besin etiketi doğrulanamadı; **gerçek yeni ürün 0**,
+toplam 85 tarihsel OFF ve 13.224 USDA kaydı aynı kaldı. Geçerli
+Türkiye GTIN'sinin TSV'deki ikinci topluluk satırı eksik kcal, çelişik
+0 kcal makro veya kayıp ad nedeniyle reddedildiyse uygun görünen ilk
+satırla çelişkiyi gizleyip ithal etmez; eski kataloğa dokunmadan durur.
+Yalın Türkçe `soğan`, `mantar`, `yulaf`, `fasulye` sorguları gerçek USDA
+`Onions, raw` (38), `Mushrooms, raw` (31), `Oats, raw` (379),
+`Beans, NFS` (189 kcal/100g) kaynaklarına ulaşır; özgün gram/kimlik/
+makro değiştirilmez. OFF geçmiş topluluk market bildirimi canlı stok
+değildir; Anpa Gross için kaynaklı market ilişkisi sıfırdır.
+
 **Altıncı tur kaynak kontrolü:** Resmî Open Food Facts API küçük bir
 `page_size=1` isteğin yalnız ilk 1024 baytında HTTP 200 gösterdi; tam
 1/5/40 ürün istekleri HTTP 503 döndü. Barkod, ürün ve besin etiketinin

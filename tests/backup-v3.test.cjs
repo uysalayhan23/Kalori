@@ -24,6 +24,11 @@ function storage(initial=first){
 }
 const keys=()=>Object.values(backup.KEYS);
 const bytes=s=>keys().map(k=>s.getItem(k));
+function oldFingerprint(value){
+  let hash=2166136261;
+  for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);
+  return value.length+':'+(hash>>>0).toString(16);
+}
 const source=storage();
 const saved=backup.capture(source);
 assert.equal(saved.format,'kalori_backup_v3');
@@ -408,7 +413,9 @@ assert.ok(badOwnerMarkerStore.getItem(backup.TRANSACTION_KEY),
 // recoverable without a migration or data rewrite.
 const legacyMarkerStore=storage(second);
 for(const [key,value] of crashed.map)legacyMarkerStore.map.set(key,value);
-const oldPending={...pending};delete oldPending.transactionId;
+const oldPending={...pending,next:Object.fromEntries(pending.keys.map(name=>
+  [name,oldFingerprint(JSON.stringify(saved[name]))]))};
+delete oldPending.transactionId;
 legacyMarkerStore.setItem(backup.TRANSACTION_KEY,JSON.stringify(oldPending));
 assert.equal(backup.recoverPending(legacyMarkerStore),true,
   'previously written v1 recovery markers must remain readable');
@@ -493,4 +500,50 @@ const zero=backup.capture(empty);
 assert.deepEqual(zero.foods,[]);
 assert.deepEqual(zero.plans,{});
 assert.deepEqual(zero.profile.measurements,[]);
+// A single FNV32 checksum is not a reliable identity check for recovered
+// personal JSON. These two VALID and distinct journals have the exact same
+// UTF-16 length and FNV1a-32 fingerprint; the strings were independently
+// found by a deterministic collision search, not by guessing nutrition data.
+const collisionExpected={entries:[{id:'meal',day:'2026-11-30',food:'00qmekk0'}],water:{}};
+const collisionNewer={entries:[{id:'meal',day:'2026-11-30',food:'003xn5yb'}],water:{}};
+const expectedCollisionRaw=JSON.stringify(collisionExpected);
+const newerCollisionRaw=JSON.stringify(collisionNewer);
+assert.equal(journal.valid(collisionExpected),true);
+assert.equal(journal.valid(collisionNewer),true);
+assert.notEqual(expectedCollisionRaw,newerCollisionRaw);
+assert.equal(oldFingerprint(expectedCollisionRaw),oldFingerprint(newerCollisionRaw),
+  'the test must reproduce a real equal-length 32-bit fingerprint collision');
+const collisionSource=storage(second);
+let collisionInjected=false;
+const collisionAdapter={
+  getItem:key=>collisionSource.getItem(key),
+  setItem(key,value){
+    if(key===backup.KEYS.journal&&!collisionInjected){
+      collisionInjected=true;
+      // Another tab writes a DIFFERENT valid journal after our marker was
+      // created. A 32-bit hash alone mistakes it for our in-flight restore.
+      collisionSource.setItem(key,newerCollisionRaw);
+      throw Error('write notified after competing journal edit');
+    }
+    collisionSource.setItem(key,value);
+  },
+  removeItem:key=>collisionSource.removeItem(key)
+};
+assert.throws(()=>backup.restore(collisionAdapter,{...saved,journal:collisionExpected}),
+  /rollback is pending|conflict|newer/i,
+  'a second tab journal with a matching FNV32 must not be rolled back as our own write');
+assert.equal(collisionSource.getItem(backup.KEYS.journal),newerCollisionRaw,
+  'newer valid meals must survive a 32-bit recovery fingerprint collision');
+assert.ok(collisionSource.getItem(backup.TRANSACTION_KEY),
+  'the recovery marker must remain for safe investigation when ownership is uncertain');
+const collisionMarker=JSON.parse(collisionSource.getItem(backup.TRANSACTION_KEY));
+assert.match(collisionMarker.next.journal,/^\d+:[0-9a-f]{1,8}:[0-9a-f]{1,8}$/,
+  'new interrupted restores must have two independent compact fingerprint guards');
+const malformedFingerprint=storage(second);
+malformedFingerprint.setItem(backup.TRANSACTION_KEY,JSON.stringify({...collisionMarker,
+  next:{...collisionMarker.next,journal:'75:not-a-fingerprint'}}));
+const priorMalformedJournal=malformedFingerprint.getItem(backup.KEYS.journal);
+assert.throws(()=>backup.recoverPending(malformedFingerprint),/invalid|protect/i,
+  'a damaged fingerprint must be rejected before any personal records are touched');
+assert.equal(malformedFingerprint.getItem(backup.KEYS.journal),priorMalformedJournal);
 console.log('PASS: v3 full-personal backup, older format migration, validation, corrupt-store protections, concurrent recovery guard and 6-section rollback.');
