@@ -341,7 +341,18 @@ public class MainActivity extends Activity {
                 runOnUiThread(()->{
                     if(activityDestroyed)return;
                     try{
-                        if(printView!=null){printView.destroy();printView=null;}
+                        // A previous health-report renderer may have detached
+                        // after its print dialog closed. Its destroy() can
+                        // throw; retire its reference first, then let the
+                        // new user-initiated report proceed independently.
+                        WebView previousPrintView=printView;
+                        printView=null;
+                        if(previousPrintView!=null){
+                            try{previousPrintView.destroy();}
+                            catch(RuntimeException error){
+                                android.util.Log.e("Kalori","Previous PDF renderer destroy failed",error);
+                            }
+                        }
                         WebView printable=new WebView(MainActivity.this);
                         printable.getSettings().setJavaScriptEnabled(false);
                         printable.getSettings().setBlockNetworkLoads(true);

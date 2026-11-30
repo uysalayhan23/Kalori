@@ -242,14 +242,16 @@
         journal.water[day]=Math.max(journal.water[day]||0,count);
       }
       // Copies of the same legacy origin may duplicate the same serving log.
-      // Only identical/prefix histories can be safely reduced to the longest
-      // complete log: divergent measured events cannot be added or discarded
-      // without guessing. Strict Android migration must preserve both source
-      // origins for recovery rather than mark a lossy merge complete.
+      // A shorter prefix is NOT necessarily stale: undoWater() deletes the
+      // last measured serving. Selecting the longer snapshot in strict mode
+      // can resurrect an intentionally deleted 250/500 ml record. Require
+      // identical day histories when both origins carry the day; ambiguous
+      // edits remain in their original file:// stores for safe recovery.
       for(const [day,servings] of Object.entries(data.waterServings||{})){
         const previous=journal.waterServings?.[day];
-        if(previous&&previous.slice(0,Math.min(previous.length,servings.length))
-          .some((ml,i)=>ml!==servings[i])&&strict)throw Error('Legacy measured water conflict: '+day);
+        if(strict&&previous&&
+          (previous.length!==servings.length||previous.some((ml,i)=>ml!==servings[i])))
+          throw Error('Legacy measured water conflict: '+day);
         if(!previous||servings.length>previous.length){
           if(!journal.waterServings)journal.waterServings={};
           journal.waterServings[day]=servings.slice();

@@ -123,6 +123,32 @@ const familiarSources=[
 ];
 require('../usda-foods.js');
 const official=globalThis.KaloriUSDAFoods.foods;
+// Kestane, Antep fıstığı and ay çekirdeği are familiar Turkish food searches,
+// yet the shipped USDA data already has distinct measured generic/salted
+// records. Do not substitute an unspecified seed for a salt-qualified one.
+for(const [query,id,name,kcal] of [
+  ['kestane','usda-2707499','Chestnuts',245],
+  ['Antep fıstığı','usda-2707527','Pistachio nuts, NFS',572],
+  ['ay çekirdeği','usda-2707585','Sunflower seeds, NFS',582],
+  ['ayçiçeği çekirdeği','usda-2707585','Sunflower seeds, NFS',582],
+  ['tuzlu Antep fıstığı','usda-2707528','Pistachio nuts, salted',576],
+  ['tuzsuz Antep fıstığı','usda-2707530','Pistachio nuts, unsalted',582],
+  ['tuzlu ay çekirdeği','usda-2707583','Sunflower seeds, plain, salted',575],
+  ['tuzsuz ay çekirdeği','usda-2707582','Sunflower seeds, plain, unsalted',582]
+]){
+  const result=api.search(official,query,1)[0];
+  assert.equal(result?.id,id,`${query}: the exact source ingredient and salt qualifier must be found`);
+  assert.equal(result.name,name,`${query}: retain the source English identity`);
+  assert.equal(result.kcal,kcal,`${query}: retain source kcal/100 g without calculation`);
+  assert.match(result.source,/^USDA (FNDDS|SR Legacy) /);
+  assert.ok(result.portions.some(p=>Number.isFinite(p.grams)&&p.grams>0&&p.label!=='Quantity not specified'),
+    `${query}: show only measured USDA source portion grams`);
+  assert.ok(api.displayLabel(result).includes(name),`${query}: Turkish presentation must show source identity`);
+}
+assert.equal(api.search(official,'1 avuç tuzsuz Antep fıstığı',1)[0]?.id,'usda-2707530',
+  'a user serving expression is a search filter, not an invented gram weight');
+assert.equal(api.search(official,'Sunflower seeds, flavored',1)[0]?.id,'usda-2707584',
+  'distinct original flavored seeds remain independently searchable');
 // Turkish herb and vegetable searches currently hide genuine measured USDA
 // ingredients. They must not collapse into unrelated fuzzy food matches or
 // treat a dried herb as a fresh sprig with the same grams/kcal.

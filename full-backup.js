@@ -72,7 +72,16 @@
   }
   function identify(value){
     if(validBundle(value))return 'combined';
-    if(record(value)&&!own(value,'format')&&journal.valid(value))return 'legacy';
+    if(record(value)&&!own(value,'format')&&journal.valid(value)){
+      // A historical journal-only backup has entries/water but NO bundled
+      // health, profile, food or menu sections. Because journal.valid accepts
+      // unknown metadata, an unlabeled damaged v2/v3 combined file otherwise
+      // masquerades as a legacy journal: restore would silently ignore those
+      // additional personal sections while reporting success. Fail closed.
+      if(['journal','bp','period','profile','foods','plans'].some(name=>own(value,name)))
+        throw Error('Ambiguous unlabeled multi-section backup; personal records protected');
+      return 'legacy';
+    }
     throw Error('Invalid or incomplete Kalori backup');
   }
   function snapshot(storage){

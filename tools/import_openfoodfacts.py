@@ -77,7 +77,8 @@ def valid_existing_product(entry):
     if entry.get('id')!='off-'+barcode or entry.get('source')!='Open Food Facts':return False
     if entry.get('sourceReference')!='https://world.openfoodfacts.org/product/'+barcode:return False
     if entry.get('verification')!='community_reported' or entry.get('store')!='':return False
-    if not isinstance(entry.get('name'),str) or not entry['name'].strip():return False
+    if (not isinstance(entry.get('name'),str) or not entry['name'].strip()
+            or len(entry['name'])>160):return False
     # OFF category is a fixed, neutral UI grouping, not evidence of current
     # retailer availability. A damaged historical entry must not smuggle in
     # labels such as "Anpa Gross: in stock" and have an additive reimport
@@ -153,6 +154,11 @@ def row_to_product(row):
     name=((row.get("product_name_tr") or "").strip() or
           (row.get("product_name") or "").strip())
     if not valid_gtin(barcode) or not name:return None
+    # OFF community fields are source evidence. Character clipping would
+    # manufacture a new product name, brand, quantity or update timestamp
+    # while presenting the truncated prefix as if it had been reported.
+    # Exclude the unbounded row, retaining existing shipped records unchanged.
+    if len(name)>160:return None
     if name.casefold() in ("unknown", "unbekannt", "sans nom", "ürün", "product"):return None
     kcal=safe_number(row.get("energy-kcal_100g"),900)
     if kcal is None:return None
@@ -180,22 +186,25 @@ def row_to_product(row):
     # OFF uses energy-kcal_100g even for drinks; leave liquid quantity interpretation unresolved.
     # Preserve serving-basis flag so the UI can avoid claiming gram equivalence.
     # Nutrient basis must be inspected against the package before claiming exact matching.
-    brand=(row.get("brands") or "").split(",")[0].strip()[:90]
+    brand=(row.get("brands") or "").split(",")[0].strip()
+    quantity=(row.get("quantity") or "")
+    modified=(row.get("last_modified_datetime") or "")
+    if len(brand)>90 or len(quantity)>80 or len(modified)>30:return None
     # OFF sometimes mistakenly puts the package quantity in the brands field.
     # Never promote such quantities as a manufacturer/brand label.
     if re.fullmatch(r"\d+(?:[.,]\d+)?\s*(?:g|gr|kg|l|ml)\.?",brand,re.IGNORECASE):
         brand=""
     stores=bounded_reported_stores((row.get("stores") or "").strip())
     # 'stores' is crowdsourced historical metadata, NOT verified current availability.
-    return {"id":"off-"+barcode,"barcode":barcode,"name":name[:160],
+    return {"id":"off-"+barcode,"barcode":barcode,"name":name,
             "brand":brand,"store":"","reportedStores":stores,
             "reportedMarketTags":reported_market_tags(stores),
             "category":"Paketli market ürünleri","kcal":kcal,**nutrition,
-            "quantity":(row.get("quantity") or "")[:80],
+            "quantity":quantity,
             "source":"Open Food Facts","verification":"community_reported",
             "sourceReference":"https://world.openfoodfacts.org/product/"+barcode,
             "basis":"100 g or 100 ml (verify product type/label)",
-            "lastModified":(row.get("last_modified_datetime") or "")[:30]}
+            "lastModified":modified}
 
 def run():
     p=argparse.ArgumentParser()

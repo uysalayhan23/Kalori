@@ -49,6 +49,22 @@ function screen(kind,options={}){
     'a duplicate iframe load must not open a second personal health PDF print dialog');
 }
 {
+  // Browser srcdoc loads asynchronously. Rapidly tapping PDF twice before
+  // the first load used to create two independent frames/print dialogs for
+  // the same sensitive period history. Only one request may be in flight.
+  const s=screen('period',{browserPrint:true});
+  s.get('start').value='2026-11-20';s.get('end').value='2026-11-23';s.submit();
+  s.click('print');s.click('print');
+  assert.equal(s.frames.length,1,
+    'double-tapping browser PDF before iframe load must not create a second sensitive report');
+  s.frames[0].onload();
+  assert.equal(s.browserPrinted.length,1,'a double tap must open only one print dialog');
+  // Once the first print has been dispatched, an intentional later click is
+  // a new request and must remain possible.
+  s.click('print');
+  assert.equal(s.frames.length,2,'a later explicit print request should still work');
+}
+{
   // A report rejected while v3 restore is pending is permanently cancelled.
   // A later duplicate load callback after recovery must not resurrect that
   // old print job, even when the current journal bytes happen to match.
@@ -64,6 +80,11 @@ function screen(kind,options={}){
   frame.onload();
   assert.equal(s.browserPrinted.length,0,
     'a delayed duplicate load must not revive a cancelled personal health PDF');
+  s.click('print');
+  assert.equal(s.frames.length,2,
+    'after cancelled restore-time report the browser print lock must allow a fresh request');
+  s.frames[1].onload();
+  assert.equal(s.browserPrinted.length,1,'the new post-recovery PDF request must print');
 }
 {
   // Browser fallback loads srcdoc asynchronously. Another tab can edit a

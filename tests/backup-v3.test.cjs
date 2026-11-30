@@ -35,6 +35,23 @@ assert.equal(saved.format,'kalori_backup_v3');
 assert.equal(saved.version,3);
 for(const name of Object.keys(first))assert.deepEqual(saved[name],first[name],name+' included in one export');
 assert.equal(backup.validBundle(saved),true);
+// A malformed unlabeled multi-section backup can still look like a valid
+// historical journal, because journal.valid permits arbitrary metadata.
+// Treating it as journal-only silently drops supplied BP/period/profile/food/
+// menu sections while reporting a successful restore.
+const unlabeledCombined={...first.journal,bp:first.bp,period:first.period,
+  profile:first.profile,foods:first.foods,plans:first.plans};
+assert.equal(journal.valid(unlabeledCombined),true,
+  'the ambiguous backup truly matches the old journal-only shape');
+assert.throws(()=>backup.identify(unlabeledCombined),/invalid|ambiguous|incomplete/i,
+  'a backup containing identifiable personal sections must never be downgraded to journal-only');
+const unlabeledDestination=storage(second),unlabeledBefore=bytes(unlabeledDestination);
+assert.throws(()=>backup.restore(unlabeledDestination,unlabeledCombined),/invalid|ambiguous|incomplete/i,
+  'an ambiguous backup must refuse to restore just one of the supplied personal sections');
+assert.deepEqual(bytes(unlabeledDestination),unlabeledBefore,
+  'rejecting an unlabeled multi-section backup must preserve every live section');
+assert.equal(backup.identify({...first.journal,historicalNote:{handwritten:true}}),'legacy',
+  'unrelated journal-only metadata is still compatible with genuine old backups');
 // Profile measurements and saved menu dates must use actual calendar days.
 // Regex-only validation used to accept February 30 and month 13 in a v3
 // backup, which would become inaccessible from real Android date pickers.

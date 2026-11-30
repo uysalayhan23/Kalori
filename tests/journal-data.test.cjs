@@ -220,14 +220,22 @@ assert.equal(Object.hasOwn(protoMerged,'__proto__'),true,
 assert.deepEqual(Object.getOwnPropertyDescriptor(protoMerged,'__proto__').value,{saved:'historical text'},
  'special-name metadata must survive strict migration without changing its content');
 // During six-origin Android migration, measured-water logs from different
-// page origins are complete snapshots, not numbers that can be summed. Only
-// an identical/prefix log can be safely deduplicated. Two divergent logs must
-// block LEGACY_DONE instead of silently losing a user's measured water event.
+// page origins are complete mutable snapshots, not numbers that can be summed.
+// The last 250 ml serving can be undone: a shorter prefix may be a deliberate
+// deletion, not merely an older copy. Choosing the longer prefix silently
+// resurrects a deleted 250 ml entry and overstates the water total.
 const waterOrigin=(servings)=>JSON.stringify({entries:[],water:{},waterServings:{[day]:servings}});
 const prefixSnapshots={...origins,'index.html':{[journal.KEY]:waterOrigin([250,500])},
  'history.html':{[journal.KEY]:waterOrigin([250,500,250])}};
-assert.deepEqual(JSON.parse(journal.mergeLegacySnapshots(prefixSnapshots,{strict:true})[journal.KEY]).waterServings[day],
- [250,500,250],'a longer complete measured-water history supersedes its exact prefix');
+const beforePrefixConflict=JSON.stringify(prefixSnapshots);
+assert.throws(()=>journal.mergeLegacySnapshots(prefixSnapshots,{strict:true}),/water.*conflict|conflict.*water/i,
+ 'strict six-origin migration must not resurrect an intentionally undone last measured-water serving');
+assert.equal(JSON.stringify(prefixSnapshots),beforePrefixConflict,
+ 'an ambiguous undo must leave the original file-origin data untouched');
+const identicalWaterSnapshots={...origins,'index.html':{[journal.KEY]:waterOrigin([250,500])},
+ 'history.html':{[journal.KEY]:waterOrigin([250,500])}};
+assert.deepEqual(JSON.parse(journal.mergeLegacySnapshots(identicalWaterSnapshots,{strict:true})[journal.KEY]).waterServings[day],
+ [250,500],'identical measured-water logs still deduplicate safely');
 const conflictingWaterSnapshots={...origins,'index.html':{[journal.KEY]:waterOrigin([250,500])},
  'history.html':{[journal.KEY]:waterOrigin([250,750])}};
 const unchangedWaterSources=JSON.stringify(conflictingWaterSnapshots);

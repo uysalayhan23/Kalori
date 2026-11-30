@@ -28,6 +28,41 @@ def read_catalog(path):
     return json.loads(path.read_text(encoding="utf-8").split(PREFIX,1)[1].strip().removesuffix(";"))
 
 class ImportIntegrationTests(unittest.TestCase):
+    def test_new_off_source_fields_must_never_be_silently_truncated(self):
+        """A clipped label/name can change community-supplied product facts.
+
+        Every generated product field must be the complete bounded source
+        token, never a fabricated prefix with a missing unit or caveat.
+        """
+        base={"code":"8691234567890","product_name_tr":"Sentetik ürün",
+              "brands":"Örnek", "countries_tags":"en:turkey",
+              "energy-kcal_100g":"130", "quantity":"45 g",
+              "last_modified_datetime":"2024-01-01"}
+        for column,oversized in (
+            ("product_name_tr", "Ü"*160+" içecek"),
+            ("brands", "M"*90+" başka marka"),
+            ("quantity", "Ambalaj etiketi "*5+"450 ml"),
+            ("last_modified_datetime", "2024-01-01"+" şüpheli bilgi"*3),
+        ):
+            with self.subTest(column=column):
+                self.assertIsNone(row_to_product({**base,column:oversized}),
+                    "Do not publish a partial OFF %s as if fully sourced"%column)
+
+    def test_historic_source_name_too_long_must_not_be_ratified_by_reimport(self):
+        """A damaged old catalog needs review, never a silent normalization."""
+        with tempfile.TemporaryDirectory() as tmp:
+            target=Path(tmp)/"packaged-foods.js"
+            original=historic_product("96385074","Korunmuş sentetik ad",210)
+            original["name"]="S"*160+" güncel stokta"
+            existing_catalog(target,[original])
+            before=target.read_bytes()
+            proc=subprocess.run([sys.executable,str(IMPORT),"--input",str(FIXTURE),
+                                 "--output",str(target)],capture_output=True,text=True)
+            self.assertNotEqual(proc.returncode,0,
+                "Unbounded historic product names can smuggle an unsourced current-stock claim")
+            self.assertEqual(target.read_bytes(),before,
+                "Damaged historic source bytes must stay available for review")
+
     def test_historical_overlong_stores_cannot_validate_forged_market(self):
         """Legacy validation must not cut BİM kırtasiye into BİM evidence."""
         old=historic_product("96385074","Kayıtlı sentetik ürün",210)

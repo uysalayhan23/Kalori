@@ -3,19 +3,19 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'..','service-worker.js'),'utf8');
-assert.match(source,/kalori-static-v59/,'the changed web application must refresh its offline shell');
+assert.match(source,/kalori-static-v60/,'the changed web application must refresh its offline shell');
 const handlers={};
 const cache=new Map();
 const deleted=[];
-let poisonInstall=false,poisonScriptMime=false,poisonRuntimeScriptMime=false,skipCount=0,foreignCacheSpoof=null,cacheOpenError=false;
-const mimeFor=url=>url.endsWith('.js')?'text/javascript':url.endsWith('.css')?'text/css':url.endsWith('.json')?'application/json':'text/html';
+let poisonInstall=false,poisonScriptMime=false,poisonMediaMime=false,androidManifestMime=false,poisonRuntimeScriptMime=false,poisonRuntimeMediaMime=false,skipCount=0,foreignCacheSpoof=null,cacheOpenError=false;
+const mimeFor=url=>url.endsWith('.js')?'text/javascript':url.endsWith('.css')?'text/css':url.endsWith('.json')?'application/json':url.endsWith('.webmanifest')?'application/manifest+json':url.endsWith('.png')?'image/png':'text/html';
 const cacheAPI={
  open:async()=>{if(cacheOpenError)throw Error('CacheStorage unavailable');return {addAll:async urls=>{for(const u of urls){
   const expected=new URL(u,'https://example.test/app/').href;
-  cache.set(expected,{ok:true,url:poisonInstall&&u==='./index.html'?'https://unrelated.test/sign-in':expected,source:'precache',headers:{get:()=>poisonScriptMime&&u==='./journal-data.js'?'text/html':mimeFor(u)},clone(){return this}});
+  cache.set(expected,{ok:true,url:poisonInstall&&u==='./index.html'?'https://unrelated.test/sign-in':expected,source:'precache',headers:{get:()=>poisonScriptMime&&u==='./journal-data.js'||poisonMediaMime&&u==='./manifest.webmanifest'?'text/html':androidManifestMime&&u==='./manifest.webmanifest'?'text/plain':mimeFor(u)},clone(){return this}});
  }},put:async(req,res)=>{cache.set(req.url,res)},match:async req=>cache.get(typeof req==='string'?req:req.url)}},
- keys:async()=>['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','kalori-static-v52','kalori-static-v53','kalori-static-v54','kalori-static-v55','kalori-static-v56','kalori-static-v57','kalori-static-v58','kalori-static-v59','kalori-static-v60','kalori-static-v54-private','other-app-cache'],
- delete:async key=>{deleted.push(key);if(key==='kalori-static-v59')cache.clear();return true;},
+ keys:async()=>['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','kalori-static-v52','kalori-static-v53','kalori-static-v54','kalori-static-v55','kalori-static-v56','kalori-static-v57','kalori-static-v58','kalori-static-v59','kalori-static-v60','kalori-static-v61','kalori-static-v54-private','other-app-cache'],
+ delete:async key=>{deleted.push(key);if(key==='kalori-static-v60')cache.clear();return true;},
  match:async req=>foreignCacheSpoof||cache.get(typeof req==='string'?req:req.url)
 };
 let online=true;
@@ -34,7 +34,7 @@ const ctx={
   if(!online)throw Error('offline');
   if(serverStatus!==null)return {ok:false,status:serverStatus,source:'server-error'};
   if(redirectToExternal)return {ok:true,url:'https://unrelated.test/sign-in',source:'foreign-redirect',clone(){return this}};
-  return {ok:true,url:req.url,source:poisonRuntimeScriptMime?'html-for-script':'network',headers:{get:()=>poisonRuntimeScriptMime?'text/html':mimeFor(req.url)},clone(){return this}};
+  return {ok:true,url:req.url,source:poisonRuntimeScriptMime?'html-for-script':poisonRuntimeMediaMime?'html-for-icon':'network',headers:{get:()=>poisonRuntimeScriptMime||poisonRuntimeMediaMime?'text/html':mimeFor(req.url)},clone(){return this}};
  }
 };
 vm.runInNewContext(source,ctx);
@@ -46,23 +46,35 @@ handlers.install(install);
    'a same-URL HTML response for a JavaScript shell asset must not install as trusted offline JS');
  assert.equal(skipCount,0,'mislabeled JavaScript must never activate a broken offline shell');
  poisonScriptMime=false;
+ poisonMediaMime=true;
+ handlers.install(install);
+ await assert.rejects(install.promise,/untrusted|content.type|mime|shell/i,
+   'a same-URL HTML error body for the web manifest must not install as a trusted offline manifest');
+ assert.equal(skipCount,0,'a poisoned offline manifest must not activate a broken offline shell');
+ poisonMediaMime=false;
  poisonInstall=true;
  await assert.rejects(install.promise,/untrusted|redirect|shell|cache/i,
    'a redirect during initial shell pre-cache must block an unsafe service-worker installation');
  assert.equal(skipCount,0,'a poisoned initial cache must never activate the untrusted shell');
  deleted.length=0;
  poisonInstall=false;
+ androidManifestMime=true;
  handlers.install(install);
  await install.promise;
- assert.equal(skipCount,1,'clean same-origin shell may install normally after an invalid pre-cache attempt');
+ assert.equal(skipCount,1,
+   'AndroidX WebViewAssetLoader sends unknown .webmanifest extensions as text/plain; its real shell must remain installable');
+ androidManifestMime=false;
+ handlers.install(install);
+ await install.promise;
+ assert.equal(skipCount,2,'clean same-origin shell may install normally after an invalid pre-cache attempt');
  const activate={waitUntil(p){this.promise=p}};
  handlers.activate(activate);
  await activate.promise;
- assert.ok(!deleted.includes('kalori-static-v60'),
+ assert.ok(!deleted.includes('kalori-static-v61'),
    'an older worker activating late must never delete the newer verified offline shell');
  assert.ok(!deleted.includes('kalori-static-v54-private'),
    'cleanup must not delete unrelated caches with an overlapping prefix');
- assert.deepEqual(deleted,['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','kalori-static-v52','kalori-static-v53','kalori-static-v54','kalori-static-v55','kalori-static-v56','kalori-static-v57','kalori-static-v58'],'activation must remove only older Kalori shells, not other caches');
+ assert.deepEqual(deleted,['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','kalori-static-v52','kalori-static-v53','kalori-static-v54','kalori-static-v55','kalori-static-v56','kalori-static-v57','kalori-static-v58','kalori-static-v59'],'activation must remove only older Kalori shells, not other caches');
  const route='https://example.test/app/index.html';
  let promise;let updates=[];
  handlers.fetch({request:{method:'GET',url:route},waitUntil(p){updates.push(p)},respondWith(p){promise=p}});
@@ -87,6 +99,17 @@ handlers.install(install);
  assert.equal((await promise).error,true,
    'an already poisoned same-URL HTML entry must not be served as offline executable JavaScript');
  cache.set(scriptRoute,verifiedScript);
+ // The manifest and icons are installed offline, too. A 200 HTML login page
+ // masquerading as an icon must neither replace the verified PNG nor be
+ // shown to a user on the next offline launch.
+ const iconRoute='https://example.test/app/icon-192.png';
+ poisonRuntimeMediaMime=true;online=true;updates=[];
+ handlers.fetch({request:{method:'GET',url:iconRoute},waitUntil(p){updates.push(p)},respondWith(p){promise=p}});
+ assert.equal((await promise).source,'html-for-icon','a bad origin response may still surface online');
+ await Promise.all(updates);
+ poisonRuntimeMediaMime=false;online=false;
+ handlers.fetch({request:{method:'GET',url:iconRoute},waitUntil(p){updates.push(p)},respondWith(p){promise=p}});
+ assert.equal((await promise).source,'precache','an HTML login page must not overwrite a verified offline PNG icon');
  online=true;
  // Global CacheStorage.match searches *every* cache in order. Another app's
  // cache may contain the same request URL and a successful response with a

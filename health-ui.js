@@ -16,6 +16,7 @@
     return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
   };
   let data={records:[]},editing='',editBaseline,blocked=false,page=0;
+  let browserPrintPending=false;
   const perPage=6;
   const feedback=(message,error=false)=>{status.textContent=message;status.className=error?'kh-error':'kh-success';};
   const restorePending=()=>{
@@ -149,6 +150,9 @@
   $('nextPage').addEventListener('click',()=>{page++;render();});
   $('print').addEventListener('click',()=>{
     if(blocked)return;
+    // srcdoc loads asynchronously. A double tap must not create two live
+    // personal-health iframes and two independent browser print dialogs.
+    if(browserPrintPending){feedback('PDF hazırlanıyor. Yazdırma ekranının açılmasını bekle.');return;}
     let fresh,html,reportRaw;
     try{
       // A v3 restore can leave health sections temporarily inconsistent while
@@ -230,6 +234,7 @@
     frame.onload=()=>{
       if(frameSettled)return;
       frameSettled=true;
+      browserPrintPending=false;
       try{
         // srcdoc loads later than the initial click. A v3 restore or another
         // tab's health edit may begin while the iframe is being prepared.
@@ -247,7 +252,9 @@
       }catch(error){feedback('Yazdırma ekranı açılamadı. Kayıtlar korunuyor.',true);frame.remove();return;}
       setTimeout(()=>frame.remove(),60000);
     };
-    document.body.appendChild(frame);frame.srcdoc=html;
+    browserPrintPending=true;
+    try{document.body.appendChild(frame);frame.srcdoc=html;}
+    catch(error){browserPrintPending=false;frame.remove();feedback('PDF hazırlanamadı. Kayıtlar korunuyor; tekrar deneyebilirsin.',true);}
   });
   window.addEventListener('storage',event=>{if(event.key===api.KEYS[kind])reload();});
   reset();reload();

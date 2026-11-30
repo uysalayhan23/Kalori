@@ -476,6 +476,21 @@ public final class ActivityBehaviorHarness {
    WebView.lastWebViewClient.onPageFinished(printed,"https://appassets.androidplatform.net/assets/print/");
    check(active.printRequests==2,"a new explicit PDF request must still open its own print dialog");
 
+   // A detached PDF renderer may throw during destroy while the person
+   // requests the next blood-pressure/period PDF. Its stale failure must
+   // not permanently block subsequent explicit printing of private data.
+   ProbeWebView detachedPdf=new ProbeWebView(active);
+   detachedPdf.throwOnDestroy=true;
+   set(active,"printView",detachedPdf);
+   activePrint.invoke(activeBridge,"<h1>Tansiyon geçmişi</h1>","Kalori-Tansiyon");
+   active.flush();
+   WebView recoveredPdf=(WebView)get(active,"printView");
+   check(detachedPdf.destroyCalls==1 && recoveredPdf!=null && recoveredPdf!=detachedPdf,
+     "old detached PDF renderer must not prevent a new explicit PDF export");
+   WebView.lastWebViewClient.onPageFinished(recoveredPdf,"https://appassets.androidplatform.net/assets/print/");
+   check(active.printRequests==3,
+     "recovered PDF renderer must launch exactly one new print dialog");
+
    final int[] responses={0};
    ValueCallback<Uri[]> callback=value->{responses[0]++;check(value==null,"cancel should return null");};
    set(a,"uploadCallback",callback);

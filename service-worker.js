@@ -1,15 +1,20 @@
 /* Offline app shell only: never cache API responses or private diary data. */
-const VERSION="kalori-static-v59";
+const VERSION="kalori-static-v60";
 const SHELL=["./","./index.html","./foods.html","./meal-builder.html","./profile.html","./barcode.html","./history.html","./tracking.html","./blood-pressure.html","./period-tracker.html","./health-records.js","./health-ui.js","./food-search.js","./food-discovery.js","./food-catalog.js","./packaged-foods.js","./usda-foods.js","./usda-nutrients.json","./food-nutrition-ui.js","./food-quality.js","./journal-data.js","./full-backup.js","./kalori-ui.css","./kalori-nav.js","./apple-touch-icon.png","./icon-192.png","./icon-512.png","./manifest.webmanifest"];
 function trustedShellMime(url,response){
   // A 200 login/error document can be served at the exact same URL as a JS,
-  // CSS or JSON asset. Neither a matching URL nor HTTP 200 proves its type.
+  // CSS, JSON, manifest or image asset. Neither a matching URL nor HTTP 200 proves its type.
   // Never commit such an HTML body as offline executable app code/data.
   const mime=response?.headers?.get?.("content-type")?.split(";",1)[0].trim().toLowerCase()||"";
   const file=url.pathname.toLowerCase();
   if(file.endsWith(".js"))return /^(?:text|application)\/(?:javascript|ecmascript|x-javascript)$/.test(mime);
   if(file.endsWith(".css"))return mime==="text/css";
   if(file.endsWith(".json"))return mime==="application/json";
+  // AndroidX WebViewAssetLoader 1.12.1 falls back to text/plain for the
+  // .webmanifest extension. Keep the Android offline shell installable while
+  // still rejecting text/html login/error responses for this exact URL.
+  if(file.endsWith(".webmanifest"))return mime==="application/manifest+json"||mime==="application/json"||mime==="text/plain";
+  if(file.endsWith(".png"))return mime==="image/png";
   if(file.endsWith(".html")||file.endsWith("/"))return mime==="text/html";
   return true;
 }
