@@ -286,6 +286,35 @@ function open(name,query='',extra={}){
  stalePlans.get('refresh').click();
  assert.equal(backing.get('kalori_daily_plans_v1'),latestPlans,'stale menu must not discard another tab\'s newer plan');
  assert.match(stalePlans.get('planStatus').textContent,/değişti|yenile/);
+ // Clearing the optional date field is allowed on Android. It must never
+ // create a blank-key daily plan that invalidates every future v3 backup.
+ const emptyDatePlan=open('meal-builder.html');
+ emptyDatePlan.get('day').value='';
+ emptyDatePlan.get('day').events.change();
+ emptyDatePlan.get('refresh').click();
+ assert.equal(backing.get('kalori_daily_plans_v1'),latestPlans,
+  'an empty date must not persist a plan under an invalid key');
+ assert.match(emptyDatePlan.get('planStatus').textContent,/geçerli.*tarih|tarih.*seç/i,
+  'clearing the date should explain why a new menu cannot be saved');
+ assert.ok(backupModule.validPlans(JSON.parse(backing.get('kalori_daily_plans_v1'))),
+  'clearing the date must not break v3 backup compatibility');
+ const impossibleDatePlan=open('meal-builder.html');
+ impossibleDatePlan.get('day').value='2026-02-30';
+ impossibleDatePlan.get('day').events.change();
+ impossibleDatePlan.get('refresh').click();
+ assert.equal(backing.get('kalori_daily_plans_v1'),latestPlans,
+  'an impossible calendar date must not persist a v3-invalid daily plan');
+ const previouslyPoisoned=JSON.stringify({'':{version:0,lines:[]}});
+ backing.set('kalori_daily_plans_v1',previouslyPoisoned);
+ const poisonedPlans=open('meal-builder.html');
+ assert.match(poisonedPlans.get('menu').children[0].textContent,/önceki|eski|okunamadı/i,
+  'invalid stored plans must not render a fabricated replacement plan as if it were saved');
+ poisonedPlans.get('refresh').click();
+ assert.equal(backing.get('kalori_daily_plans_v1'),previouslyPoisoned,
+  'an existing invalid plan must be retained for recovery, not silently rewritten');
+ assert.match(poisonedPlans.get('planStatus').textContent,/okunamadı|korumak/i,
+  'a malformed older plan should show a clear fail-closed warning');
+ backing.set('kalori_daily_plans_v1',latestPlans);
  // In the meal builder, another tab can save a new meal after the first
  // journal read but before this screen writes its assembled group. Do not
  // replace that new entry with a stale journal snapshot.

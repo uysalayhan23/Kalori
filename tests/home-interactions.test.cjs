@@ -173,6 +173,44 @@ async function scenario(failWrite=false,initial=null,restoreFile=null,confirmRes
   'a rejected concurrent water update must not pretend that water was saved');
  assert.match(competing.get('feedback').textContent,/başka sekmede|değişti|yenile/i,
   'home screen should explain concurrent record changes and the safe retry');
+ // A stale tab must not delete an edited meal it has never rendered. This
+ // can occur between the other tab's write and the storage event arriving.
+ const staleMeal=await scenario(false,{entries:[{id:'same-meal',day:date,food:'Önceki öğün',kcal:120}],water:{}});
+ const editedMeal=journal.read(staleMeal.store);
+ editedMeal.entries[0]={...editedMeal.entries[0],food:'Yeni düzenlenen öğün',kcal:220};
+ journal.write(staleMeal.store,editedMeal);
+ const editedRaw=staleMeal.backing.get(journal.KEY);
+ staleMeal.get('entries').children[0].children[1].click();
+ assert.equal(staleMeal.backing.get(journal.KEY),editedRaw,
+  'deleting the stale displayed meal must not remove a concurrently edited version of the same ID');
+ assert.match(staleMeal.get('feedback').textContent,/değişti|yenile/i,
+  'a stale meal deletion needs a clear refresh prompt');
+ // The last water serving is also a destructive undo: do not remove water
+ // newly added in another tab before the daily total is refreshed.
+ const staleWater=await scenario(false,{entries:[],water:{},waterServings:{[date]:[250]}});
+ const newerWater=journal.addWaterMl(journal.read(staleWater.store),date,500);
+ journal.write(staleWater.store,newerWater);
+ const waterRaw=staleWater.backing.get(journal.KEY);
+ staleWater.get('waterRemove').click();
+ assert.equal(staleWater.backing.get(journal.KEY),waterRaw,
+  'undo must not remove a new serving unseen in this tab');
+ assert.match(staleWater.get('feedback').textContent,/değişti|yenile/i,
+  'stale water undo prompts the user to review the new daily amount');
+ const staleGlasses=await scenario(false,{entries:[],water:{[date]:2}});
+ const updatedGlasses=journal.water(journal.read(staleGlasses.store),date,1);
+ journal.write(staleGlasses.store,updatedGlasses);
+ const glassesRaw=staleGlasses.backing.get(journal.KEY);
+ staleGlasses.get('waterRemove').click();
+ assert.equal(staleGlasses.backing.get(journal.KEY),glassesRaw,
+  'old glass undo must not remove an unseen new legacy glass count');
+ const otherDay=await scenario(false,{entries:[],water:{},waterServings:{[date]:[250]}});
+ const independent=journal.addWaterMl(journal.read(otherDay.store),'2026-10-13',500);
+ journal.write(otherDay.store,independent);
+ otherDay.get('waterRemove').click();
+ assert.equal(journal.waterSummary(journal.read(otherDay.store),date).ml,0,
+  'new servings on other days do not block undo of the selected day');
+ assert.equal(journal.waterSummary(journal.read(otherDay.store),'2026-10-13').ml,500,
+  'selected-day undo preserves water created on another day');
  const racing=await scenario(false);
  let resolveFile;
  const deferred=new Promise(resolve=>{resolveFile=resolve});

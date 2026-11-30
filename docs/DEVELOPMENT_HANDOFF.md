@@ -16,6 +16,17 @@ Bu dosya, bu sohbet ve mevcut **Kalori Güvenli Geliştirme** saatlik otomasyonu
 - Her uzman önce gerçek kusuru kırmızı regresyonla kanıtlar, yalnız kendi dosyasında onarır, hedefli testi yeşile getirir. Teslim/commit/otomasyon güncellemesi **tek entegrasyon sorumlusundadır**; çalışma ağacına veya birbirinin dosyasına eşzamanlı force/reset yapılmaz. Belirsiz veya yalnız öneri düzeyindeki bulgular başarı diye teslim edilmez.
 - Entegrasyon sorumlusu çapraz testleri, `python3 tools/verify_pre_apk.py --release`, Android asset kontrolünü, gerçek Java derlemesini, uzak `main` SHA/tree eşleşmesini ve `[skip ci]` beklenen-HEAD güncellemesini tek kapıda doğrular. Saatlik otomasyona en son başarı ve kalan gerçek cihaz kapıları yazılır. Actions/ara APK yoktur.
 
+## Bu turda test-first doğrulanan ek veri korumaları
+
+- **Native SAF belge URI güvenliği:** Android dosya seçici yedek kaydederken veya içe aktarırken beklenmedik file/https URI kabul edebiliyordu. Gerçek Java davranış harness'ında önce RED, sonra yalnız content şeması kabulü ve diğer şemalar için kullanıcı uyarısı/iptal GREEN oldu. Eski truncate, callback ve veri göçü korumaları sürer.
+- **V3 restore marker hasarı:** İşaretin before alanındaki geçersiz JSON sağlam günlük/sağlık/profil verilerini geri alma sırasında ezebiliyordu. Kurtarma artık hiçbir anahtara dokunmadan tüm eski bölüm gövdelerini sınar; geçersiz işaret ve güncel kayıtlar korunur. Kimliksiz tarihsel marker'ların okunabilir eski biçimleri desteklenir.
+- **PDF ve başka sekmede sağlık düzenlemesi:** Rapor biçimlenirken tansiyon/adet kaydı değişirse eski sağlık snapshot'ı PDF'ye aktarılmaz; liste yenilenir, tekrar-deneme uyarısı görünür. V3 pending restore engeli devam eder.
+- **Eski ekranla öğün silme / su geri alma:** Gösterilmiş öğün başka sekmede değişmişse eski Sil düğmesi onu silemez. Seçili günün su olayları veya eski bardak sayısı başka sekmede değişmişse Geri al bunları silmez; farklı gün güncellemeleri engel değildir. Depolama atomik CAS sunmaz; best-effort snapshot kontrolüdür.
+- **Başarısız profil ölçümü:** Kota/yazma hatasından sonra başarısız ekleme, aynı diziye sızıp sonraki profil kaydında hayalet ölçüme dönüşüyordu. Ölçümler kopyalanarak yazılır, başarısız kayıt gelecekte dirilmez.
+- **Boş/geçersiz menü günü:** Boş günle başka menü öner işlemi bir boş anahtar yazıp v3 yedeği geçersiz kılabiliyordu. Gerçek UTC tarih doğrulaması, saklanan plan bütünlüğü ve hata durumunda yerel plan değişikliği geri alma eklendi.
+- **Kaynaklı USDA ekmek araması:** Ekmek, beyaz ekmek, tam buğday ve çavdar ekmeği gerçek FNDDS Bread ailelerine gider; belirsiz un türü beyaz varsayılmaz, sandviç ekmek yerine gösterilmez. İngilizce kaynak/kimlik/kcal/porsiyon değişmedi; offline shell v39.
+- **Her tur sonunda sohbet devri:** Yüklenmiş son gerçek SHA/tree ile tüm düzeltmeleri, açık cihaz kapılarını, aynı otomasyon ID'sini ve yasakları kapsayan eksiksiz kopyalanabilir prompt ve aktif Devam et butonu verilir.
+
 ## GitHub Actions yasağı ve güvenli yayın
 
 - **Actions, workflow_dispatch, re-run, PR, otomatik Pages yayımlaması ve workflow dosyası değiştirme yok.** Bu kural kullanıcı iptal edene kadar geçerlidir.

@@ -30,6 +30,10 @@
     'Grape leaves stuffed with rice':'Pirinçli yaprak sarma',
     'Stuffed pepper, with rice, meatless':'Pirinçli etsiz biber dolması',
     'Soft drink, cola':'Kola (alkolsüz)',
+    'Bread, NS as to major flour':'Ekmek (un türü belirtilmemiş)',
+    'Bread, white':'Beyaz ekmek',
+    'Bread, whole wheat':'Tam buğday ekmeği',
+    'Bread, rye':'Çavdar ekmeği',
     'Potato, french fries, NFS':'Patates kızartması',
     'Apple juice, 100%':'%100 elma suyu',
     'Hummus, plain':'Sade humus',
@@ -87,6 +91,11 @@
     // exact source composition; do not infer 1% or 2% from vague "az yağlı".
     'tam yagli sut':'milk whole','yagsiz sut':'milk fat free skim',
     'laktozsuz sut':'milk lactose free','sut tozu':'milk dry not reconstituted',
+    // Match exact FNDDS bread families without assuming that an unspecified
+    // bread is white, or silently counting a sandwich as a slice of bread.
+    'beyaz ekmek':'bread white','beyaz ekmegi':'bread white',
+    'tam bugday ekmek':'bread whole wheat','tam bugday ekmegi':'bread whole wheat',
+    'cavdar ekmek':'bread rye','cavdar ekmegi':'bread rye',
     'patates kizartmasi':'potato french fries','elma suyu':'apple juice',
     'uzum suyu':'grape juice','nar suyu':'pomegranate juice',
     'mercimek corbasi':'soup lentil',
@@ -220,6 +229,7 @@
           title==='yogurt ns as to type of milk plain';
         const basic=tokens.length===1&&((tokens[0]==='egg'&&title.startsWith('egg whole '))||
           (tokens[0]==='milk'&&title.startsWith('milk whole'))||
+          (tokens[0]==='bread'&&title==='bread ns as to major flour')||
           (tokens[0]==='water'&&title.startsWith('water tap'))||
           (tokens[0]==='yogurt'&&title==='yogurt nfs')||
           (tokens[0]==='soda'&&title==='beverages carbonated club soda'))||
@@ -235,7 +245,7 @@
         // plain yogurt with milk type unspecified, not a randomly ranked
         // low-fat/whole-milk variant with materially different nutrition.
         const score=(title===phrase?0:title.startsWith(phrase)?1:full.includes(phrase)?2:3)+penalty+(exactTerms?0:2)-
-          (plainUnspecifiedYogurt?3:basic?1:0);
+          (plainUnspecifiedYogurt?3:basic&&tokens[0]==='bread'?3:basic?1:0);
         ranking.push({food,score,percentIngredient});seen.add(food);
       }
     }

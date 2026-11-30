@@ -146,4 +146,23 @@ function screen(kind,options={}){
   assert.equal(s.printed.length,0,'v3 recovery starting while formatting the printable HTML must also block partial PDF export');
   assert.match(s.get('status').textContent,/geri yükleme|kurtarma|yedek/i);
 }
+{
+  // A second tab may edit a BP measurement while a long history is being
+  // formatted. No v3 restore is involved, so the restore-marker guard alone
+  // must not allow an outdated clinical history to be printed as current.
+  const s=screen('bp',{afterReport:storage=>{
+    const current=api.read(storage,'bp').records[0];
+    api.saveRow(storage,'bp',{...current,sys:149,note:'Başka sekmede güncellendi'});
+  }});
+  s.get('day').value='2026-11-29';s.get('time').value='10:30';
+  s.get('sys').value='120';s.get('dia').value='80';s.get('pulse').value='69';
+  s.get('note').value='Eski ölçüm';s.submit();
+  s.click('print');
+  assert.equal(s.printed.length,0,
+    'health report must not print an obsolete BP snapshot when another tab updates during formatting');
+  assert.equal(api.read(s.storage,'bp').records[0].sys,149,
+    'PDF collision rejection must preserve the external-tab measurement');
+  assert.match(s.get('status').textContent,/değiş|yeniden|tekrar|güncel/i,
+    'PDF collision requires a clear refresh/retry message');
+}
 console.log('PASS: simulated health UI saves, stale edits, period overlaps and range filters, deletes and Android PDF bridge.');

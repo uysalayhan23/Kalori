@@ -137,6 +137,37 @@ crashed.fail((key,value)=>{
 assert.throws(()=>backup.restore(crashed,saved),/rollback is pending/);
 const pending=JSON.parse(crashed.getItem(backup.TRANSACTION_KEY));
 assert.equal(pending.keys.length,6);
+// An interrupted transaction's write-ahead marker is itself stored in the
+// same fallible Web Storage. A corrupted marker.before must never replace a
+// still-readable journal with malformed JSON during automatic recovery.
+for(const damagedSection of ['journal','bp','profile']){
+  const corruptedMarkerStore=storage(second);
+  for(const [key,value] of crashed.map)corruptedMarkerStore.map.set(key,value);
+  const tampered={...pending,before:{...pending.before,[damagedSection]:'{broken'}};
+  corruptedMarkerStore.setItem(backup.TRANSACTION_KEY,JSON.stringify(tampered));
+  const recordsBefore=bytes(corruptedMarkerStore);
+  const markerBefore=corruptedMarkerStore.getItem(backup.TRANSACTION_KEY);
+  assert.throws(()=>backup.recoverPending(corruptedMarkerStore),/invalid|corrupt|protect/i,
+    'malformed '+damagedSection+' rollback content must fail closed before touching records');
+  assert.deepEqual(bytes(corruptedMarkerStore),recordsBefore,
+    'malformed rollback marker must not destroy a valid '+damagedSection+' section');
+  assert.equal(corruptedMarkerStore.getItem(backup.TRANSACTION_KEY),markerBefore,
+    'unsafe recovery must retain the marker for inspection instead of clearing it');
+}
+// Old marker-v1 files had no transactionId and were written before the
+// stricter real-calendar-day validation. A syntactically intact old profile
+// must remain recoverable byte-for-byte even if it could not be newly saved.
+const oldCalendarMarkerStore=storage(second);
+for(const [key,value] of crashed.map)oldCalendarMarkerStore.map.set(key,value);
+const oldProfile=JSON.stringify({...second.profile,measurements:[{date:'2026-02-30',height:'185',weight:'108'}]});
+const oldCalendarMarker={...pending,before:{...pending.before,profile:oldProfile}};
+delete oldCalendarMarker.transactionId;
+oldCalendarMarkerStore.setItem(backup.KEYS.profile,oldProfile);
+oldCalendarMarkerStore.setItem(backup.TRANSACTION_KEY,JSON.stringify(oldCalendarMarker));
+assert.equal(backup.recoverPending(oldCalendarMarkerStore),true,
+  'legacy recovery markers must preserve previously accepted profile bytes');
+assert.equal(oldCalendarMarkerStore.getItem(backup.KEYS.profile),oldProfile,
+  'a pre-v3-profile-rule value is preserved exactly, not rewritten or discarded');
 // A different tab can start a restore *after* recoverPending's first check
 // but while this tab is collecting/validating six sections. Never overwrite
 // that tab's write-ahead marker, or its crash recovery becomes impossible.

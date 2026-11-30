@@ -120,7 +120,7 @@
   $('nextPage').addEventListener('click',()=>{page++;render();});
   $('print').addEventListener('click',()=>{
     if(blocked)return;
-    let fresh,html;
+    let fresh,html,reportRaw;
     try{
       // A v3 restore can leave health sections temporarily inconsistent while
       // its write-ahead recovery marker exists. Never export a partial PDF;
@@ -128,6 +128,10 @@
       const recoveryPending=()=>localStorage.getItem('kalori_restore_pending_v1')!==null;
       const retryRecovery=()=>feedback('Yedek geri yüklemesi tamamlanmadı. Ana ekranı açıp kurtarmayı tamamla, ardından PDF çıktısını tekrar dene.',true);
       if(recoveryPending()){retryRecovery();return;}
+      // Keep the exact underlying health snapshot, not only its parsed rows.
+      // A second tab may change the journal while a long PDF is formatted,
+      // even without a combined v3 restore marker.
+      reportRaw=localStorage.getItem(api.KEYS[kind]);
       // The storage event from another tab may not have arrived yet. Export
       // the latest validated records, never a stale on-screen snapshot.
       fresh=api.read(localStorage,kind);
@@ -137,6 +141,11 @@
       // Report formatting can take time for a long history. Recheck just
       // before handing its snapshot to the native PDF/print bridge.
       if(recoveryPending()){retryRecovery();return;}
+      if(localStorage.getItem(api.KEYS[kind])!==reportRaw){
+        reload();
+        feedback('Kayıtlar PDF hazırlanırken başka sekmede değişti. Listeyi kontrol edip PDF çıktısını yeniden dene.',true);
+        return;
+      }
     }catch(error){
       blocked=true;render();
       feedback('PDF için kayıtlar okunamadı. Eski rapor hazırlanmadı; depolamayı kontrol et.',true);

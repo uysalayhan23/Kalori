@@ -141,7 +141,12 @@ public final class ActivityBehaviorHarness {
  }
  static void check(boolean condition,String message){if(!condition)throw new AssertionError(message);}
  static Intent document(){
-    return new Intent("document"){@Override public Uri getData(){return new Uri();}};
+    return documentWithScheme("content");
+ }
+ static Intent documentWithScheme(String scheme){
+    return new Intent("document"){@Override public Uri getData(){return new Uri(){
+      @Override public String getScheme(){return scheme;}
+    };}};
  }
  public static void main(String[] args)throws Exception{
    CheckActivity a=new CheckActivity();
@@ -163,10 +168,43 @@ public final class ActivityBehaviorHarness {
    check(Toast.messages.get(Toast.messages.size()-1).contains("Dosya seçimi"),
      "failed callback must tell the user to select the import file again");
 
+   // A third-party document-handler result can carry a non-SAF file or
+   // network URI. Never hand an untrusted scheme to WebView's file chooser.
+   for(String scheme:new String[]{"file","https"}){
+     final int[] unsafeImports={0};
+     set(a,"uploadCallback",(ValueCallback<Uri[]>)value->{
+       unsafeImports[0]++;check(value==null,"non-SAF "+scheme+" must not reach WebView input");
+     });
+     a.handle(301,-1,documentWithScheme(scheme));
+     check(unsafeImports[0]==1&&get(a,"uploadCallback")==null,
+       "non-SAF import "+scheme+" must cancel pending picker without retaining callback");
+     check(Toast.messages.get(Toast.messages.size()-1).toLowerCase(java.util.Locale.ROOT).contains("güvenli"),
+       "invalid SAF import URI should explain to select a safe document");
+   }
+   final int[] safeImports={0};
+   set(a,"uploadCallback",(ValueCallback<Uri[]>)value->{
+     safeImports[0]++;check(value!=null&&value.length==1&&"content".equals(value[0].getScheme()),
+       "legitimate SAF content import must still reach WebView");
+   });
+   a.handle(301,-1,document());
+   check(safeImports[0]==1&&get(a,"uploadCallback")==null,
+     "legitimate SAF import callback must complete and release state");
+
    set(a,"pendingBackup","{\"entries\":[],\"water\":{}}");
    a.handle(302,0,null);
    check(get(a,"pendingBackup")==null,"cancel must release backup");
    check(a.opened==0,"cancel must not open output");
+
+   // A malformed ACTION_CREATE_DOCUMENT result must not allow an arbitrary
+   // file:// or https:// destination for private nutrition/health backup.
+   for(String scheme:new String[]{"file","https"}){
+     set(a,"pendingBackup","{\"entries\":[],\"water\":{}}");
+     a.handle(302,-1,documentWithScheme(scheme));
+     check(a.opened==0&&get(a,"pendingBackup")==null,
+       "backup must reject non-content scheme "+scheme+" before writing private records");
+     check(Toast.messages.get(Toast.messages.size()-1).toLowerCase(java.util.Locale.ROOT).contains("güvenli"),
+       "unsafe backup destination must show useful message");
+   }
 
    set(a,"pendingBackup","{\"entries\":[],\"water\":{}}");
    a.handle(302,-1,document());

@@ -85,6 +85,27 @@
     for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);
     return value.length+':'+(hash>>>0).toString(16);
   }
+  function validStoredSection(name,raw,legacyMarker){
+    // The write-ahead record is recoverable only when its old values are
+    // readable as the same six sections that a normal restore may replace.
+    // A damaged marker must not turn a valid live section into broken JSON.
+    if(raw===null)return true;
+    try{
+      const value=JSON.parse(raw);
+      // Marker-v1 files without an owner ID predate some stricter calendar
+      // rules. Recover their recognizable old section shape byte-for-byte;
+      // enforcing today's v3 validity would strand historical user data in
+      // the pending marker after an app upgrade.
+      if(legacyMarker)return name==='journal'?record(value)&&Array.isArray(value.entries)&&record(value.water):
+        name==='bp'||name==='period'?record(value)&&Array.isArray(value.records):
+        name==='profile'?record(value)&&Array.isArray(value.measurements):
+        name==='foods'?Array.isArray(value):record(value);
+      return name==='journal'?journal.valid(value):
+        name==='bp'||name==='period'?health.validData(name,value):
+        name==='profile'?validProfile(value):
+        name==='foods'?validFoods(value):validPlans(value);
+    }catch{return false}
+  }
   function markerValid(marker){
     if(!record(marker)||marker.version!==1||!Array.isArray(marker.keys)||
        !marker.keys.length||!record(marker.before)||!record(marker.next)||
@@ -96,6 +117,7 @@
       seen.add(name);
       if(marker.before[name]!==null&&typeof marker.before[name]!=='string')return false;
       if(typeof marker.next[name]!=='string')return false;
+      if(!validStoredSection(name,marker.before[name],marker.transactionId===undefined))return false;
     }
     return true;
   }

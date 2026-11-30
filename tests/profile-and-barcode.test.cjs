@@ -49,6 +49,22 @@ function screen(page,needle,backing,extra={}){
   assert.equal(JSON.parse(backing.get('kalori_profile_v1')).nickname,'Korunacak','storage failure preserves persisted profile');
   assert.match(blocked.get('status').textContent,/Kaydedilemedi/);
 
+  // A failed measurement write must not leak into the next successful profile
+  // save: only measurements actually committed to storage may be persisted.
+  const transientGate={failWrite:true};
+  const transient=screen('profile.html','kalori_profile_v1',backing,transientGate);
+  transient.get('height').value='173';transient.get('weight').value='70';
+  transient.get('measureDate').value='2026-11-28';
+  transient.get('add').click();
+  assert.match(transient.get('status').textContent,/Kaydedilemedi/,'first measurement must fail visibly');
+  assert.equal(JSON.parse(backing.get('kalori_profile_v1')).measurements.length,0,
+    'failed first measurement is not in storage');
+  transientGate.failWrite=false;
+  transient.get('nickname').value='Güvenli profil';
+  transient.get('form').submit();
+  assert.deepEqual(JSON.parse(backing.get('kalori_profile_v1')).measurements,[],
+    'a later successful profile save must not resurrect a failed measurement');
+
   const previousProfile=backing.get('kalori_profile_v1');
   backing.set('kalori_restore_pending_v1','pending');
   const pendingProfile=screen('profile.html','kalori_profile_v1',backing);

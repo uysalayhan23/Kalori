@@ -333,6 +333,13 @@ public class MainActivity extends Activity {
                 Toast.makeText(this,"Uygulama yeniden açıldığı için yedekleme tamamlanamadı. Lütfen yeniden deneyin.",Toast.LENGTH_LONG).show();
             }
             if(resultCode==RESULT_OK && data!=null && data.getData()!=null && json!=null){
+                // ACTION_CREATE_DOCUMENT must return a SAF content URI. A
+                // malformed/hostile document handler must not redirect the
+                // private health and nutrition export to an arbitrary scheme.
+                if(!"content".equalsIgnoreCase(data.getData().getScheme())){
+                    Toast.makeText(this,"Güvenli belge konumu seçilemedi. Lütfen yeniden deneyin.",Toast.LENGTH_LONG).show();
+                    return;
+                }
                 boolean saved=false;
                 // SAF providers may leave stale trailing bytes in mode "w".
                 // Explicit truncation keeps a shorter replacement JSON valid.
@@ -349,6 +356,12 @@ public class MainActivity extends Activity {
         if(requestCode!=FILE_PICKER_REQUEST)return;
         if(uploadCallback!=null){
             Uri uri=resultCode==RESULT_OK&&data!=null?data.getData():null;
+            // Only SAF content URI grants belong in the WebView upload input.
+            // Never pass file:// or remote scheme results from another app.
+            if(uri!=null && !"content".equalsIgnoreCase(uri.getScheme())){
+                Toast.makeText(this,"Güvenli dosya seçilemedi. Lütfen belge seçiciyi yeniden açın.",Toast.LENGTH_LONG).show();
+                uri=null;
+            }
             finishFileChooser(uri==null?null:new Uri[]{uri});
         } else if(resultCode==RESULT_OK){
             Toast.makeText(this,"Dosya seçimi uygulama yeniden açıldığı için tamamlanamadı. Tekrar seçin.",Toast.LENGTH_LONG).show();

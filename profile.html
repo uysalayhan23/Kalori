@@ -159,8 +159,10 @@
       if((db.height&&(!Number.isFinite(height)||height<40||height>250))||(db.weight&&(!Number.isFinite(weight)||weight<2||weight>400))){
         db=previous;$('status').textContent='Boy veya kilo aralık dışında. Değerleri kontrol et.';return;
       }
-      db.measurements.push({date:$('measureDate').value||today(),height:db.height,weight:db.weight});
-      db.measurements=db.measurements.slice(-365);
+      // Keep the saved snapshot untouched until storage confirms the write.
+      // Otherwise a quota/security failure leaks this unsaved measurement
+      // through the shallow `previous` object into a later profile save.
+      db.measurements=[...db.measurements,{date:$('measureDate').value||today(),height:db.height,weight:db.weight}].slice(-365);
       if(save())render();else db=previous;
     });
     $('erase').addEventListener('click',()=>{

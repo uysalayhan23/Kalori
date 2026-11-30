@@ -123,6 +123,30 @@ const familiarSources=[
 ];
 require('../usda-foods.js');
 const official=globalThis.KaloriUSDAFoods.foods;
+// Ordinary bread queries must resolve to actual bread, not a sandwich with
+// different per-100g nutrition. Preserve source-specific types and portion
+// weights; plain "ekmek" must not assume the flour used was white or wheat.
+const sourcedBreads=[
+  ['ekmek','usda-2707591','Bread, NS as to major flour',267],
+  ['beyaz ekmek','usda-2707598','Bread, white',267],
+  ['beyaz ekmeği','usda-2707598','Bread, white',267],
+  ['2 dilim beyaz ekmek','usda-2707598','Bread, white',267],
+  ['tam buğday ekmeği','usda-2707709','Bread, whole wheat',254],
+  ['1 dilim tam buğday ekmeği','usda-2707709','Bread, whole wheat',254],
+  ['tam buğday ekmek','usda-2707709','Bread, whole wheat',254],
+  ['çavdar ekmeği','usda-2707755','Bread, rye',259],
+  ['çavdar ekmek','usda-2707755','Bread, rye',259],
+  ['1 dilim çavdar ekmeği','usda-2707755','Bread, rye',259]
+];
+for(const [query,expectedId,expectedName,expectedKcal] of sourcedBreads){
+  const result=api.search(official,query,1)[0];
+  assert.equal(result?.id,expectedId,`original USDA bread source must be first for ${query}; no substitute sandwich`);
+  assert.equal(result.name,expectedName,`no renamed/guessed source for ${query}`);
+  assert.equal(result.kcal,expectedKcal,`USDA bread energy must stay unchanged for ${query}`);
+  assert.ok(result.portions.some(portion=>portion.grams>0)&&/^USDA FNDDS/.test(result.source),
+    `original measured source portions required for ${query}`);
+  assert.match(api.displayLabel(result),/(?:Ekmek|ekmek|ekmeği)/,`source label stays understandable for ${query}`);
+}
 // Common Turkish milk forms currently return no USDA result (or an unrelated
 // sweetened light milk drink). The FNDDS catalogue actually contains exact,
 // distinct whole/skim/lactose-free/dry-milk source records. An incorrect

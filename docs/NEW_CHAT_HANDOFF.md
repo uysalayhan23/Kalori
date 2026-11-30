@@ -30,6 +30,16 @@ Bu belge, Ayhan Uysal'ın Kalori Android projesinin sohbetler arasında aynı ü
 
 Her turda mümkün olan **en fazla gerçekten yararlı uzman ajanı** farklı dosya sahipliklerinde paralel çalıştır; örnek altı rol: (1) Android native/SAF/legacy, (2) v3 yedek/transaction, (3) gerçek USDA ve Türkçe besin, (4) sağlık/adet/tansiyon/PDF, (5) mobil günlük/su/erişilebilirlik, (6) salt-okunur bağımsız QA/red-team. Root ayrıca ilgili çapraz veri/journal regresyonunu ve bütünleştirmeyi sahiplenir. Dosya çatışmasını baştan önle; alt ajanlar **commit/push yapmaz**.
 
+## Sonraki test-first güvenlik ve beslenme onarımında korunan davranışlar
+
+- Android SAF belge seçici yedek dışa aktarma ve dosya içe aktarma sonucu olarak yalnız `content://` URI kabul eder; beklenmedik `file://` veya ağ URI'sini güvenli Türkçe uyarıyla durdurur. Java davranış testi ve daha önceki callback/`"wt"` truncate korumaları devam eder.
+- V3 kurtarma işareti, altı bölümün eski ham değerlerinin geri alınabilir JSON yapısını işlem başlamadan doğrular; bozuk `before` sağlam günlük/sağlık verisini geçersiz JSON'la ezemez. Kimliksiz eski marker'ların tarihsel uyumluluğu korunur; şema/porsiyon değiştirilmez.
+- Başka sekmede değişen tansiyon/adet verisi PDF'nin uzun hazırlanması sırasında değişmişse rapor eski snapshot'tan üretilmez; liste yenilenir ve tekrar-deneme mesajı verilir. V3 pending marker engeli korunur.
+- Ana günlükte ekrandaki bir öğün başka sekmede değiştirildiyse eski `Sil` düğmesi onu silemez. Su `Geri al` yalnız gösterilen günün aynı ml olayları/eski bardakları için çalışır; görünmeyen diğer sekme eklemesini silmez ve diğer günler engellenmez. Web Storage atomik CAS iddiası yoktur.
+- Profil ölçümünün yerel depolama yazımı başarısız olduğunda geçici ölçüm, sonraki başarılı profil kaydında hayalet geçmişe dönüşmez. Boş/geçersiz günlü menü planı kalıcı plan anahtarı olarak yazılamaz; geçersiz tarihi bir plan v3 yedeğini zehirleyemez; mevcut sağlıklı planlar korunur.
+- Gerçek USDA kaynağındaki `Bread, NS as to major flour`, `Bread, white`, `Bread, whole wheat`, `Bread, rye` arama eşleştirmeleri Türkçe `ekmek`, `beyaz ekmek`, `tam buğday ekmeği`, `çavdar ekmeği` sorgularına eklenmiştir. Belirsiz un türü beyaz varsayılmaz; sandviç/egg ürünleri ekmek yerine önerilmez. Orijinal İngilizce ad, kaynak kimliği, kcal/100g ve gerçek porsiyonlar değişmez.
+- Offline shell `kalori-static-v39`; yalnız uygulamanın eski sürüm önbelleği temizlenir, gizli günlük/API içeriği cache'e girmez. Her yeni turda gerçek son sürümü doğrula.
+
 1. **TESPİT:** Güncel canlı `main` ve kaynak/test sözleşmesi üzerinden yüksek öncelikli, kullanıcıyı etkileyen gerçek kusuru seç.
 2. **KANIT/RED:** Deterministik negatif test önce başarısız olsun; eski regresyon ve yeniden üretilemeyen varsayımı iş tamamlandı diye sunma.
 3. **ONAR:** Gereken en dar tutarlı değişikliği yap; USDA gerçek besin kaynakları, tüm eski kayıtlar, v3 yedek ve Android migration sınırlarını koru.
