@@ -264,10 +264,20 @@
     // Six separate localStorage reads are not one atomic snapshot. Abort if
     // another tab edits any section while the export is being assembled.
     const before=snapshot(storage);
+    // A section can briefly change A -> B -> A between the baseline and
+    // final snapshots. Reading B into the exported bundle would silently
+    // mix two valid but different moments even though both snapshots equal
+    // A. Validate EACH read used to build the bundle against the baseline.
+    const sectionNames=new Map(entries.map(([name,key])=>[key,name]));
+    const checkedStorage={getItem(key){
+      const actual=storage.getItem(key),name=sectionNames.get(key);
+      if(name!==undefined&&actual!==before[name])throw Error('Records changed during backup export');
+      return actual;
+    }};
     const data={format:FORMAT,version:VERSION,exportedAt:new Date().toISOString(),
-      journal:journal.read(storage),bp:health.read(storage,'bp'),period:health.read(storage,'period'),
-      profile:readPersonal(storage,'profile',()=>({nickname:'',mode:'all',diet:'mixed',avoid:'',height:'',weight:'',measurements:[]}),validProfile),
-      foods:readPersonal(storage,'foods',()=>[],validFoods),plans:readPersonal(storage,'plans',()=>({}),validPlans)};
+      journal:journal.read(checkedStorage),bp:health.read(checkedStorage,'bp'),period:health.read(checkedStorage,'period'),
+      profile:readPersonal(checkedStorage,'profile',()=>({nickname:'',mode:'all',diet:'mixed',avoid:'',height:'',weight:'',measurements:[]}),validProfile),
+      foods:readPersonal(checkedStorage,'foods',()=>[],validFoods),plans:readPersonal(checkedStorage,'plans',()=>({}),validPlans)};
     if(!same(before,snapshot(storage),Object.keys(KEYS)))throw Error('Records changed during backup export');
     if(!validBundle(data))throw Error('Backup verification failed');
     // A second tab can initiate a restore after our initial recoverPending

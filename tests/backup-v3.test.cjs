@@ -110,6 +110,28 @@ assert.equal(lateSource.getItem(journal.KEY),lateJournal,
   'a late export conflict must preserve the other tab’s new meal');
 assert.equal(lateSource.getItem(backup.TRANSACTION_KEY),null,
   'failed export must not open or retain a transaction');
+// Two cross-tab writes can change one section A -> B -> A between the
+// baseline and final six-key snapshots. An export must not read transient B
+// as its meal section while the other five sections come from stable A.
+// This test's adapter exposes B only on the section's second read, exactly
+// when the current capture assembles its bundle.
+const abaSource=storage(first);
+const transientJournal=JSON.stringify({...first.journal,
+  entries:[...first.journal.entries,{id:'transient-meal',day:'2026-11-30',food:'Geçici öğün',kcal:90}]});
+let abaJournalReads=0;
+const abaStore={
+  getItem(key){
+    const stable=abaSource.getItem(key);
+    if(key===journal.KEY&&++abaJournalReads===2)return transientJournal;
+    return stable;
+  },
+  setItem:(key,value)=>abaSource.setItem(key,value),
+  removeItem:key=>abaSource.removeItem(key)
+};
+assert.throws(()=>backup.capture(abaStore),/changed during backup export/i,
+  'an ABA between snapshot reads must not export a transient meal with five older sections');
+assert.deepEqual(bytes(abaSource),bytes(storage(first)),
+  'rejecting a transient snapshot must preserve every stored original record');
 const destination=storage(second);
 const restored=backup.restore(destination,JSON.parse(JSON.stringify(saved)),backup.snapshot(destination));
 assert.equal(restored.kind,'combined');

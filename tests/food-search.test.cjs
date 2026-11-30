@@ -123,6 +123,30 @@ const familiarSources=[
 ];
 require('../usda-foods.js');
 const official=globalThis.KaloriUSDAFoods.foods;
+// Turkish herb and vegetable searches currently hide genuine measured USDA
+// ingredients. They must not collapse into unrelated fuzzy food matches or
+// treat a dried herb as a fresh sprig with the same grams/kcal.
+for(const [query,id,name,kcal] of [
+  ['maydanoz','usda-2709796','Parsley, raw',36],
+  ['dereotu','usda-172233','Dill weed, fresh',43],
+  ['roka','usda-169387','Arugula, raw',25],
+  ['enginar','usda-2709766','Artichoke',53],
+  ['kuru maydanoz','usda-170930','Spices, parsley, dried',292],
+  ['kuru dereotu','usda-171322','Spices, dill weed, dried',253]
+]){
+  const source=api.search(official,query,1)[0];
+  assert.equal(source?.id,id,`${query}: genuine USDA herb/vegetable source, not an unrelated product`);
+  assert.equal(source.name,name,`${query}: source English name must remain intact`);
+  assert.equal(source.kcal,kcal,`${query}: source kcal/100 g must not be inferred`);
+  assert.ok(source.portions.some(p=>Number.isFinite(p.grams)&&p.grams>0),
+    `${query}: original source portion weights must remain intact`);
+}
+for(const [query,id] of [
+  ['1 demet maydanoz','usda-2709796'],
+  ['2 dal dereotu','usda-172233'],
+  ['yarım demet roka','usda-169387']
+])assert.equal(api.search(official,query,1)[0]?.id,id,
+  `${query}: a serving phrase finds the real source without guessing its gram weight`);
 // Dry fruit is not nutritionally interchangeable with fresh fruit: the
 // shipped FNDDS/SR archive includes distinct measured raisins, dried
 // apricots, prunes, figs and fresh figs, but their everyday Turkish names

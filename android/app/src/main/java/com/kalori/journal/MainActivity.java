@@ -431,12 +431,23 @@ public class MainActivity extends Activity {
         if(!migrationDone){
             view.loadUrl(captureDone?ASSET_ORIGIN+"index.html":LEGACY_ORIGIN+LEGACY_PAGES[0]);
         } else {
-            Bundle previous=savedInstanceState==null?null:savedInstanceState.getBundle(WEBVIEW_STATE);
             // The saved WebView history can predate the durable migration
             // flag (for example during Activity recreation). Never restore
             // an obsolete file:// page after HTTPS becomes authoritative.
-            if(previous==null || view.restoreState(previous)==null ||
-               view.getUrl()==null || !view.getUrl().startsWith(ASSET_ORIGIN)){
+            boolean validRestoredHistory=false;
+            try{
+                Bundle previous=savedInstanceState==null?null:savedInstanceState.getBundle(WEBVIEW_STATE);
+                if(previous!=null){
+                    validRestoredHistory=view.restoreState(previous)!=null &&
+                        view.getUrl()!=null && view.getUrl().startsWith(ASSET_ORIGIN);
+                }
+            }catch(RuntimeException error){
+                // Bundle deserialization and WebView renderer restoration may
+                // both fail. Navigation state is disposable, not personal
+                // records: reopen the durable HTTPS journal instead.
+                android.util.Log.e("Kalori","WebView navigation restore failed",error);
+            }
+            if(!validRestoredHistory){
                 view.loadUrl(ASSET_ORIGIN+"index.html");
             }
         }

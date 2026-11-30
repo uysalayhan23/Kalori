@@ -13,7 +13,7 @@ function screen(kind,options={}){
       dispatch(event,extra={}){assert.ok(this.listeners[event],tag+' missing '+event);this.listeners[event]({preventDefault(){},...extra});},
       replaceChildren(...children){this.children=children;},
       append(...children){this.children.push(...children);},appendChild(child){this.children.push(child);},
-      setAttribute(name,value){this.attributes[name]=value;},scrollIntoView(){},focus(){},remove(){this.removed=true;},
+      setAttribute(name,value){this.attributes[name]=value;},scrollIntoView(){},focus(){document.activeElement=this;},remove(){this.removed=true;},
       contentWindow:{focus(){},print(){browserPrinted.push(tag);}},
       reset(){for(const node of nodes.values())if(node!==this&&node.value!==undefined)node.value='';}
     };
@@ -31,7 +31,7 @@ function screen(kind,options={}){
     Date:options.Date||Date,Math:options.Math||Math,TextEncoder:options.TextEncoder||TextEncoder,setTimeout:()=>{},globalThis:null};
   context.globalThis=context;
   vm.runInNewContext(code,context,{timeout:1000});
-  return {nodes,printed,browserPrinted,frames,prompts,storage,click:id=>nodes.get(id).dispatch('click'),change:id=>nodes.get(id).dispatch('change'),
+  return {nodes,document,printed,browserPrinted,frames,prompts,storage,click:id=>nodes.get(id).dispatch('click'),change:id=>nodes.get(id).dispatch('change'),
     submit:()=>nodes.get('recordForm').dispatch('submit'),get:id=>nodes.get(id)};
 }
 {
@@ -386,5 +386,28 @@ function screen(kind,options={}){
     'a historical overlapping period must have a specific destructive confirmation');
   assert.deepEqual(api.read(p.storage,'period').records,[historicPeriods.records[0]],
     'confirming one historical period must preserve the other record exactly');
+}
+{
+  // A successful delete redraws the entire list, removing the focused
+  // button. Keyboard/TalkBack focus must land on a still-present control or
+  // list container, including when the last entry is removed. Cancelling a
+  // confirmation must leave focus on the original action instead.
+  const s=screen('bp');
+  s.get('day').value='2026-11-29';s.get('time').value='09:00';
+  s.get('sys').value='120';s.get('dia').value='80';s.submit();
+  const remove=s.get('records').children[0].children[1].children[1];
+  remove.focus();
+  assert.equal(s.document.activeElement,remove,'fixture focuses the real delete action');
+  remove.dispatch('click');
+  assert.equal(api.read(s.storage,'bp').records.length,0,'successful deletion still removes only the chosen row');
+  assert.equal(s.document.activeElement,s.get('records'),
+    'delete must put accessibility focus on the refreshed list instead of leaving it on a detached button');
+  assert.equal(s.get('records').tabIndex,-1,'the list must be programmatically focusable');
+  const cancelled=screen('period',{confirmResult:false});
+  cancelled.get('start').value='2026-11-20';cancelled.submit();
+  const cancelledAction=cancelled.get('records').children[0].children[1].children[1];
+  cancelledAction.focus();cancelledAction.dispatch('click');
+  assert.equal(cancelled.document.activeElement,cancelledAction,
+    'cancelled deletion must not steal focus from the original action');
 }
 console.log('PASS: simulated health UI saves, stale edits, period overlaps and range filters, deletes and Android PDF bridge.');

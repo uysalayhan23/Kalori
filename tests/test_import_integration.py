@@ -105,6 +105,28 @@ class ImportIntegrationTests(unittest.TestCase):
                     "ambiguous OFF header must not allow a later column to forge barcode or kcal")
                 self.assertEqual(target.read_bytes(),old,"failed import must preserve original bytes")
 
+    def test_tsv_row_column_count_must_match_header_before_import(self):
+        """An unquoted extra tab or missing cell makes the source columns ambiguous.
+
+        DictReader otherwise silently drops extra cells into a None-key list,
+        or fills absent cells with None, while publishing a seemingly verified
+        OFF barcode and nutrition row. The shipped catalog must be unchanged.
+        """
+        lines=FIXTURE.read_text(encoding="utf-8").splitlines()
+        for broken in (lines[1]+"\tunexpected-extra-cell", "\t".join(lines[1].split("\t")[:-1])):
+            with self.subTest(broken=broken[-32:]),tempfile.TemporaryDirectory() as tmp:
+                folder=Path(tmp)
+                source=folder/"broken-columns.tsv"
+                source.write_text(lines[0]+"\n"+broken+"\n",encoding="utf-8")
+                target=folder/"packaged-foods.js"
+                existing_catalog(target,[historic_product("96385074","Protected record",210)])
+                before=target.read_bytes()
+                proc=subprocess.run([sys.executable,str(IMPORT),"--input",str(source),
+                                     "--output",str(target)],capture_output=True,text=True)
+                self.assertNotEqual(proc.returncode,0,
+                    "malformed TSV column count must not silently publish a sourced product")
+                self.assertEqual(target.read_bytes(),before,"failed import must preserve historical bytes")
+
     def test_truncated_off_store_name_cannot_invent_a_bim_market_report(self):
         """Cutting a long store field after 'BİM' must not turn another store into BİM."""
         # The original OFF field describes a different, longer shop name.

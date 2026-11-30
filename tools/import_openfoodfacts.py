@@ -196,6 +196,13 @@ def run():
             p.error("Ambiguous OFF TSV: duplicate column names; catalog unchanged")
         for row in rows:
             count+=1
+            # DictReader silently puts excess fields under a None key and
+            # pads missing fields with None. Both can shift the association
+            # between a community barcode and its reported nutrition values.
+            # Reject the malformed source row before examining its GTIN,
+            # including if the row would otherwise be excluded by country.
+            if None in row or any(value is None for value in row.values()):
+                p.error(f"Malformed OFF TSV column count at row {count}; catalog unchanged")
             barcode=(row.get("code") or "").strip()
             f=row_to_product(row)
             if f:

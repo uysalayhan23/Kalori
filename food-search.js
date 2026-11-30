@@ -65,6 +65,12 @@
     'Prune, dried':'Kuru erik',
     'Figs, dried, uncooked':'Kuru incir (pişirilmemiş)',
     'Figs, raw':'Çiğ incir',
+    'Parsley, raw':'Çiğ maydanoz',
+    'Dill weed, fresh':'Taze dereotu',
+    'Arugula, raw':'Çiğ roka',
+    Artichoke:'Enginar (hazırlama türü belirtilmemiş)',
+    'Spices, parsley, dried':'Kurutulmuş maydanoz',
+    'Spices, dill weed, dried':'Kurutulmuş dereotu',
     Hazelnuts:'Fındık',
     'Olives, NFS':'Zeytin (türü belirtilmemiş)',
     'Tomatoes, raw':'Çiğ domates',
@@ -161,6 +167,13 @@
     'kuru kayisi':'apricot dried','kayisi kurusu':'apricot dried',
     'kuru erik':'prune dried','kuru incir':'figs dried uncooked',
     incir:'figs raw',
+    // Real FNDDS/SR Legacy herb/vegetable entries already ship offline.
+    // A fresh parsley sprig and a dried herb spice have different source
+    // nutrition/weights: preserve each original record and its preparation.
+    maydanoz:'parsley raw',dereotu:'dill weed fresh',
+    roka:'arugula raw',enginar:'artichoke',
+    'kuru maydanoz':'spices parsley dried',
+    'kuru dereotu':'spices dill weed dried',
     'misir yagi':'corn oil',
     // Simple Turkish fruit/fish names must not resolve to strawberry-flavored
     // milk or a salmon salad merely because the translated single token is
@@ -211,7 +224,7 @@
       .replace(/\b(\d+(?:[.,]\d+)?)(ml|litre|lt|kg|gram|gr|g|cc|l)\b/g,'$1 $2')
       .replace(/\b(\d+)[.,/](\d+)\b/g,'$1$2');
     const words=normalize(prepared).split(' ').filter(Boolean),keep=words.map(()=>true);
-    const units=new Set(['adet','tane','dilim','bardak','bardagi','kase','porsiyon','gram','gr','g','kg','ml','lt','l','litre','cc','kasik','kasigi','avuc','avucu','tabak','fincan','fincani']);
+    const units=new Set(['adet','tane','dilim','bardak','bardagi','kase','porsiyon','gram','gr','g','kg','ml','lt','l','litre','cc','kasik','kasigi','avuc','avucu','tabak','fincan','fincani','demet','dal']);
     const sizes=new Set(['buyuk','kucuk','orta','ince','kalin']);
     const counts=new Set(['bir','iki','uc','dort','bes','alti','yedi','sekiz','dokuz','on','yarim','ceyrek']);
     for(let i=0;i<words.length;i++){

@@ -56,7 +56,15 @@
     // Two genuine measurements (or imported cycles) can share all dates and
     // displayed values; a generic question cannot distinguish a wrong tap.
     if(!confirm(actionLabel+' kaydı silinsin mi?'))return;
-    try{data=api.removeRow(localStorage,kind,row.id,row);if(editing===row.id)reset();render();feedback('Kayıt silindi.');}
+    try{
+      data=api.removeRow(localStorage,kind,row.id,row);
+      if(editing===row.id)reset();
+      render();feedback('Kayıt silindi.');
+      // Rendering removes the focused Sil button. Return keyboard/TalkBack
+      // focus to the updated list, including when it became empty. Focus
+      // failure must not turn an already-completed deletion into an error.
+      try{records.tabIndex=-1;records.focus();}catch(error){}
+    }
     catch(error){
       if(restorePending())uncertainRestoreWrite();
       else if(error.code==='STALE_EDIT'){

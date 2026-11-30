@@ -8,9 +8,13 @@ const journal=require('../journal-data.js');
 assert.match(java,/void onSaveInstanceState\(Bundle outState\)/);
 assert.match(java,/view\.saveState\(webState\)/);
 assert.match(java,/view\.restoreState\(previous\)/);
-assert.match(java,/view\.restoreState\(previous\)==null/,
+assert.match(java,/validRestoredHistory=view\.restoreState\(previous\)!=null/,
  'a saved WebView state is still attempted on normal recreation');
-assert.match(java,/view\.getUrl\(\)==null\s*\|\|\s*!view\.getUrl\(\)\.startsWith\(ASSET_ORIGIN\)/,
+assert.match(java,/catch\(RuntimeException error\)\{[\s\S]*?WebView navigation restore failed/,
+ 'unreadable WebView saved navigation history must not crash Activity creation');
+assert.match(java,/if\(!validRestoredHistory\)\{\s*view\.loadUrl\(ASSET_ORIGIN\+"index\.html"\)/,
+ 'an invalid or unreadable saved history must reopen the trusted HTTPS journal');
+assert.match(java,/view\.getUrl\(\)!=null\s*&&\s*view\.getUrl\(\)\.startsWith\(ASSET_ORIGIN\)/,
  'an old file-origin saved page must not be trusted after HTTPS migration');
 assert.match(java,/view\.loadUrl\(ASSET_ORIGIN\+"index\.html"\)/,
  'a non-HTTPS saved page must fall back to the safe HTTPS home');

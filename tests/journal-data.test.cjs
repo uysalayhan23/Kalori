@@ -196,6 +196,22 @@ const distinctNestedRevisions={...nestedSourceCopies,
 };
 assert.equal(JSON.parse(journal.mergeLegacySnapshots(distinctNestedRevisions,{strict:true})[journal.KEY]).entries.length,2,
  'genuinely different nested meal revisions must still survive the Android migration');
+// Historical source metadata can be deeply nested but still valid JSON. The
+// Android file-origin migration must deduplicate such copies without blowing
+// the JavaScript call stack or losing the only reachable meal history.
+let deepProvenance={origin:'USDA',fdcId:2709212};
+for(let level=0;level<2500;level++)deepProvenance={level,details:deepProvenance};
+const deepOriginal={...entry,id:'deep-source-meal',sourceReference:deepProvenance};
+const deepJournal=JSON.stringify({entries:[deepOriginal],water:{}});
+const deepCopies={...origins,
+ 'index.html':{[journal.KEY]:deepJournal},
+ 'history.html':{[journal.KEY]:deepJournal}
+};
+const deepMerged=JSON.parse(journal.mergeLegacySnapshots(deepCopies,{strict:true})[journal.KEY]);
+assert.equal(deepMerged.entries.length,1,
+ 'deep but valid provenance from two legacy screens must migrate exactly once');
+assert.equal(JSON.stringify(deepMerged.entries[0]),JSON.stringify(deepOriginal),
+ 'deep source metadata must retain every historical value and original order');
 const brokenProfile={...intact,'profile.html':{[profileKey]:JSON.stringify({nickname:22,measurements:[]})}};
 assert.throws(()=>journal.mergeLegacySnapshots(brokenProfile,{strict:true}),/profile/i,
   'a wrong-type profile field must not receive Android LEGACY_DONE');

@@ -122,9 +122,37 @@
   // order so real edits are retained, while reserialized duplicates do not
   // become additional historical meals or personal foods.
   function legacyRevision(value){
-    const sorted=current=>Array.isArray(current)?['array',...current.map(sorted)]:
-      current&&typeof current==='object'?['object',...Object.keys(current).sort().map(key=>[key,sorted(current[key])])]:current;
-    return JSON.stringify(sorted(value));
+    // JSON.parse accepts nesting that a recursive mapper cannot walk without
+    // RangeError. Keep this migration comparison iterative: old copies can be
+    // deeply nested yet valid, and their original bytes must never be lost.
+    const parts=[],pending=[{value}];
+    while(pending.length){
+      const step=pending.pop();
+      if(Object.prototype.hasOwnProperty.call(step,'token')){
+        parts.push(step.token);continue;
+      }
+      const current=step.value;
+      if(current&&typeof current==='object'){
+        const isArray=Array.isArray(current);
+        parts.push(isArray?'[':'{');
+        pending.push({token:isArray?']':'}'});
+        if(isArray){
+          for(let i=current.length-1;i>=0;i--){
+            pending.push({value:current[i]});
+            if(i>0)pending.push({token:','});
+          }
+        }else{
+          const keys=Object.keys(current).sort();
+          for(let i=keys.length-1;i>=0;i--){
+            pending.push({value:current[keys[i]]});
+            pending.push({token:':'});
+            pending.push({token:JSON.stringify(keys[i])});
+            if(i>0)pending.push({token:','});
+          }
+        }
+      }else parts.push(JSON.stringify(current));
+    }
+    return parts.join('');
   }
   function mergeLegacySnapshots(snapshots,options){
     const strict=options?.strict===true;

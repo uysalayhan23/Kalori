@@ -280,6 +280,35 @@ public final class ActivityBehaviorHarness {
    goodStateActivity.onCreate(new android.os.Bundle());
    check(WebView.loadedUrls.isEmpty(),
      "completed migration should preserve legitimate HTTPS saved navigation history");
+   // Android can hand back an unreadable WebView saved-state bundle after a
+   // renderer failure or OS-driven recreation. Navigation state is disposable;
+   // a restoreState exception must not hide the durable HTTPS nutrition log.
+   WebView.throwOnRestore=true;
+   CheckActivity corruptRestore=new CheckActivity();
+   MigrationPrefs corruptRestorePrefs=new MigrationPrefs();
+   corruptRestorePrefs.migrationComplete=true;
+   corruptRestore.startupPrefs=corruptRestorePrefs;
+   WebView.loadedUrls.clear();
+   corruptRestore.onCreate(new android.os.Bundle());
+   WebView.throwOnRestore=false;
+   check(WebView.loadedUrls.size()==1 &&
+     "https://appassets.androidplatform.net/assets/index.html".equals(WebView.loadedUrls.get(0)),
+     "bad saved WebView state must reopen the trusted HTTPS journal without crashing");
+   check(corruptRestorePrefs.commits==0 && corruptRestorePrefs.migrationComplete,
+     "corrupt navigation state must not change old data or migration flags");
+   android.os.Bundle.throwOnGetWebState=true;
+   CheckActivity unreadableBundle=new CheckActivity();
+   MigrationPrefs unreadableBundlePrefs=new MigrationPrefs();
+   unreadableBundlePrefs.migrationComplete=true;
+   unreadableBundle.startupPrefs=unreadableBundlePrefs;
+   WebView.loadedUrls.clear();
+   unreadableBundle.onCreate(new android.os.Bundle());
+   android.os.Bundle.throwOnGetWebState=false;
+   check(WebView.loadedUrls.size()==1 &&
+     "https://appassets.androidplatform.net/assets/index.html".equals(WebView.loadedUrls.get(0)),
+     "unreadable saved Bundle must safely reopen HTTPS records");
+   check(unreadableBundlePrefs.commits==0,
+     "reading a corrupt saved Bundle must never rewrite migration state");
    android.os.Bundle.savedWebState=null;
    WebView.restoredStateReturn=null;
    WebView.restoredStateUrl=null;
@@ -730,7 +759,9 @@ def main():
                     'public void setWebViewClient(WebViewClient c){lastWebViewClient=c;}')
                 body=body.replace('public Object restoreState(Bundle b){return null;}',
                     'public static Object restoredStateReturn;public static String restoredStateUrl;'+
-                    'public Object restoreState(Bundle b){return restoredStateReturn;}')
+                    'public static boolean throwOnRestore;'+
+                    'public Object restoreState(Bundle b){if(throwOnRestore)'+
+                    'throw new IllegalStateException("WebView renderer gone during restore");return restoredStateReturn;}')
                 body=body.replace('public String getUrl(){return null;}',
                     'public String getUrl(){return restoredStateUrl;}')
                 body=body.replace('public Object saveState(Bundle b){return null;}',
@@ -738,7 +769,9 @@ def main():
                     'if(throwOnSave)throw new IllegalStateException("WebView renderer gone during save");return null;}')
             if name=="android/os/Bundle.java":
                 body=body.replace('public Bundle getBundle(String key){return null;}',
-                    'public static Bundle savedWebState;public Bundle getBundle(String key){return savedWebState;}')
+                    'public static Bundle savedWebState;public static boolean throwOnGetWebState;'+
+                    'public Bundle getBundle(String key){if(throwOnGetWebState)'+
+                    'throw new IllegalStateException("Saved WebView Bundle unreadable");return savedWebState;}')
             if name=="org/json/JSONObject.java":
                 # Minimal v3 stub: lets the native bridge reach Android's
                 # picker; the real JSON schema is tested separately in JS.
