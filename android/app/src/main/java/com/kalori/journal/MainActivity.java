@@ -81,7 +81,7 @@ public class MainActivity extends Activity {
     private void readLegacyStorage(WebView browser){
         final int capturedPage=legacyPageIndex;
         final String expectedUrl=LEGACY_ORIGIN+LEGACY_PAGES[capturedPage];
-        String script="(function(){var data={},failed=false;var keys=['kalori_journal_v1','kalori_food_library_v1','kalori_profile_v1','kalori_daily_plans_v1'];"+
+        try{String script="(function(){var data={},failed=false;var keys=['kalori_journal_v1','kalori_food_library_v1','kalori_profile_v1','kalori_daily_plans_v1'];"+
                 "for(var i=0;i<keys.length;i++){try{var value=localStorage.getItem(keys[i]);if(value!==null)data[keys[i]]=value;}catch(error){failed=true;}}"+
                 "if(failed)return JSON.stringify({__kaloriMigrationError:true});"+
                 "return JSON.stringify(data);})()";
@@ -138,7 +138,15 @@ public class MainActivity extends Activity {
                 browser.getSettings().setAllowFileAccess(false);
                 browser.loadUrl(ASSET_ORIGIN+"index.html");
             }
-        });
+        });}
+        catch(RuntimeException error){
+            // A renderer may disappear before evaluateJavascript accepts a
+            // task. No callback follows this synchronous failure, so a
+            // retained busy guard would strand old local data until restart.
+            legacyCaptureBusy=false;
+            android.util.Log.e("Kalori","Legacy JavaScript capture could not start",error);
+            Toast.makeText(this,"Eski kayıtlar okunamadı. Veriler korunuyor; uygulamayı yeniden açıp tekrar deneyin.",Toast.LENGTH_LONG).show();
+        }
     }
     private void restoreLegacyStorage(WebView browser){
         if(migrationInProgress || migrationPrefs.getBoolean(LEGACY_DONE,false))return;
@@ -147,7 +155,7 @@ public class MainActivity extends Activity {
         migrationInProgress=true;
         final String payload=migrationPrefs.getString(LEGACY_PENDING,"{}");
         final String quoted=JSONObject.quote(payload);
-        String script="(function(){var written=[];try{var copies=JSON.parse("+quoted+"),saved=KaloriJournal.mergeLegacySnapshots(copies,{strict:true});"+
+        try{String script="(function(){var written=[];try{var copies=JSON.parse("+quoted+"),saved=KaloriJournal.mergeLegacySnapshots(copies,{strict:true});"+
                 "var keys=['kalori_journal_v1','kalori_food_library_v1','kalori_profile_v1','kalori_daily_plans_v1'],plan=[];"+
                 "for(var i=0;i<keys.length;i++){var key=keys[i],value=saved[key];"+
                 "if(typeof value==='string'){var existing=localStorage.getItem(key);"+
@@ -179,7 +187,12 @@ public class MainActivity extends Activity {
             } else {
                 Toast.makeText(this,"Kayıt aktarımı tamamlanamadı. Eski veriler silinmedi.",Toast.LENGTH_LONG).show();
             }
-        });
+        });}
+        catch(RuntimeException error){
+            migrationInProgress=false;
+            android.util.Log.e("Kalori","Legacy JavaScript restore could not start",error);
+            Toast.makeText(this,"Eski kayıtların aktarımı başlatılamadı. Veriler korunuyor; yeniden deneyin.",Toast.LENGTH_LONG).show();
+        }
     }
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);

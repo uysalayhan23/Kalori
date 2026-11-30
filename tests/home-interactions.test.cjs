@@ -211,6 +211,31 @@ async function scenario(failWrite=false,initial=null,restoreFile=null,confirmRes
   'new servings on other days do not block undo of the selected day');
  assert.equal(journal.waterSummary(journal.read(otherDay.store),'2026-10-13').ml,500,
   'selected-day undo preserves water created on another day');
+ // Clearing the entire diary is destructive across all dates, not just the
+ // visible page. New entries or water saved in a second tab before its
+ // storage event arrives must never be silently erased by this old screen.
+ const staleClear=await scenario(false,{entries:[],water:{}});
+ const newAcrossTabs=journal.addWaterMl(journal.add(journal.read(staleClear.store),{
+  id:'new-other-tab-meal',day:'2026-10-13',food:'Başka sekmenin yeni öğünü',kcal:195
+ }),'2026-10-13',500);
+ journal.write(staleClear.store,newAcrossTabs);
+ const clearRaw=staleClear.backing.get(journal.KEY);
+ staleClear.get('clear').click();
+ assert.equal(staleClear.backing.get(journal.KEY),clearRaw,
+  'an old screen must not clear a meal and water newly saved in another tab');
+ assert.match(staleClear.get('feedback').textContent,/değişti|yenile/i,
+  'destructive clear on stale data must explicitly ask for refreshing');
+ const deliberateClear=await scenario(false,{
+  entries:[{id:'to-clear',day:'2026-10-12',food:'Bilerek silinen öğün',kcal:85}],
+  water:{'2026-10-12':2},waterServings:{'2026-10-12':[250]}
+ });
+ deliberateClear.get('clear').click();
+ assert.equal(journal.read(deliberateClear.store).entries.length,0,
+  'confirmed clear still removes visible meals when the snapshot is current');
+ assert.equal(journal.waterSummary(journal.read(deliberateClear.store),'2026-10-12').ml,0,
+  'confirmed clear still removes current ml water');
+ assert.equal(journal.waterSummary(journal.read(deliberateClear.store),'2026-10-12').legacyGlasses,0,
+  'confirmed clear still removes current legacy glass counts');
  const racing=await scenario(false);
  let resolveFile;
  const deferred=new Promise(resolve=>{resolveFile=resolve});

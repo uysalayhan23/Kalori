@@ -49,6 +49,31 @@ const changedStorage={getItem(key){if(key==='kalori_restore_pending_v1')return n
 assert.throws(()=>api.save(changedStorage,normalized),/değiş|changed|conflict/i,
   'a newer library written by another tab during online import must block stale save');
 assert.equal(writes,0,'online import must not overwrite a concurrently changed library');
+// Another tab can start a combined restore after the initial marker lookup,
+// without changing the library bytes until the restore's first section write.
+let restoreMarkerStarted=false,restoreRaceWrites=0;
+const restoreRace={
+  getItem(key){
+    if(key==='kalori_restore_pending_v1')return restoreMarkerStarted?'recovering':null;
+    if(key===api.STORE_KEY){restoreMarkerStarted=true;return null;}
+    return null;
+  },
+  setItem(){restoreRaceWrites++;}
+};
+assert.throws(()=>api.save(restoreRace,normalized),/restore pending|restore/i,
+  'a restore marker created after the initial check must block the import before writing');
+assert.equal(restoreRaceWrites,0,
+  'a late restore marker must not allow writing the library during an active combined restore');
+// Web Storage is not atomic; if restore starts during the storage write itself,
+// the UI must not incorrectly report the import as a confirmed success.
+let markerDuringWrite=false,afterWriteCalls=0;
+const restoreDuringWrite={
+  getItem(key){return key==='kalori_restore_pending_v1'&&markerDuringWrite?'recovering':null;},
+  setItem(){afterWriteCalls++;markerDuringWrite=true;}
+};
+assert.throws(()=>api.save(restoreDuringWrite,normalized),/restore pending|restore/i,
+  'a restore marker appearing during setItem must not result in a confirmed import');
+assert.equal(afterWriteCalls,1,'the late marker must not trigger a destructive rollback of an unknown concurrent state');
 const invalid={getItem:key=>key===api.STORE_KEY?'{wrong':null,setItem:()=>{throw Error('must preserve bad data');}};
 assert.throws(()=>api.save(invalid,normalized),/JSON|Unexpected/);
 const quota={getItem:()=>null,setItem:()=>{throw Error('Full');}};

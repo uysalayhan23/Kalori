@@ -22,7 +22,7 @@ function screen(kind,options={}){
   const bridge={printReport:(html,title)=>printed.push({html,title})};
   const sourceApi=options.afterReport?{...api,reportHtml(...args){const html=api.reportHtml(...args);options.afterReport(storage);return html;}}:api;
   const context={document,window,localStorage:storage,KaloriHealthRecords:sourceApi,KaloriAndroid:bridge,confirm:()=>true,
-    Date:options.Date||Date,Math:options.Math||Math,setTimeout:()=>{},globalThis:null};
+    Date:options.Date||Date,Math:options.Math||Math,TextEncoder,setTimeout:()=>{},globalThis:null};
   context.globalThis=context;
   vm.runInNewContext(code,context,{timeout:1000});
   return {nodes,printed,storage,click:id=>nodes.get(id).dispatch('click'),change:id=>nodes.get(id).dispatch('change'),
@@ -164,5 +164,24 @@ function screen(kind,options={}){
     'PDF collision rejection must preserve the external-tab measurement');
   assert.match(s.get('status').textContent,/değiş|yeniden|tekrar|güncel/i,
     'PDF collision requires a clear refresh/retry message');
+}
+{
+  // Android rejects HTML larger than 3 MB at MainActivity.printReport.
+  // The page must not announce a successful print when a valid long history
+  // cannot be accepted by its native bridge. UTF-8, not JS char length, counts.
+  const s=screen('bp');
+  const rows=Array.from({length:4000},(_,index)=>({
+    id:'long-note-'+index,day:'2026-11-29',time:'10:30',
+    sys:120,dia:80,pulse:70,note:'ö'.repeat(500)
+  }));
+  assert.equal(api.validData('bp',{records:rows}),true,'a long health journal is valid data');
+  const report=api.reportHtml('bp',rows);
+  assert.ok(Buffer.byteLength(report,'utf8')>3_000_000,'fixture must exceed Android PDF bridge byte limit');
+  s.storage.setItem(api.KEYS.bp,JSON.stringify({records:rows}));
+  s.click('print');
+  assert.equal(s.printed.length,0,'oversized report must never be dispatched to the rejecting Android bridge');
+  assert.match(s.get('status').textContent,/büyük|boyut|böl|fazla|3\s*MB/i,
+    'Android should explain why printing did not start rather than claiming success');
+  assert.equal(api.read(s.storage,'bp').records.length,4000,'all records must remain untouched');
 }
 console.log('PASS: simulated health UI saves, stale edits, period overlaps and range filters, deletes and Android PDF bridge.');

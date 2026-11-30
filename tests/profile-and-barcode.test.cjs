@@ -41,6 +41,25 @@ function screen(page,needle,backing,extra={}){
   profile.get('erase').click();
   assert.deepEqual(JSON.parse(backing.get('kalori_profile_v1')).measurements,[]);
   assert.equal(profile.get('nickname').value,'');
+  // The v3 profile schema permits up to 365 measurements. Silently taking
+  // .slice(-365) on insertion deleted the user's oldest historical measurement.
+  // A full history must be preserved even when no additional record fits.
+  const oldMeasurements=Array.from({length:365},(_,i)=>({
+    date:'2026-01-01',height:'170',weight:String(60+i/100)
+  }));
+  const fullMeasurementProfile={nickname:'Tarihçe',mode:'all',diet:'mixed',avoid:'',
+    height:'170',weight:'67',measurements:oldMeasurements};
+  const fullMeasurementRaw=JSON.stringify(fullMeasurementProfile);
+  const fullMeasurementBacking=new Map([['kalori_profile_v1',fullMeasurementRaw]]);
+  const fullMeasurementPage=screen('profile.html','kalori_profile_v1',fullMeasurementBacking);
+  fullMeasurementPage.get('measureDate').value='2026-11-29';
+  fullMeasurementPage.get('height').value='170';
+  fullMeasurementPage.get('weight').value='68';
+  fullMeasurementPage.get('add').click();
+  assert.equal(fullMeasurementBacking.get('kalori_profile_v1'),fullMeasurementRaw,
+    'measurement limit must not silently discard the oldest historical record');
+  assert.match(fullMeasurementPage.get('status').textContent,/365|sınır|korun/i,
+    'full measurement history must show a clear no-data-loss message');
   const safe=screen('profile.html','kalori_profile_v1',backing,{confirm:false});
   safe.get('nickname').value='Korunacak';safe.get('form').submit();safe.get('erase').click();
   assert.equal(JSON.parse(backing.get('kalori_profile_v1')).nickname,'Korunacak','cancel preserves profile');

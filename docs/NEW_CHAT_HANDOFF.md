@@ -32,6 +32,18 @@ Her turda mümkün olan **en fazla gerçekten yararlı uzman ajanı** farklı do
 
 ## Sonraki test-first güvenlik ve beslenme onarımında korunan davranışlar
 
+### Yeni tur — veri kaybı, kaynaklı arama ve Android PDF korumaları
+
+- Eski Android WebView kökeninden kayıt okunurken veya HTTPS kökenine aktarılırken `evaluateJavascript()` senkron hata atarsa Activity çökmemeli; işlem kilidi çözülmeli, eski ham veri/marker korunmalı ve aynı ekranda yeniden deneme mümkün kalmalıdır. Gerçek Java davranış testi RED→GREEN doğrular.
+- Eski restore marker'ındaki sahipli `transactionId` yeni tarih doğrulamasından önce eklenmişse tarihsel regex-biçimli takvim ölçümü, sağlam kurtarmayı kilitlememelidir. Ancak negatif kilo veya bozuk ölçüm türü gibi gerçek geçersiz profil verileri hâlâ reddedilir; eski ham değerler byte-byte saklanır.
+- Android yerel PDF köprüsünün UTF-8 rapor sınırı 3.000.000 bayttır; UI raporu köprüye vermeden önce gerçek UTF-8 boyutunu ölçer, aşımda başarı mesajı yazmaz, PDF işlemini durdurur ve tam v3 JSON yedeğini hatırlatır.
+- Günlükte `Tüm öğün ve su kayıtlarını sil` düğmesi başka sekmede henüz görünmeyen yeni öğün/su kaydını sessizce silemez; görünen günlük snapshot'ı değiştiyse açık yenile uyarısıyla toplu silme iptal edilir. Güncel ve kullanıcı tarafından onaylanmış silme aynı şekilde çalışır.
+- Profilde 365 kayıtlı ölçüme yeni bir ölçüm eklemek en eski kaydı gizlice düşürmez. V3 şema sınırına ulaşılınca yeni ekleme güvenle durdurulur ve kullanıcıya önce tam yedek alması gerektiği açıklanır.
+- USDA kaynaklı ürünün kişisel kütüphanede düzenlenmiş kopyası ikinci kez düzenlense bile özgün `replaces` kimliği korunur. Resmî ürün tekrar listede belirmez; kullanıcı adı/notları kaybolmaz.
+- Open Food Facts kişisel yiyecek kaydı, birleşik v3 geri yükleme işareti ilk okumadan sonra başka sekmede aktifleşirse yazmaya devam etmez. Depolama yazma sırasında yeni marker belirirse sahte başarı gösterilmez; eşzamanlı başka sekmenin verisini zorla geri alma yapılmaz. LocalStorage atomik transaction değildir.
+- Gerçek USDA aramasında tek kelimelik `badem`, `zeytin`, `ceviz`, `domates`, `havuç` sorguları aynı adın yağı/tozu/suyu gibi farklı kaynak ürünlerini yanlış ilk sonuç yapmamalı. Açıkça yağ/su/toz arandığında özgün kaynak sonuçları yine bulunmalıdır. `patates püresi` gerçek kaynağa bağlanır; kcal veya porsiyon üretilmez.
+- Çevrimdışı shell `kalori-static-v40` ile güncellenir; yalnız eski Kalori kabuğu temizlenir, başka uygulamaların cache'i ve özel günlük/API verileri korunur.
+
 - Android SAF belge seçici yedek dışa aktarma ve dosya içe aktarma sonucu olarak yalnız `content://` URI kabul eder; beklenmedik `file://` veya ağ URI'sini güvenli Türkçe uyarıyla durdurur. Java davranış testi ve daha önceki callback/`"wt"` truncate korumaları devam eder.
 - V3 kurtarma işareti, altı bölümün eski ham değerlerinin geri alınabilir JSON yapısını işlem başlamadan doğrular; bozuk `before` sağlam günlük/sağlık verisini geçersiz JSON'la ezemez. Kimliksiz eski marker'ların tarihsel uyumluluğu korunur; şema/porsiyon değiştirilmez.
 - Başka sekmede değişen tansiyon/adet verisi PDF'nin uzun hazırlanması sırasında değişmişse rapor eski snapshot'tan üretilmez; liste yenilenir ve tekrar-deneme mesajı verilir. V3 pending marker engeli korunur.

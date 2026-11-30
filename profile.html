@@ -159,10 +159,16 @@
       if((db.height&&(!Number.isFinite(height)||height<40||height>250))||(db.weight&&(!Number.isFinite(weight)||weight<2||weight>400))){
         db=previous;$('status').textContent='Boy veya kilo aralık dışında. Değerleri kontrol et.';return;
       }
-      // Keep the saved snapshot untouched until storage confirms the write.
-      // Otherwise a quota/security failure leaks this unsaved measurement
-      // through the shallow `previous` object into a later profile save.
-      db.measurements=[...db.measurements,{date:$('measureDate').value||today(),height:db.height,weight:db.weight}].slice(-365);
+      // The v3 backup profile schema allows up to 365 measurements. Dropping
+      // the oldest with slice(-365) silently destroys recorded user history.
+      if(db.measurements.length>=365){
+        db=previous;
+        $('status').textContent='Ölçüm geçmişi 365 kayıt sınırına ulaştı. Eski ölçümleri silmemek için yeni ölçüm kaydedilmedi; önce tam JSON yedeği al.';
+        return;
+      }
+      // Use a new array: a failed storage write must not leak an unsaved row
+      // back into the previous profile snapshot or a later settings save.
+      db.measurements=[...db.measurements,{date:$('measureDate').value||today(),height:db.height,weight:db.weight}];
       if(save())render();else db=previous;
     });
     $('erase').addEventListener('click',()=>{

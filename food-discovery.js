@@ -72,7 +72,15 @@
     // Best-effort stale-save guard across tabs; the document may have changed
     // since this handler read its local snapshot.
     if(storage.getItem(STORE_KEY)!==raw)throw Error('Food library changed during import');
+    // A combined v3 restore may start after the first marker check without
+    // changing the library until its later section writes. Refuse the import
+    // while its transaction owns storage, even if the library bytes match.
+    if(storage.getItem('kalori_restore_pending_v1')!==null)throw Error('Combined restore pending');
     storage.setItem(STORE_KEY,JSON.stringify(next));
+    // A restore can also start while setItem is in progress. We cannot safely
+    // roll back another tab's writes without an atomic transaction; fail the
+    // success acknowledgement and leave the recovery marker untouched.
+    if(storage.getItem('kalori_restore_pending_v1')!==null)throw Error('Combined restore pending');
     return next;
   }
   const api=Object.freeze({url,numeric,normalize,search,save,STORE_KEY});

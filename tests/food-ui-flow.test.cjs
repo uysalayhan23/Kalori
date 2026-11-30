@@ -109,5 +109,33 @@ get('search').value='bisküvi';get('search').input();
   corruptGet('export').click();
   assert.equal(downloads.length,1,'unreadable existing food records must not be exported as an apparently complete empty backup');
   assert.match(corruptGet('status').textContent,/okunamadı|eksik yedek/i,'corrupt food export must explain its fail-closed state');
+  // Editing a source food stores a personal override. Editing that personal
+  // override a second time must retain which original USDA item it replaces:
+  // otherwise the unwanted original suddenly returns to the search results.
+  get('search').value='mercimek çorbası';get('search').input();
+  const originalRow=get('results').children.find(row=>row.children[0]?.children[0]?.textContent?.includes('Soup, lentil'));
+  assert.ok(originalRow,'the original sourced food is available to edit');
+  originalRow.children[1].children[1].click();
+  get('name').value='Ev mercimek çorbası';
+  get('kcal').value='78';
+  get('editor').events.submit({preventDefault(){}});
+  const firstOverride=JSON.parse(storage.getItem(discovery.STORE_KEY)).find(food=>food.replaces===usdaLentil.id);
+  assert.ok(firstOverride,'initial edit replaces the real source without modifying it');
+  get('search').value='Ev mercimek çorbası';get('search').input();
+  const editAgainRow=get('results').children.find(row=>row.children[0]?.children[0]?.textContent?.includes('Ev mercimek çorbası'));
+  assert.ok(editAgainRow,'first edited food remains selectable');
+  editAgainRow.children[1].children[1].click();
+  get('name').value='Ev mercimek çorbası güncel';
+  get('kcal').value='82';
+  get('editor').events.submit({preventDefault(){}});
+  const afterSecondEdit=JSON.parse(storage.getItem(discovery.STORE_KEY));
+  const updated=afterSecondEdit.find(food=>food.name==='Ev mercimek çorbası güncel');
+  assert.equal(updated?.replaces,usdaLentil.id,
+    'a second personal edit must retain the original USDA source exclusion');
+  assert.equal(afterSecondEdit.some(food=>food.id===firstOverride.id),false,
+    'a prior personal edit is replaced, not silently duplicated');
+  get('search').value='mercimek çorbası';get('search').input();
+  assert.equal(get('results').children.some(row=>row.children[0]?.children[0]?.textContent?.includes('Soup, lentil')),false,
+    'the original USDA result must remain hidden after a second personal edit');
   console.log('PASS: paginated food screen, no network on typing, explicit remote search and safe product-to-library save.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

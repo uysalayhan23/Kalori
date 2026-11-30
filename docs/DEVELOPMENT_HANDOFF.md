@@ -18,6 +18,18 @@ Bu dosya, bu sohbet ve mevcut **Kalori Güvenli Geliştirme** saatlik otomasyonu
 
 ## Bu turda test-first doğrulanan ek veri korumaları
 
+## Sonraki paralel onarım turunun yeni regresyonları
+
+- **Android WebView anlık çökmesi:** Eski depolama kökenini okurken veya HTTPS hedefe aktarırken `evaluateJavascript()` çağrısı senkron `RuntimeException` atarsa artık Activity ve aktarım kilidi takılı kalmaz. Java davranış testinde önce RED, sonrasında eski kopyaları koruyup aynı Activity içinde tekrar deneme GREEN.
+- **Tarihsel v3 recovery sahipliği:** `transactionId` içeren fakat katı gerçek gün doğrulamasından önce oluşturulmuş, biçimsel olarak geçerli tarih taşıyan eski marker kurtarma işlemini kilitlemez. Diğer negatif ölçüm türü/negatif kilo gibi gerçek bozuk alanlar yine reddedilir; profil tarihleri otomatik düzeltilmez.
+- **Android PDF büyüklük kontratı:** Yerel köprü 3.000.000 UTF-8 bayttan büyük HTML raporunu kabul etmez. Sağlık UI'si boyutu önceden doğrular; binlerce satırlık büyük raporda yanlış PDF başarı mesajı yerine açık sınır uyarısı ve güvenli tam JSON yedekleme yolu sunar.
+- **Günlük toplu silme yarışı:** Eski sekmenin tüm öğün/suyu silmesi başka sekmenin yeni öğün/ml olaylarını da kaldırabiliyordu. Güncel günlük ile kullanıcının gördüğü snapshot aynı değilse `STALE_ACTION` ile yazılmadan durdurulur; güncel onaylı silme önceki şekilde çalışır.
+- **Profil geçmişi 365 sınırı:** Yeni ölçüm eskisini `.slice(-365)` ile sessizce düşüremez; mevcut v3 şema sınırında yeni ekleme durur, önce tam yedek uyarısı verilir, eski 365 kayıt byte-birebir korunur.
+- **Kişisel USDA kaydının tekrar düzenlenmesi:** İkinci/üçüncü düzenleme eski `replaces` kaynağını unutup özgün USDA'yı listede tekrar göstermemelidir; kişisel override kimliği ve kullanıcı değerleri korundu.
+- **OFF import ve devam eden v3 restore:** Çevrimiçi besin kaydetmede ilk restore marker kontrolünden sonra başka sekme restore başlatırsa kayıt artık kontrolsüz ilerlemez. Son ham kütüphane recheck'ten sonra ve yazma sonrası pending marker tekrar kontrol edilir; çakışma açıkça bildirilir, tehlikeli rollback yapılmaz. Bu snapshot koruması atomik CAS değildir.
+- **Kaynaklı temel besin sorguları:** Badem, zeytin, ceviz, domates, havuç ve patates püresi USDA gerçek kaynak kayıtlarına bağlanır; tek kelimelik sebze/kuruyemiş araması yağ/su/toz formuna yanlış öncelik vermez. Açık yağ aramaları korunur. Besin sayıları ve kaynak gramları değiştirilmedi.
+- **Offline kabuk:** Yeni web dosyaları `kalori-static-v40` ile yenilenir; özel günlük veya API yanıtı önbelleğe eklenmez. Tüm yerel testler, gerçek Android kaynak derlemesi, asset eşleşmesi ve güvenli main teslimatı ana ajan sorumluluğundadır.
+
 - **Native SAF belge URI güvenliği:** Android dosya seçici yedek kaydederken veya içe aktarırken beklenmedik file/https URI kabul edebiliyordu. Gerçek Java davranış harness'ında önce RED, sonra yalnız content şeması kabulü ve diğer şemalar için kullanıcı uyarısı/iptal GREEN oldu. Eski truncate, callback ve veri göçü korumaları sürer.
 - **V3 restore marker hasarı:** İşaretin before alanındaki geçersiz JSON sağlam günlük/sağlık/profil verilerini geri alma sırasında ezebiliyordu. Kurtarma artık hiçbir anahtara dokunmadan tüm eski bölüm gövdelerini sınar; geçersiz işaret ve güncel kayıtlar korunur. Kimliksiz tarihsel marker'ların okunabilir eski biçimleri desteklenir.
 - **PDF ve başka sekmede sağlık düzenlemesi:** Rapor biçimlenirken tansiyon/adet kaydı değişirse eski sağlık snapshot'ı PDF'ye aktarılmaz; liste yenilenir, tekrar-deneme uyarısı görünür. V3 pending restore engeli devam eder.

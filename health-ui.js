@@ -154,6 +154,16 @@
     data=fresh;render();
     if(!fresh.records.length){feedback('PDF için kaydedilmiş kayıt bulunamadı.',true);return;}
     if(typeof globalThis.KaloriAndroid?.printReport==='function'){
+      // MainActivity rejects UTF-8 HTML larger than 3,000,000 bytes. The
+      // generated report can exceed that limit with many valid long notes;
+      // never tell the user printing started when Android will reject it.
+      let byteLength;
+      try{byteLength=new TextEncoder().encode(html).byteLength;}
+      catch(error){feedback('PDF boyutu kontrol edilemedi. Kayıtların korunuyor; tekrar dene.',true);return;}
+      if(byteLength>3_000_000){
+        feedback('PDF raporu Android yazdırma sınırını (3 MB) aşıyor. Yazdırma başlatılmadı; tüm kayıtların korunuyor. Ana ekrandan tam JSON yedeği oluşturabilirsin.',true);
+        return;
+      }
       globalThis.KaloriAndroid.printReport(html,isBP?'Kalori-Tansiyon':'Kalori-Adet-Takvimi');
       feedback('Yazdırma ekranında “PDF olarak kaydet” seçeneğini seç.');return;
     }

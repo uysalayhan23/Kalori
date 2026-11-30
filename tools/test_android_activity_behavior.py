@@ -65,10 +65,12 @@ public final class ActivityBehaviorHarness {
  }
  static class ProbeWebView extends WebView {
    int navigations=0,reloads=0,clears=0;
+   boolean throwOnEvaluate=false;
    String lastUrl,divertDuringCapture,divertDuringRestore;
    Runnable beforeCaptureCallback;
    ProbeWebView(android.app.Activity a){super(a);}
    @Override public void evaluateJavascript(String script,ValueCallback<String> callback){
+     if(throwOnEvaluate)throw new IllegalStateException("WebView renderer detached");
      if(divertDuringCapture!=null && script.contains("JSON.stringify(data)"))
        lastUrl=divertDuringCapture; // Main-frame navigation races the delayed JS callback.
      if(divertDuringRestore!=null && script.contains("KaloriJournal.mergeLegacySnapshots"))
@@ -264,6 +266,33 @@ public final class ActivityBehaviorHarness {
    check(recreated.opened==0,"recreated Activity must not write missing backup");
    check(Toast.messages.get(Toast.messages.size()-1).contains("yeniden"),"recreated Activity must warn user");
    ProbeWebView[] web=new ProbeWebView[1];
+   // If the renderer disappears before evaluateJavascript starts, Android may
+   // throw synchronously rather than invoke the callback. Capture/restore
+   // must preserve the old records and release their retry guards.
+   MigrationPrefs captureEvaluateFailed=new MigrationPrefs();
+   CheckActivity captureEvaluateActivity=migrationActivity(captureEvaluateFailed,web);
+   set(captureEvaluateActivity,"legacyCaptureBusy",true);
+   web[0].throwOnEvaluate=true;
+   runMigration(captureEvaluateActivity,"readLegacyStorage",web[0]);
+   check(!((Boolean)get(captureEvaluateActivity,"legacyCaptureBusy")) &&
+      captureEvaluateFailed.commits==0 && web[0].navigations==0,
+      "synchronous legacy JS failure must not crash, commit or strand capture busy guard");
+   web[0].throwOnEvaluate=false;
+   runMigration(captureEvaluateActivity,"readLegacyStorage",web[0]);
+   check(captureEvaluateFailed.commits==1 && web[0].navigations==1,
+      "same Activity must allow a later legacy snapshot retry after JS failure");
+   MigrationPrefs restoreEvaluateFailed=new MigrationPrefs();
+   CheckActivity restoreEvaluateActivity=migrationActivity(restoreEvaluateFailed,web);
+   web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
+   web[0].throwOnEvaluate=true;
+   runMigration(restoreEvaluateActivity,"restoreLegacyStorage",web[0]);
+   check(!((Boolean)get(restoreEvaluateActivity,"migrationInProgress")) &&
+      restoreEvaluateFailed.commits==0 && web[0].reloads==0,
+      "synchronous HTTPS restore JS failure must not crash, mark complete or strand the retry guard");
+   web[0].throwOnEvaluate=false;
+   runMigration(restoreEvaluateActivity,"restoreLegacyStorage",web[0]);
+   check(restoreEvaluateFailed.migrationComplete && web[0].reloads==1,
+      "same Activity must permit recovery retry when renderer becomes available");
    MigrationPrefs pendingFailed=new MigrationPrefs();pendingFailed.failKey="pending_json";
    CheckActivity pendingActivity=migrationActivity(pendingFailed,web);
    runMigration(pendingActivity,"readLegacyStorage",web[0]);

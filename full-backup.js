@@ -85,6 +85,18 @@
     for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);
     return value.length+':'+(hash>>>0).toString(16);
   }
+  function recoverableProfile(value){
+    if(validProfile(value))return true;
+    // Transaction ownership predates the stricter UTC calendar-day check.
+    // Those older writes accepted YYYY-MM-DD-shaped dates such as Feb 30.
+    // Allow only this historical date discrepancy, validating every other
+    // profile field against today's schema without changing stored bytes.
+    if(!record(value)||!Array.isArray(value.measurements)||
+      value.measurements.some(m=>!record(m)||typeof m.date!=='string'||
+        !/^\d{4}-\d{2}-\d{2}$/.test(m.date)))return false;
+    const normalized={...value,measurements:value.measurements.map(m=>({...m,date:'2000-01-01'}))};
+    return validProfile(normalized);
+  }
   function validStoredSection(name,raw,legacyMarker){
     // The write-ahead record is recoverable only when its old values are
     // readable as the same six sections that a normal restore may replace.
@@ -102,7 +114,7 @@
         name==='foods'?Array.isArray(value):record(value);
       return name==='journal'?journal.valid(value):
         name==='bp'||name==='period'?health.validData(name,value):
-        name==='profile'?validProfile(value):
+        name==='profile'?recoverableProfile(value):
         name==='foods'?validFoods(value):validPlans(value);
     }catch{return false}
   }

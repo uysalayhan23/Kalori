@@ -168,6 +168,37 @@ assert.equal(backup.recoverPending(oldCalendarMarkerStore),true,
   'legacy recovery markers must preserve previously accepted profile bytes');
 assert.equal(oldCalendarMarkerStore.getItem(backup.KEYS.profile),oldProfile,
   'a pre-v3-profile-rule value is preserved exactly, not rewritten or discarded');
+// Transaction IDs were introduced before the stricter profile calendar-day
+// check. An interrupted restore made in that release may therefore have an
+// owner ID *and* an old regex-shaped impossible date. Keeping that valid
+// historical recovery marker must not strand all six sections after upgrade.
+const ownedOldProfileMarkerStore=storage(second);
+for(const [key,value] of crashed.map)ownedOldProfileMarkerStore.map.set(key,value);
+const ownedOldCalendarMarker={...pending,before:{...pending.before,profile:oldProfile}};
+ownedOldProfileMarkerStore.setItem(backup.KEYS.profile,oldProfile);
+ownedOldProfileMarkerStore.setItem(backup.TRANSACTION_KEY,JSON.stringify(ownedOldCalendarMarker));
+assert.equal(backup.recoverPending(ownedOldProfileMarkerStore),true,
+  'an owner-bearing pre-calendar-validation marker must still recover after upgrade');
+assert.equal(ownedOldProfileMarkerStore.getItem(backup.KEYS.profile),oldProfile,
+  'owned legacy profile bytes must be kept unchanged during recovery');
+assert.equal(ownedOldProfileMarkerStore.getItem(backup.TRANSACTION_KEY),null,
+  'the successfully recovered owned historical marker must be removed');
+// The compatibility path is ONLY for dates that the earlier release accepted,
+// not a reason to trust malformed nutrition/weight measurements or arbitrary
+// nested objects in a damaged transaction marker.
+const invalidOwnedStore=storage(second);
+for(const [key,value] of crashed.map)invalidOwnedStore.map.set(key,value);
+const invalidOldProfile=JSON.stringify({...second.profile,weight:'-10',
+  measurements:[{date:'2026-02-30',height:'185',weight:'-10'}]});
+invalidOwnedStore.setItem(backup.TRANSACTION_KEY,JSON.stringify({...pending,
+  before:{...pending.before,profile:invalidOldProfile}}));
+const invalidOwnedBefore=bytes(invalidOwnedStore),invalidOwnedMarker=invalidOwnedStore.getItem(backup.TRANSACTION_KEY);
+assert.throws(()=>backup.recoverPending(invalidOwnedStore),/invalid|protect/i,
+  'owned historical marker compatibility must still reject invalid profile measurements');
+assert.deepEqual(bytes(invalidOwnedStore),invalidOwnedBefore,
+  'malformed old profile values must not overwrite valid live records');
+assert.equal(invalidOwnedStore.getItem(backup.TRANSACTION_KEY),invalidOwnedMarker,
+  'invalid owned markers must remain available for safe recovery investigation');
 // A different tab can start a restore *after* recoverPending's first check
 // but while this tab is collecting/validating six sections. Never overwrite
 // that tab's write-ahead marker, or its crash recovery becomes impossible.

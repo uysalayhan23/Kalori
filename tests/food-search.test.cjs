@@ -123,6 +123,41 @@ const familiarSources=[
 ];
 require('../usda-foods.js');
 const official=globalThis.KaloriUSDAFoods.foods;
+// Basic Turkish food names currently rank a high-calorie oil/paste/juice over
+// the source's actual ingredient (e.g. "zeytin" -> 900 kcal olive oil rather
+// than 116 kcal olives). Exact source names, kcal and source serving grams
+// should be the first sourced result without rewriting nutritional records.
+const basicIngredients=[
+  ['badem','usda-2707485','Almonds, NFS',598],
+  ['ceviz','usda-2707531','Walnuts, excluding honey roasted',730],
+  ['fındık','usda-2707502','Hazelnuts',628],
+  ['zeytin','usda-2710088','Olives, NFS',116],
+  ['domates','usda-2709719','Tomatoes, raw',20],
+  ['havuç','usda-2709660','Carrots, raw',44],
+  ['patates püresi','usda-2709492','Potato, mashed, NFS',114]
+];
+for(const [query,expectedId,name,kcal] of basicIngredients){
+  const result=api.search(official,query,1)[0];
+  assert.equal(result?.id,expectedId,'basic ingredient must not be substituted by oil, juice or prepared recipe: '+query);
+  assert.equal(result.name,name,'USDA original food name stays unchanged: '+query);
+  assert.equal(result.kcal,kcal,'never fabricate basic ingredient kcal: '+query);
+  assert.match(result.source,/^USDA FNDDS/,'real source provenance required: '+query);
+  assert.ok(result.portions.some(portion=>Number.isFinite(portion.grams)&&portion.grams>0),
+    'actual source gram portions must remain visible: '+query);
+  assert.ok(api.displayLabel(result).includes(result.name),
+    'localized search label must keep the original USDA name: '+query);
+}
+const personalAlmond={id:'user-almond',name:'Badem',source:'user',kcal:null,language:'tr'};
+assert.equal(api.search([personalAlmond,...official],'badem',1)[0],personalAlmond,
+  'a private exact food must not be buried by the USDA translation');
+assert.equal(api.search(official,'zeytin yağı',1)[0]?.name,'Olive oil',
+  'explicit olive oil must still find oil rather than whole olives');
+assert.equal(api.search(official,'ceviz yağı',1)[0]?.name,'Walnut oil',
+  'explicit walnut oil must remain distinct from whole walnuts');
+assert.equal(api.search(official,'badem yağı',1)[0]?.name,'Almond oil',
+  'explicit almond oil must remain distinct from whole almonds');
+assert.equal(api.search(official,'fındık yağı',1)[0]?.name,'Oil, hazelnut',
+  'explicit hazelnut oil must remain distinct from actual hazelnuts');
 // Ordinary bread queries must resolve to actual bread, not a sandwich with
 // different per-100g nutrition. Preserve source-specific types and portion
 // weights; plain "ekmek" must not assume the flour used was white or wheat.
