@@ -24,3 +24,15 @@ assert.equal(mandarin.name,'Tangerines, (mandarin oranges), raw');
 assert.equal(mandarin.kcal,53);
 assert.ok(mandarin.portions.some(p=>Number.isFinite(p.grams)&&p.grams>0));
 assert.ok(foodSearch.displayLabel(mandarin).includes(mandarin.name));
+
+// The actual FNDDS whole grapefruit is shipped offline. Turkish greyfurt
+// must find it without sending users to juice/grapefruit-flavoured recipes.
+const grapefruit=foodSearch.search(official,'greyfurt',1)[0];
+assert.equal(grapefruit?.id,'usda-2709165','Turkish greyfurt must find the original USDA whole grapefruit');
+assert.equal(grapefruit.name,'Grapefruit, raw');
+assert.equal(grapefruit.kcal,42);
+assert.ok(grapefruit.portions.some(p=>Number.isFinite(p.grams)&&p.grams>0));
+assert.equal(foodSearch.search(official,'1 adet greyfurt',1)[0]?.id,grapefruit.id,
+  'a Turkish count is not a new invented portion or food');
+assert.ok(foodSearch.displayLabel(grapefruit).includes(grapefruit.name),
+  'the original English source name must remain visible');

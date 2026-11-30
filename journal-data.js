@@ -16,7 +16,10 @@
       ids.add(e.id);
       for(const k of ['kcal','protein','fat','carbs'])if(e[k]!=null&&(typeof e[k]!=='number'||!Number.isFinite(e[k])||e[k]<0||e[k]>10000))return false;
     }
-    for(const [day,v] of Object.entries(data.water))if(!calendarDay(day)||typeof v!=='number'||!Number.isFinite(v)||v<0||v>1000)return false;
+    // Historical water values are counts of individual button presses.
+    // Fractions are malformed source history, not ml; never accept or round
+    // them into invented whole glasses during restore or Android migration.
+    for(const [day,v] of Object.entries(data.water))if(!calendarDay(day)||!Number.isSafeInteger(v)||v<0||v>1000)return false;
     // Legacy "water" values are glass counts of unknown size. New measured
     // servings stay separate; never silently convert historical glasses to ml.
     if(data.waterServings!==undefined){

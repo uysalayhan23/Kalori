@@ -46,7 +46,10 @@ MARKET_PATTERN = (
 # reverse a retailer, quantity or nutrient disclaimer without changing the
 # underlying string. Reject such source text; never rewrite or strip it into
 # a seemingly faithful OFF label. Normal Turkish/Arabic letters remain valid.
-SOURCE_LABEL_CONTROLS=re.compile(r'[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]')
+# LRM/RLM (U+200E/U+200F), Arabic Letter Mark (U+061C), and the
+# deprecated U+206A..U+206F marks also control bidi display without
+# appearing in printed product/store labels. Reject them as source evidence.
+SOURCE_LABEL_CONTROLS=re.compile(r'[\x00-\x1f\x7f-\x9f\u061c\u200e-\u200f\u202a-\u202e\u2066-\u206f]')
 
 def safe_source_label(value):
     return isinstance(value,str) and SOURCE_LABEL_CONTROLS.search(value) is None

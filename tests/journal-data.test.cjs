@@ -79,6 +79,18 @@ const badBackup={entries:[{...entry,kcal:-5}],water:{}};
 assert.equal(journal.valid(badBackup),false);
 assert.equal(journal.valid({entries:[entry,entry],water:{}}),false);
 assert.equal(journal.valid({entries:[entry],water:{[day]:1}}),true);
+// Older water numbers represent whole presses of the glass button, not ml.
+// A fractional count cannot be reconstructed as a truthful historical event;
+// never import it as a valid diary or silently round it to a whole glass.
+for(const fractionalCount of [0.5,1.25,999.5]){
+ const raw=JSON.stringify({entries:[],water:{[day]:fractionalCount}});
+ const original=storage(raw);
+ assert.equal(journal.valid(JSON.parse(raw)),false,
+  'fractional old glass count must be rejected without inventing a serving');
+ assert.throws(()=>journal.read(original),/journal invalid/i,
+  'corrupt original history must remain untouched for recovery');
+ assert.equal(original.snapshot(),raw,'validation must not rewrite a damaged historic glass count');
+}
 // Regex-only dates previously accepted impossible days. Once imported, those
 // records hide from real calendar navigation and corrupt v3 history semantics.
 for(const invalidDay of ['2026-02-30','2025-02-29','2026-04-31','2026-13-01','2026-00-15']){
@@ -150,6 +162,13 @@ const plansGood={'2026-11-30':{version:0,lines:[]}};
 const intact={...origins,'profile.html':{[profileKey]:JSON.stringify(profileGood)},
   'meal-builder.html':{[plansKey]:JSON.stringify(plansGood)}};
 const imported=journal.mergeLegacySnapshots(intact,{strict:true});
+const fractionalGlassOrigin={...origins,
+ 'index.html':{[journal.KEY]:JSON.stringify({entries:[],water:{[day]:0.5}})}};
+const fractionalGlassRaw=JSON.stringify(fractionalGlassOrigin);
+assert.throws(()=>journal.mergeLegacySnapshots(fractionalGlassOrigin,{strict:true}),/legacy journal invalid/i,
+ 'strict old-origin migration must not certify a fractional unknown-volume glass as a real event');
+assert.equal(JSON.stringify(fractionalGlassOrigin),fractionalGlassRaw,
+ 'rejecting fractional old water must retain all six original origin snapshots unchanged');
 assert.equal(imported[profileKey],JSON.stringify(profileGood),'valid older profile bytes must be preserved');
 assert.equal(imported[plansKey],JSON.stringify(plansGood),'valid older menu bytes must be preserved');
 assert.ok(fullBackup.validProfile(JSON.parse(imported[profileKey])));

@@ -52,6 +52,21 @@ class OFFTests(unittest.TestCase):
     def test_country_tags_with_spaces(self):
         row=self.valid();row["countries_tags"]="en:france, en:turkey"
         self.assertIsNotNone(row_to_product(row))
+    def test_unseen_bidi_direction_marks_cannot_be_published_as_source_labels(self):
+        # LRM/RLM and the Arabic Letter Mark are invisible direction controls,
+        # just like the previously rejected bidi overrides/isolates. A forged
+        # OFF source label could visually reorder product and retailer claims.
+        for mark in ("\u200e", "\u200f", "\u061c", "\u206a", "\u206f"):
+            for field in ("product_name_tr", "product_name", "brands", "stores",
+                          "quantity", "last_modified_datetime", "countries_tags"):
+                with self.subTest(mark=hex(ord(mark)),field=field):
+                    row=self.valid()
+                    if field=="countries_tags":
+                        row[field]="en:france"+mark+", en:turkey"
+                    else:
+                        row[field]=row.get(field,"")+mark
+                    self.assertIsNone(row_to_product(row),
+                                      "invisible bidi controls cannot become verified OFF source text")
     def test_not_marking_stores_verified(self):
         obj=row_to_product(self.valid())
         self.assertNotIn("Örnek mağaza",obj["name"])

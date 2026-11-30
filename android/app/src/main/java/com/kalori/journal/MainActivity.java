@@ -54,6 +54,7 @@ public class MainActivity extends Activity {
     private SharedPreferences migrationPrefs;
     private boolean migrationInProgress;
     private boolean legacyCaptureBusy;
+    private boolean legacyNavigationAllowed;
     private int legacyPageIndex;
     private boolean trustedSavedHistory(WebView browser){
         // Migration may have completed between saving and restoring Activity
@@ -207,6 +208,7 @@ public class MainActivity extends Activity {
                     return;
                 }
                 legacyPageIndex=LEGACY_PAGES.length;
+                legacyNavigationAllowed=false;
                 browser.getSettings().setAllowFileAccess(false);
                 browser.loadUrl(ASSET_ORIGIN+"index.html");
             }
@@ -324,6 +326,11 @@ public class MainActivity extends Activity {
             Toast.makeText(this,"Eski kayıtların aktarım durumu okunamadı. Veriler korunuyor; yeniden deneyin.",Toast.LENGTH_LONG).show();
             return;
         }
+        // Only the initial, unfinished capture needs these six file-origin
+        // pages. Android assets may still be special-cased when generic file
+        // access is off; navigation to the stale origin must be forbidden once
+        // the HTTPS diary is authoritative (or the capture is complete).
+        legacyNavigationAllowed=!migrationDone&&!captureDone;
         view = new WebView(this);
         view.getSettings().setJavaScriptEnabled(true);
         view.getSettings().setUserAgentString(WebSettings.getDefaultUserAgent(this)+" Kalori/0.3.0 (+https://github.com/uysalayhan23/Kalori)");
@@ -492,7 +499,9 @@ public class MainActivity extends Activity {
                     uri=request.getUrl();
                     target=uri.toString();
                     if(target.startsWith(ASSET_ORIGIN))return false;
-                    for(String page:LEGACY_PAGES)if((LEGACY_ORIGIN+page).equals(target))return false;
+                    if(legacyNavigationAllowed){
+                        for(String page:LEGACY_PAGES)if((LEGACY_ORIGIN+page).equals(target))return false;
+                    }
                     permittedExternal=request.isForMainFrame() && "https".equals(uri.getScheme());
                 }catch(RuntimeException error){
                     android.util.Log.e("Kalori","WebView navigation metadata unreadable",error);

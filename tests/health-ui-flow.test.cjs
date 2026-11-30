@@ -235,6 +235,35 @@ function screen(kind,options={}){
   assert.equal(s.browserPrinted.length,1,'a fresh PDF request remains available after verified restore completion');
 }
 {
+  // A printed browser PDF srcdoc remains attached for up to 60 seconds.
+  // Another tab's delete must retire the already-printed private HTML now,
+  // even after onload has cleared the pending-print cancellation callback.
+  for(const kind of ['bp','period']){
+    const s=screen(kind,{browserPrint:true});
+    if(kind==='bp'){
+      s.get('day').value='2026-11-30';s.get('time').value='08:40';
+      s.get('sys').value='120';s.get('dia').value='80';
+    }else{
+      s.get('start').value='2026-11-20';s.get('end').value='2026-11-24';
+    }
+    s.get('note').value='Silinen eski PDF özel notu';s.submit();
+    s.click('print');
+    const frame=s.frames[0];frame.onload();
+    assert.equal(s.browserPrinted.length,1,'the browser has already received a valid report');
+    assert.notEqual(frame.removed,true,'fixture retains printed HTML pending delayed cleanup');
+    s.window.dispatch('storage',{key:'unrelated-preference'});
+    assert.notEqual(frame.removed,true,'unrelated preference changes must not prematurely retire a valid print');
+    s.click('print');
+    const laterFrame=s.frames[1];laterFrame.onload();
+    assert.equal(s.browserPrinted.length,2,'a second explicit user print remains possible');
+    s.storage.removeItem(api.KEYS[kind]);
+    s.window.dispatch('storage',{key:api.KEYS[kind]});
+    assert.equal(frame.removed,true,kind+' deletion must immediately remove the printed private srcdoc');
+    assert.equal(laterFrame.removed,true,kind+' deletion must also retire additional completed report copies');
+    assert.equal(s.storage.getItem(api.KEYS[kind]),null,'PDF cleanup cannot rewrite personal records');
+  }
+}
+{
   // A combined restore can start after PDF HTML was created, but before the
   // browser fires iframe.onload and opens its print dialog.
   const s=screen('period',{browserPrint:true});

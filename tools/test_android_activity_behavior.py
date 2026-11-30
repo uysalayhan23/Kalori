@@ -475,6 +475,30 @@ public final class ActivityBehaviorHarness {
    check(WebView.lastWebViewClient.shouldOverrideUrlLoading(null,externalRequest) &&
      blockedExternal.externalLaunches==2,
      "a later permitted external link should remain retryable");
+   // Once old file-origin records have migrated, an in-page link to an
+   // android_asset URL must not reopen the obsolete, separately stored diary.
+   // Android's special android_asset path may bypass general file-access
+   // restrictions, so the navigation decision itself must reject it.
+   WebResourceRequest oldOriginRequest=new WebResourceRequest(){
+     public Uri getUrl(){return new Uri(){
+       @Override public String getScheme(){return "file";}
+       @Override public String toString(){return "file:///android_asset/foods.html";}
+     };}
+     public boolean isForMainFrame(){return true;}
+   };
+   check(WebView.lastWebViewClient.shouldOverrideUrlLoading(null,oldOriginRequest),
+     "completed HTTPS migration must block navigation back to the obsolete file origin");
+   CheckActivity capturedOldOrigin=new CheckActivity();
+   capturedOldOrigin.startupPrefs=new MigrationPrefs();
+   capturedOldOrigin.startupPrefs.captureComplete=true;
+   capturedOldOrigin.onCreate(null);
+   check(WebView.lastWebViewClient.shouldOverrideUrlLoading(null,oldOriginRequest),
+     "durably captured legacy pages must remain blocked while HTTPS restore is still pending");
+   CheckActivity capturingOldOrigin=new CheckActivity();
+   capturingOldOrigin.startupPrefs=new MigrationPrefs();
+   capturingOldOrigin.onCreate(null);
+   check(!WebView.lastWebViewClient.shouldOverrideUrlLoading(null,oldOriginRequest),
+     "unfinished migration must still allow its six explicitly supported file-origin pages");
    // A WebView navigation callback can race a renderer teardown or receive
    // an unreadable parcel. Broken request/URI metadata must not crash the
    // Android Activity or navigate away from the trusted private origin.

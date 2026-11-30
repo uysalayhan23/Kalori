@@ -37,6 +37,7 @@
     'Almonds, NFS':'Badem (türü belirtilmemiş)',
     'Strawberries, raw':'Çiğ çilek',
     'Tangerines, (mandarin oranges), raw':'Çiğ mandalina',
+    'Grapefruit, raw':'Çiğ greyfurt',
     'Fish, salmon, NFS':'Somon (hazırlama türü belirtilmemiş)',
     'Grapes, raw':'Çiğ üzüm',
     'Eggplant, raw':'Çiğ patlıcan',
@@ -266,6 +267,9 @@
     // Exact shipped SR Legacy citrus fruit, not an orange drink or invented
     // Turkish recipe. Preserve source energy and measured portions.
     mandalina:'tangerines mandarin oranges raw',
+    // The existing generic FNDDS raw grapefruit is a whole fruit, distinct
+    // from its juice or unspecified regional pink/white SR Legacy variants.
+    greyfurt:'grapefruit raw',
     kiraz:'cherries raw',visne:'cherries sour red raw',
     'kuru kiraz':'cherries dried',
     'hindistan cevizi':'coconut fresh',

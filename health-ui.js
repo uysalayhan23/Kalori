@@ -17,6 +17,7 @@
   };
   let data={records:[]},editing='',editBaseline,blocked=false,page=0;
   let browserPrintPending=false,cancelPendingBrowserPrint=null;
+  const printedBrowserFrames=new Set();
   const perPage=6;
   const feedback=(message,error=false)=>{status.textContent=message;status.className=error?'kh-error':'kh-success';};
   const restorePending=()=>{
@@ -289,7 +290,11 @@
         }
         frame.contentWindow.focus();frame.contentWindow.print();
       }catch(error){feedback('Yazdırma ekranı açılamadı. Kayıtlar korunuyor.',true);frame.remove();return;}
-      setTimeout(()=>frame.remove(),60000);
+      // Some browsers keep the iframe alive while their print dialog is
+      // preparing. Track each completed report so a later cross-tab erase or
+      // v3 restore can retire *all* previously printed private HTML at once.
+      printedBrowserFrames.add(frame);
+      setTimeout(()=>{printedBrowserFrames.delete(frame);frame.remove();},60000);
     };
     browserPrintPending=true;
     try{
@@ -314,6 +319,11 @@
     if(event.key===null)reset();
     if(event.key===null||event.key===api.KEYS[kind]||event.key==='kalori_restore_pending_v1'){
       const printCancelled=cancelPendingBrowserPrint?.()===true;
+      // A print dialog may already have opened, leaving a now-obsolete
+      // srcdoc attached for up to 60 seconds. Clear it immediately when the
+      // underlying private history is replaced, deleted, or being restored.
+      for(const frame of printedBrowserFrames)frame.remove();
+      printedBrowserFrames.clear();
       reload();
       if(editing){
         const current=data.records.find(row=>row.id===editing);
