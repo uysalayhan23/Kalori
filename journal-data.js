@@ -91,12 +91,25 @@
   }
   // Android 0.1.0 used file:// pages. Those pages may each have different storage
   // origins. Merge valid copies without overwriting new-origin records.
-  function mergeLegacySnapshots(snapshots){
-    if(!snapshots||typeof snapshots!=='object'||Array.isArray(snapshots))return {};
+  function mergeLegacySnapshots(snapshots,options){
+    const strict=options?.strict===true;
+    if(!snapshots||typeof snapshots!=='object'||Array.isArray(snapshots)){
+      if(strict)throw Error('Legacy capture invalid');
+      return {};
+    }
     const pages=['index.html','meal-builder.html','foods.html','history.html','profile.html','barcode.html'];
+    if(strict&&pages.some(page=>!Object.prototype.hasOwnProperty.call(snapshots,page)||
+      !snapshots[page]||typeof snapshots[page]!=='object'||Array.isArray(snapshots[page])))
+      throw Error('Legacy capture incomplete');
     const originals=pages.map(page=>snapshots[page]).filter(page=>page&&typeof page==='object'&&!Array.isArray(page));
     const parsed=(source,key)=>{
-      try{return typeof source[key]==='string'?JSON.parse(source[key]):null}catch{return null}
+      if(!Object.prototype.hasOwnProperty.call(source,key))return null;
+      try{
+        if(typeof source[key]!=='string')throw Error('Legacy value not text');
+        const data=JSON.parse(source[key]);
+        if(strict&&data===null)throw Error('Legacy value null');
+        return data;
+      }catch(error){if(strict)throw Error('Legacy '+key+' unreadable');return null}
     };
     const merged={};
     let foundJournal=false;
@@ -106,7 +119,8 @@
     let migrationSuffix=0;
     for(const source of originals){
       const data=parsed(source,KEY);
-      if(!valid(data))continue;
+      if(data===null)continue;
+      if(!valid(data)){if(strict)throw Error('Legacy journal invalid');continue;}
       foundJournal=true;
       for(const entry of data.entries){
         // Identical page-origin snapshots are duplicates. Distinct edits may
@@ -116,7 +130,8 @@
         // JSON snapshots. Compare normalized top-level record fields.
         const revision=JSON.stringify(Object.keys(entry).sort().map(key=>[key,entry[key]]));
         const known=legacyRevisions.get(entry.id);
-        if(known?.has(revision)||journal.entries.length>=100000)continue;
+        if(known?.has(revision))continue;
+        if(journal.entries.length>=100000){if(strict)throw Error('Legacy journal too large');continue;}
         if(known)known.add(revision);
         else legacyRevisions.set(entry.id,new Set([revision]));
         let stored=entry;
@@ -142,14 +157,27 @@
         }
       }
     }
-    if(foundJournal&&valid(journal))merged[KEY]=JSON.stringify(journal);
+    if(foundJournal){
+      if(!valid(journal)){if(strict)throw Error('Merged legacy journal invalid');}
+      else merged[KEY]=JSON.stringify(journal);
+    }
     const foods=[];const foodIds=new Set(),foodRevisions=new Map();let foundFoods=false,foodMigrationSuffix=0;
     for(const source of [snapshots['foods.html'],snapshots['meal-builder.html'],...originals].filter(Boolean)){
       const data=parsed(source,'kalori_food_library_v1');
-      if(!Array.isArray(data))continue;
+      if(data===null)continue;
+      if(!Array.isArray(data)){if(strict)throw Error('Legacy foods invalid');continue;}
       foundFoods=true;
       for(const item of data){
-        if(!item||typeof item.id!=='string'||typeof item.name!=='string'||!Number.isFinite(item.kcal)||foods.length>=20000)continue;
+        if(!item||typeof item.id!=='string'||typeof item.name!=='string'||!Number.isFinite(item.kcal)){
+          if(strict)throw Error('Legacy food item invalid');
+          continue;
+        }
+        // The Android entry page has already loaded the v3 validator. Reuse
+        // its exact constraints; otherwise migration may succeed but the next
+        // complete personal backup would fail on an imported food.
+        if(strict&&(typeof root.KaloriFullBackup?.validFoods!=='function'||
+          !root.KaloriFullBackup.validFoods([item])))throw Error('Legacy food incompatible with v3');
+        if(foods.length>=20000){if(strict)throw Error('Legacy food library too large');continue;}
         const revision=JSON.stringify(Object.keys(item).sort().map(key=>[key,item[key]]));
         const known=foodRevisions.get(item.id);
         if(known?.has(revision))continue;
@@ -168,14 +196,27 @@
       }
     }
     if(foundFoods)merged.kalori_food_library_v1=JSON.stringify(foods);
+    // Preferred profile/menu copies are selected below. In strict Android
+    // migration, still inspect every other copy: a corrupt later page must
+    // never disappear just because an earlier page looked readable.
+    if(strict)for(const source of originals){
+      for(const key of ['kalori_profile_v1','kalori_daily_plans_v1']){
+        const value=parsed(source,key);
+        if(value!==null&&(!value||typeof value!=='object'||Array.isArray(value)))
+          throw Error('Legacy '+key+' invalid');
+      }
+    }
     for(const key of ['kalori_profile_v1','kalori_daily_plans_v1']){
       const preferred=key==='kalori_profile_v1'?snapshots['profile.html']:snapshots['meal-builder.html'];
       const copies=[preferred,...originals].filter(Boolean);
       for(const source of copies){
         const value=parsed(source,key);
-        if(value&&typeof value==='object'&&!Array.isArray(value)){
-          merged[key]=JSON.stringify(value);break;
+        if(value===null)continue;
+        if(!value||typeof value!=='object'||Array.isArray(value)){
+          if(strict)throw Error('Legacy '+key+' invalid');
+          continue;
         }
+        merged[key]=JSON.stringify(value);break;
       }
     }
     return merged;

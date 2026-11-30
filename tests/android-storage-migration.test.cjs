@@ -134,5 +134,49 @@ const longFoodCopies=journal.mergeLegacySnapshots({
 });
 assert.ok(backup.validFoods(JSON.parse(longFoodCopies.kalori_food_library_v1)),
   'revisions of 200-character food IDs must remain importable into v3 backup');
+// Android may mark LEGACY_DONE only if every captured page and every present
+// legacy key was handled. Normal non-strict merges remain compatible with
+// pre-existing callers that inspect incomplete snapshots.
+const pages=['index.html','meal-builder.html','foods.html','history.html','profile.html','barcode.html'];
+const fullCapture=Object.fromEntries(pages.map(name=>[name,{}]));
+assert.deepEqual(journal.mergeLegacySnapshots(fullCapture,{strict:true}),{},
+  'six genuinely empty legacy origins are a valid complete Android capture');
+fullCapture['index.html']={[journal.KEY]:JSON.stringify({entries:[oldEntry],water:{}})};
+fullCapture['foods.html']={kalori_food_library_v1:JSON.stringify([homeFood])};
+assert.deepEqual(journal.mergeLegacySnapshots(fullCapture,{strict:true}),journal.mergeLegacySnapshots(fullCapture),
+  'complete valid legacy capture must migrate without changing stored source content');
+assert.throws(()=>journal.mergeLegacySnapshots({'index.html':fullCapture['index.html']},{strict:true}),
+  'an incomplete captured set must not be certified as fully migrated');
+const malformedJournal={...fullCapture,'index.html':{[journal.KEY]:'{bad-json'}};
+assert.equal(journal.mergeLegacySnapshots(malformedJournal)[journal.KEY],undefined,'previous lenient behavior silently skipped a corrupt journal');
+assert.throws(()=>journal.mergeLegacySnapshots(malformedJournal,{strict:true}),
+  'a corrupt legacy journal must block Android completion instead of being silently discarded');
+const invalidJournal={...fullCapture,'index.html':{[journal.KEY]:JSON.stringify({entries:[{...oldEntry,kcal:-1}],water:{}})}};
+assert.throws(()=>journal.mergeLegacySnapshots(invalidJournal,{strict:true}),
+  'semantically invalid journal entries must block an incomplete migration');
+const invalidFoods={...fullCapture,'foods.html':{kalori_food_library_v1:JSON.stringify([homeFood,{id:'damaged-food',name:'Bozuk besin',kcal:null}])}};
+assert.throws(()=>journal.mergeLegacySnapshots(invalidFoods,{strict:true}),
+  'invalid personal foods must not be dropped while claiming migration success');
+const unsafeFoodNutrition={...fullCapture,'foods.html':{kalori_food_library_v1:JSON.stringify([{...homeFood,kcal:1500}])}};
+assert.throws(()=>journal.mergeLegacySnapshots(unsafeFoodNutrition,{strict:true}),
+  'Android import must enforce the same calorie bounds as the v3 backup schema');
+const unsafeFoodNotes={...fullCapture,'foods.html':{kalori_food_library_v1:JSON.stringify([{...homeFood,notes:42}])}};
+assert.throws(()=>journal.mergeLegacySnapshots(unsafeFoodNotes,{strict:true}),
+  'malformed personal annotations must be detected before Android marks migration done');
+const invalidProfile={...fullCapture,'profile.html':{kalori_profile_v1:'{bad-json'}};
+assert.throws(()=>journal.mergeLegacySnapshots(invalidProfile,{strict:true}),
+  'malformed personal profile must prevent false Android migration completion');
+const hiddenInvalidProfile={...fullCapture,
+  'profile.html':{kalori_profile_v1:JSON.stringify({nickname:'Ayhan',measurements:[]})},
+  'history.html':{kalori_profile_v1:'{broken-secondary-copy'}};
+assert.throws(()=>journal.mergeLegacySnapshots(hiddenInvalidProfile,{strict:true}),
+  'a later corrupted profile copy must not be silently bypassed after selecting the preferred profile');
+const hiddenInvalidPlan={...fullCapture,
+  'meal-builder.html':{kalori_daily_plans_v1:JSON.stringify({})},
+  'history.html':{kalori_daily_plans_v1:'{broken-secondary-copy'}};
+assert.throws(()=>journal.mergeLegacySnapshots(hiddenInvalidPlan,{strict:true}),
+  'a later damaged menu plan must be diagnosed even when an earlier usable copy exists');
+assert.match(java,/KaloriJournal\.mergeLegacySnapshots\(copies,\{strict:true\}\)/,
+  'Android must invoke the fail-closed strict legacy import rather than the lenient helper');
 assert.deepEqual(journal.mergeLegacySnapshots({}),{});
 console.log('PASS: HTTPS asset origin, legacy key migration and non-overwriting local storage guards.');
