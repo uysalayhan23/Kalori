@@ -81,6 +81,7 @@
     'sade soda':'carbonated club soda','sise su':'water bottled',gazoz:'soft drink',
     kola:'soft drink cola','sise kola':'soft drink cola',
     'patates kizartmasi':'potato french fries','elma suyu':'apple juice',
+    'uzum suyu':'grape juice','nar suyu':'pomegranate juice',
     'mercimek corbasi':'soup lentil',
     'turk kahvesi':'coffee turkish','filtre kahve':'coffee brewed',
     cay:'tea hot leaf black',limonata:'lemonade fruit juice drink',
@@ -98,8 +99,14 @@
   function foodQuery(value){
     // Preserve decimal/fraction quantities as one token before normalizing
     // punctuation; otherwise "1,5 litre" becomes the two numbers "1 5".
-    const prepared=String(value??'').toLocaleLowerCase('tr').normalize('NFD')
-      .replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i')
+    const raw=String(value??'').toLocaleLowerCase('tr').normalize('NFD')
+      .replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
+    // Mark each percentage occurrence BEFORE normalizing punctuation. Two
+    // equal numbers can play different roles in "2 bardak %2 süt": the first
+    // is an amount, while the second qualifies the source food's fat content.
+    const prepared=raw
+      .replace(/(?:%(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)%)/g,(_,before,after)=>
+        ' kaloripct'+(before||after).replace(/[.,]/g,'p')+' ')
       .replace(/\b(\d+(?:[.,]\d+)?)(ml|litre|lt|kg|gram|gr|g|cc|l)\b/g,'$1 $2')
       .replace(/\b(\d+)[.,/](\d+)\b/g,'$1$2');
     const words=normalize(prepared).split(' ').filter(Boolean),keep=words.map(()=>true);
@@ -107,6 +114,7 @@
     const sizes=new Set(['buyuk','kucuk','orta','ince','kalin']);
     const counts=new Set(['bir','iki','uc','dort','bes','alti','yedi','sekiz','dokuz','on','yarim','ceyrek']);
     for(let i=0;i<words.length;i++){
+      if(/^kaloripct\d+(?:p\d+)?$/.test(words[i]))continue;
       if(!(counts.has(words[i])||/^\d+$/.test(words[i])))continue;
       let next=i+1;
       if((words[i]==='yarim'||words[i]==='ceyrek')&&!units.has(words[next])&&!['su','cay','yemek','tatli'].includes(words[next]))continue;
@@ -119,7 +127,8 @@
         keep[next]=false;keep[next+1]=false;next+=2;
       }else if(units.has(words[next]))keep[next]=false;
     }
-    const result=words.filter((_,i)=>keep[i]).join(' ');
+    const result=words.filter((_,i)=>keep[i]).map(word=>
+      word.replace(/^kaloripct(\d+)(?:p(\d+))?$/,(_,whole,fraction)=>whole+(fraction?' '+fraction:''))).join(' ');
     return result||words.join(' ');
   }
   function correctedAlias(word){
@@ -145,18 +154,30 @@
   }
   function indexed(food){
     let found=cache.get(food);
-    if(!found){const title=normalize(food.name),full=normalize(label(food));found={title,full,tokens:full.split(' ')};cache.set(food,found);}
+    if(!found){
+      const title=normalize(food.name),full=normalize(label(food));
+      const percents=[...String(food.name).matchAll(/(?:%(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)%)/g)]
+        .map(match=>Number((match[1]||match[2]).replace(',','.')));
+      found={title,full,tokens:full.split(' '),percents};cache.set(food,found);
+    }
     return found;
   }
   function search(foods,query,limit=30){
     const q=foodQuery(query),words=q.split(' ').filter(Boolean);
     if(!words.length)return foods.slice(0,Math.max(0,limit));
+    const queryPercents=[...String(query).matchAll(/(?:%(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)%)/g)]
+      .map(match=>Number((match[1]||match[2]).replace(',','.')));
+    const percentQuery=queryPercents.length>0;
     const ranking=[],seen=new Set();
     function collect(tokens,penalty,strict=[]){
       const phrase=tokens.join(' ');
       for(const food of foods){
         if(seen.has(food))continue;
-        const {title,full,tokens:terms}=indexed(food),barcode=String(food.barcode||'');
+        const {title,full,tokens:terms,percents}=indexed(food),barcode=String(food.barcode||'');
+        // Percentages identify a different composition, not a prefix token:
+        // 3% milk must not match 3.7% or 3.25% milk. This check uses only
+        // percentages explicitly present in the unmodified source name.
+        if(percentQuery&&!queryPercents.every(value=>percents.includes(value)))continue;
         // "Salata" is a dish, not salatalık (cucumber) or salad dressing (sos).
         // A generic dressing can differ dramatically in calories from a salad.
         if(q==='salata'&&(title==='salatalik'||title.startsWith('salad dressing')))continue;
@@ -175,13 +196,28 @@
           (tokens[0]==='soda'&&title==='beverages carbonated club soda'))||
           (tokens.length===2&&tokens[0]==='ice'&&tokens[1]==='cream'&&title==='ice cream nfs')||
           (tokens.length===2&&tokens[0]==='soft'&&tokens[1]==='drink'&&title==='soft drink nfs');
+        // A percentage is a compositional qualifier ("2% milk"), not a
+        // serving count. Prefer the ingredient itself over recipes merely
+        // *made with* that ingredient at the stated percentage.
+        const percentIngredient=percentQuery&&tokens.length===2&&(
+          (/^\d+$/.test(tokens[0])&&terms[0]===tokens[1]&&terms.includes(tokens[0]))||
+          (/^\d+$/.test(tokens[1])&&terms[0]===tokens[0]&&terms.includes(tokens[1])));
         const score=(title===phrase?0:title.startsWith(phrase)?1:full.includes(phrase)?2:3)+penalty+(exactTerms?0:2)-(basic?1:0);
-        ranking.push({food,score});seen.add(food);
+        ranking.push({food,score,percentIngredient});seen.add(food);
       }
     }
     collect(words,0);
-    if(phraseAliases[q]){
-      const translated=phraseAliases[q].split(' ');
+    // Preserve source-qualified Turkish multiword aliases, e.g. "100%
+    // portakal suyu" -> "orange juice 100". Require the exact percentage
+    // token in the source; a 100% query must not return an ordinary juice.
+    const percentPrefix=percentQuery&&/^\d+$/.test(words[0])?words[0]:'';
+    const percentSuffix=percentQuery&&/^\d+$/.test(words[words.length-1])?words[words.length-1]:'';
+    const prefixKey=percentPrefix?words.slice(1).join(' '):'';
+    const suffixKey=percentSuffix?words.slice(0,-1).join(' '):'';
+    const phraseKey=phraseAliases[prefixKey]?prefixKey:phraseAliases[suffixKey]?suffixKey:q;
+    if(phraseAliases[phraseKey]){
+      const translated=phraseAliases[phraseKey].split(' ');
+      if(phraseKey!==q)translated.push(phraseKey===prefixKey?percentPrefix:percentSuffix);
       collect(translated,2,translated.map(()=>true));
     }
     for(const row of expansions(words))collect(row.tokens,2,row.strict);
@@ -193,7 +229,22 @@
       }
       for(const row of expansions(words,true))collect(row.tokens,12,row.strict);
     }
-    ranking.sort((a,b)=>a.score-b.score||((a.food.language==='en'&&b.food.language==='en')?a.food.name.length-b.food.name.length:0)||a.food.name.localeCompare(b.food.name,'tr'));
+    ranking.sort((a,b)=>{
+      // Direct exact/prefix matches still win. For a percentage-qualified
+      // ingredient, rank that ingredient before a dish that happens to
+      // contain it; among equivalent sourced ingredients, show the simplest
+      // description before fortified and prepared variants.
+      if(percentQuery){
+        const group=row=>row.score<=1?0:row.percentIngredient?1:2;
+        const byGroup=group(a)-group(b);
+        if(byGroup)return byGroup;
+        if(a.percentIngredient&&b.percentIngredient){
+          const byLength=a.food.name.length-b.food.name.length;
+          if(byLength)return byLength;
+        }
+      }
+      return a.score-b.score||((a.food.language==='en'&&b.food.language==='en')?a.food.name.length-b.food.name.length:0)||a.food.name.localeCompare(b.food.name,'tr');
+    });
     return ranking.slice(0,Math.max(0,limit)).map(({food})=>food);
   }
   const api=Object.freeze({normalize,label,displayLabel,displayJournalEntry,foodQuery,search});

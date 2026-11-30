@@ -35,6 +35,10 @@ const capture=java.match(/private void readLegacyStorage\(WebView browser\)\{[\s
 assert.ok(capture,'legacy capture script must be present');
 assert.match(java,/capturedPage!=legacyPageIndex \|\| !expectedUrl\.equals\(browser\.getUrl\(\)\)/,
   'delayed legacy capture must abort if the WebView navigated before the callback');
+assert.match(java,/final String restoreUrl=browser\.getUrl\(\)/,
+  'Android restoration must pin its starting HTTPS page before the asynchronous callback');
+assert.match(java,/if\(!restoreUrl\.equals\(browser\.getUrl\(\)\)\)/,
+  'delayed successful restore may not mark legacy migration complete after back/navigation');
 const parts=[...capture[1].matchAll(/"((?:\\.|[^"\\])*)"/g)];
 assert.ok(parts.length>=2,'legacy capture script must include complete expression');
 const capturedScript=parts.map(part=>JSON.parse('"'+part[1]+'"')).join('');

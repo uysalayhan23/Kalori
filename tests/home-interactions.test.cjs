@@ -12,7 +12,7 @@ assert.ok(scripts.length>=1);
 const main=scripts.find(s=>s.includes('KaloriJournal.read(localStorage)'));
 assert.ok(main,'main script not found');
 class El{
- constructor(){this.value='';this.textContent='';this.children=[];this.events={};this.files=[];this.style={};this.attributes={};}
+ constructor(){this.value='';this.textContent='';this.children=[];this.events={};this.files=[];this.style={};this.attributes={};this.focused=false;}
  addEventListener(k,fn){this.events[k]=fn}
  click(){if(this.events.click)return this.events.click({preventDefault(){}})}
  submit(){if(this.events.submit)return this.events.submit({preventDefault(){}})}
@@ -20,6 +20,7 @@ class El{
  append(...x){this.children.push(...x)}
  get childNodes(){return this.children}
  setAttribute(name,value){this.attributes[name]=value}
+ focus(){this.focused=true}
  reset(){}
 }
 async function scenario(failWrite=false,initial=null,restoreFile=null,confirmResult=true){
@@ -74,6 +75,7 @@ async function scenario(failWrite=false,initial=null,restoreFile=null,confirmRes
  s.get('entries').children[0].children[1].click();
  assert.equal(s.get('count').textContent,1,'failed deletion must preserve UI');
  assert.equal(s.backing.get(journal.KEY),snapshot,'failed deletion must preserve disk');
+ assert.equal(s.get('entries').focused,false,'failed deletion must leave focus on the active control');
  s.store.setItem=(k,v)=>s.backing.set(k,v);
  s.get('waterAdd').click();assert.equal(s.get('water').textContent,'250 ml');
  assert.deepEqual(journal.read(s.store).waterServings['2026-10-12'],[250]);
@@ -108,9 +110,12 @@ async function scenario(failWrite=false,initial=null,restoreFile=null,confirmRes
  s.get('entries').children[0].children[1].click();
  assert.equal(s.get('count').textContent,0,'successful deletion reflected');
  assert.equal(journal.read(s.store).entries.length,0,'successful deletion persisted');
+ assert.equal(s.get('entries').focused,true,
+   'deleting a focused meal must return keyboard/screen-reader focus to the named journal list');
  const canceled=await scenario(false,{entries:[{id:'protected',day:'2026-10-12',food:'Korunan öğün'}],water:{}},null,false);
  canceled.get('entries').children[0].children[1].click();
  assert.equal(journal.read(canceled.store).entries.length,2,'canceled delete preserves entries including new meal');
+ assert.equal(canceled.get('entries').focused,false,'canceled deletion must not move keyboard focus');
  const blocked=await scenario(true);
  assert.equal(blocked.get('count').textContent,0,'failed meal save must preserve UI');
  assert.equal(blocked.backing.has(journal.KEY),false,'failed meal save must not write');

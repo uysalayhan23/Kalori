@@ -130,6 +130,8 @@ public class MainActivity extends Activity {
     }
     private void restoreLegacyStorage(WebView browser){
         if(migrationInProgress || migrationPrefs.getBoolean(LEGACY_DONE,false))return;
+        final String restoreUrl=browser.getUrl();
+        if(restoreUrl==null || !restoreUrl.startsWith(ASSET_ORIGIN))return;
         migrationInProgress=true;
         final String payload=migrationPrefs.getString(LEGACY_PENDING,"{}");
         final String quoted=JSONObject.quote(payload);
@@ -148,6 +150,13 @@ public class MainActivity extends Activity {
         browser.evaluateJavascript(script,result->{
             if(browser!=view)return;
             migrationInProgress=false;
+            // Back/navigation can move the WebView while the asynchronous
+            // HTTPS restore script is running. Its old success reply must
+            // not certify another page as migrated or reload a legacy URL.
+            if(!restoreUrl.equals(browser.getUrl())){
+                Toast.makeText(this,"Aktarım sırasında sayfa değişti. Eski veriler korunuyor; uygulamayı yeniden açıp tekrar deneyin.",Toast.LENGTH_LONG).show();
+                return;
+            }
             if("true".equals(result)){
                 if(!commitMigrationFlag(LEGACY_DONE)){
                     Toast.makeText(this,"Aktarımın tamamlandığı kaydedilemedi. Eski veriler korunuyor; yeniden deneyin.",Toast.LENGTH_LONG).show();

@@ -286,5 +286,27 @@ function open(name,query='',extra={}){
  stalePlans.get('refresh').click();
  assert.equal(backing.get('kalori_daily_plans_v1'),latestPlans,'stale menu must not discard another tab\'s newer plan');
  assert.match(stalePlans.get('planStatus').textContent,/değişti|yenile/);
+ // In the meal builder, another tab can save a new meal after the first
+ // journal read but before this screen writes its assembled group. Do not
+ // replace that new entry with a stale journal snapshot.
+ const previousJournal=backing.get(journal.KEY);
+ const externalJournal=journal.add(journal.read(storage),{
+  id:'concurrent-outside-meal',day:date,food:'Başka sekmenin yemeği',kcal:75
+ });
+ const externalRaw=JSON.stringify(externalJournal);
+ let injectedJournal=false;
+ const raceMealStorage={
+  getItem(key){const raw=backing.get(key)??null;if(key===journal.KEY&&!injectedJournal){injectedJournal=true;backing.set(key,externalRaw);}return raw;},
+  setItem:(key,value)=>backing.set(key,value),removeItem:key=>backing.delete(key)
+ };
+ const raceMealBuilder=open('meal-builder.html','',{storage:raceMealStorage});
+ raceMealBuilder.get('day').value=date;raceMealBuilder.get('time').value='17:00';
+ raceMealBuilder.get('food').value=food.id;raceMealBuilder.get('grams').value='100';raceMealBuilder.get('add').click();
+ raceMealBuilder.get('save').click();
+ assert.equal(backing.get(journal.KEY),externalRaw,'meal save cannot overwrite another tab\'s newer journal during read/write');
+ assert.equal(raceMealBuilder.get('items').children.length,1,'failed concurrent save retains user\'s pending meal for retry');
+ assert.match(raceMealBuilder.get('message').textContent,/değişti|yeniden|yenile/i,
+  'concurrent meal save needs an understandable retry message');
+ backing.set(journal.KEY,previousJournal);
  console.log('PASS: meal-builder selection/grams/save/quota, home delete, history reload, JSON restore, shared storage.');
 })().catch(e=>{console.error(e);process.exitCode=1});

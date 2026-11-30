@@ -63,12 +63,14 @@ public final class ActivityBehaviorHarness {
  }
  static class ProbeWebView extends WebView {
    int navigations=0,reloads=0,clears=0;
-   String lastUrl,divertDuringCapture;
+   String lastUrl,divertDuringCapture,divertDuringRestore;
    Runnable beforeCaptureCallback;
    ProbeWebView(android.app.Activity a){super(a);}
    @Override public void evaluateJavascript(String script,ValueCallback<String> callback){
      if(divertDuringCapture!=null && script.contains("JSON.stringify(data)"))
        lastUrl=divertDuringCapture; // Main-frame navigation races the delayed JS callback.
+     if(divertDuringRestore!=null && script.contains("KaloriJournal.mergeLegacySnapshots"))
+       lastUrl=divertDuringRestore; // Back/navigation races successful HTTPS restore.
      if(beforeCaptureCallback!=null && script.contains("JSON.stringify(data)"))beforeCaptureCallback.run();
      callback.onReceiveValue(script.contains("JSON.stringify(data)")?"\"{}\"":"true");
    }
@@ -216,19 +218,36 @@ public final class ActivityBehaviorHarness {
      "exception during capture-complete commit must fail closed without crashing");
    MigrationPrefs doneFailed=new MigrationPrefs();doneFailed.failKey="complete";
    CheckActivity doneActivity=migrationActivity(doneFailed,web);
+   web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
    runMigration(doneActivity,"restoreLegacyStorage",web[0]);
    check(web[0].reloads==0 && web[0].clears==0 && !doneFailed.migrationComplete && !doneFailed.durableMigrationComplete,
      "failed durable migration completion must not reload or certify restored data");
    MigrationPrefs doneThrown=new MigrationPrefs();doneThrown.failKey="complete";doneThrown.throwCommit=true;
    CheckActivity thrownDoneActivity=migrationActivity(doneThrown,web);
+   web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
    runMigration(thrownDoneActivity,"restoreLegacyStorage",web[0]);
    check(web[0].reloads==0 && !doneThrown.migrationComplete,
      "exception during final completion commit must fail closed without crashing");
    MigrationPrefs doneSaved=new MigrationPrefs();
    CheckActivity completeActivity=migrationActivity(doneSaved,web);
+   web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
    runMigration(completeActivity,"restoreLegacyStorage",web[0]);
    check(doneSaved.commits==1 && doneSaved.migrationComplete && web[0].reloads==1 && web[0].clears==1,
      "successful durable completion may reload and clear legacy navigation");
+   MigrationPrefs restoreMoved=new MigrationPrefs();
+   CheckActivity movedActivity=migrationActivity(restoreMoved,web);
+   web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
+   web[0].divertDuringRestore="file:///android_asset/history.html";
+   runMigration(movedActivity,"restoreLegacyStorage",web[0]);
+   check(!restoreMoved.migrationComplete && restoreMoved.commits==0 && web[0].reloads==0 && web[0].clears==0,
+     "delayed successful restore response after navigation must not certify legacy migration or reload old origin");
+   check(!((Boolean)get(movedActivity,"migrationInProgress")),
+     "discarded navigation-raced restore callback must release the migration retry guard");
+   MigrationPrefs wrongOrigin=new MigrationPrefs();
+   CheckActivity wrongActivity=migrationActivity(wrongOrigin,web);
+   runMigration(wrongActivity,"restoreLegacyStorage",web[0]);
+   check(wrongOrigin.commits==0 && web[0].reloads==0 && !wrongOrigin.migrationComplete,
+     "a legacy file-origin page must never be allowed to report HTTPS migration completion");
    System.out.println("PASS: picker cancel, backup cancel, successful write, write/close errors and recreation.");
  }
 }

@@ -128,6 +128,11 @@
       foods:readPersonal(storage,'foods',()=>[],validFoods),plans:readPersonal(storage,'plans',()=>({}),validPlans)};
     if(!same(before,snapshot(storage),Object.keys(KEYS)))throw Error('Records changed during backup export');
     if(!validBundle(data))throw Error('Backup verification failed');
+    // A second tab can initiate a restore after our initial recoverPending
+    // check, before updating the six sections. Never export a snapshot while
+    // its recovery transaction is active, even if values still compare equal.
+    if(storage.getItem(TRANSACTION_KEY)!==null)
+      throw Error('Concurrent restore pending; backup export aborted');
     return data;
   }
   function restore(storage,value,expected){
@@ -149,6 +154,11 @@
     const marker={version:1,keys,before:{},next:{}};
     for(const name of keys){marker.before[name]=before[name];marker.next[name]=fingerprint(serialized[name]);}
     // If there is no room to keep a recovery marker, refuse to touch any records.
+    // A different tab may have started its restore during our snapshot or
+    // validation. Its write-ahead marker belongs to that operation; never
+    // replace it with ours and silently destroy its crash-recovery path.
+    if(storage.getItem(TRANSACTION_KEY)!==null)
+      throw Error('Concurrent restore pending; records protected');
     storage.setItem(TRANSACTION_KEY,JSON.stringify(marker));
     let applied=false;
     try{

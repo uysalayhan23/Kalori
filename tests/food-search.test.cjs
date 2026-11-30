@@ -18,6 +18,21 @@ assert.equal(api.search(foods,'1 büyük boy yumurta',1)[0]?.name,'Yumurta','a n
 assert.equal(api.search(foods,'yarım dilim yoğurt',1)[0]?.name,'Yoğurt, sade','spelled fraction plus portion should simplify without a gram assumption');
 assert.equal(api.search(foods,'1,5 kase yoğurt',1)[0]?.name,'Yoğurt, sade','decimal Turkish portion should simplify correctly');
 assert.equal(api.foodQuery('yarım yağlı süt'),'yarim yagli sut','fat-content words must not be mistaken for serving fractions');
+// A fat percentage describes the FOOD, not a portion count. Removing 2 from
+// "2% süt" selects whole milk instead of the sourced 2% reduced-fat record.
+const milkPercent=[{name:'Milk, whole',language:'en',id:'usda-whole',kcal:61},
+  {name:'Milk, reduced fat (2%)',language:'en',id:'usda-2705386',kcal:50}];
+assert.equal(api.foodQuery('2% süt'),'2 sut','leading fat percentage must survive amount simplification');
+assert.equal(api.foodQuery('%2 süt'),'2 sut','Turkish percent prefix must survive amount simplification');
+assert.equal(api.foodQuery('1 bardak %2 süt'),'2 sut','remove serving amount but retain the milk fat percentage');
+assert.equal(api.foodQuery('2 bardak %2 süt'),'2 sut','a serving amount equal to the fat percentage must still be stripped');
+assert.equal(api.foodQuery('2% süt 2 adet'),'2 sut','a trailing amount equal to the percentage must still be stripped');
+assert.equal(api.foodQuery('2% süt 2 bardak'),'2 sut','a trailing volume equal to the percentage must still be stripped');
+assert.equal(api.foodQuery('3,25% süt'),'3 25 sut','fractional fat percentage must retain its component decimals for sourced matching');
+assert.equal(api.foodQuery('3.25% milk'),'3 25 milk','English point-decimal percentage must not become 325 percent');
+for(const query of ['2% süt','%2 süt','2% milk','1 bardak %2 süt','2 bardak %2 süt','2% süt 2 adet'])
+  assert.equal(api.search(milkPercent,query,1)[0]?.name,'Milk, reduced fat (2%)',
+    'fat percentage must not silently fall back to whole milk: '+query);
 assert.equal(api.foodQuery('su 250ml'),'su','compact trailing volume should be removed from product search only');
 assert.equal(api.foodQuery('1,5 litre su'),'su','search must not turn decimal liters into the product name');
 assert.equal(api.search(foods,'sulu köfte',1)[0]?.name,'Sulu köfte','portion simplification must not strip food words');
@@ -108,6 +123,49 @@ const familiarSources=[
 ];
 require('../usda-foods.js');
 const official=globalThis.KaloriUSDAFoods.foods;
+const milkTwoPercent=official.find(food=>food.id==='usda-2705386'&&food.name==='Milk, reduced fat (2%)');
+assert.ok(milkTwoPercent&&milkTwoPercent.kcal===50,'the real USDA 2% milk source is present without invented nutrition');
+const sourcedPlainTwoPercentMilk=official.filter(food=>food.name==='Milk, reduced fat (2%)'||
+  /^Milk, reduced fat, fluid, 2% milkfat(?:,|$)/.test(food.name));
+assert.ok(sourcedPlainTwoPercentMilk.length>=2,'USDA provides both plain FNDDS and SR Legacy 2% milk sources');
+for(const query of ['2% süt','%2 süt','süt %2','2% milk','1 bardak %2 süt','2 bardak %2 süt','2% süt 2 adet']){
+  const found=api.search(official,query,1)[0];
+  assert.ok(sourcedPlainTwoPercentMilk.some(food=>food.id===found?.id),
+    'sourced plain 2% milk must rank before custards/puddings or whole milk: '+query);
+  assert.ok(found.source.startsWith('USDA ')&&Number.isFinite(found.kcal),
+    'search must expose original source and its numeric nutrition, not invent a new entry');
+}
+const sourcedWholeThreeQuarterMilk=official.filter(food=>/^Milk, whole, 3\.25% milkfat(?:,|$)/.test(food.name));
+assert.ok(sourcedWholeThreeQuarterMilk.length>=2,'actual USDA SR Legacy 3.25% whole milk entries are present');
+for(const query of ['3,25% süt','%3,25 süt','3.25% milk']){
+  const found=api.search(official,query,1)[0];
+  assert.ok(sourcedWholeThreeQuarterMilk.some(food=>food.id===found?.id),
+    'decimal fat percentage must identify actual USDA 3.25% whole milk, not 325%: '+query);
+}
+assert.ok(official.some(food=>/^Milk, producer, fluid, 3\.7% milkfat/.test(food.name)),
+  'a real 3.7% milk is present to exercise the unsafe percent-prefix case');
+for(const query of ['3% süt','3% milk','süt %3'])
+  assert.deepEqual(api.search(official,query,3),[],
+    'query 3% milk must never silently match source 3.7% or 3.25% milk: '+query);
+// Protecting source percentages must also preserve Turkish phrase aliases:
+// "100% elma suyu" is a juice source, not an unsearchable three-word product.
+for(const [query,expectedId] of [
+  ['100% portakal suyu','usda-2709186'],
+  ['%100 portakal suyu','usda-2709186'],
+  ['portakal suyu %100','usda-2709186'],
+  ['1 bardak %100 portakal suyu','usda-2709186'],
+  ['%100 elma suyu','usda-2709320'],
+  ['elma suyu %100','usda-2709320'],
+  ['1 bardak %100 elma suyu','usda-2709320'],
+  ['üzüm suyu','usda-2709325'],
+  ['%100 üzüm suyu','usda-2709325'],
+  ['nar suyu','usda-2709330'],
+  ['%100 nar suyu','usda-2709330']
+]){
+  const found=api.search(official,query,1)[0];
+  assert.equal(found?.id,expectedId,'percent-qualified Turkish juice must find its real USDA 100% source: '+query);
+  assert.ok(found.source.startsWith('USDA ')&&Number.isFinite(found.kcal),'100% juice nutrition must remain USDA-sourced');
+}
 for(const [query,expected] of [['humus','Hummus, plain'],['tahin','Tahini']])
   assert.equal(api.search(official,query,1)[0]?.name,expected,'sourced Turkish pantry ingredient: '+query);
 for(const query of ['pide','kısır'])

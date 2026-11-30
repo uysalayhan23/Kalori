@@ -122,6 +122,53 @@ crashed.fail((key,value)=>{
 assert.throws(()=>backup.restore(crashed,saved),/rollback is pending/);
 const pending=JSON.parse(crashed.getItem(backup.TRANSACTION_KEY));
 assert.equal(pending.keys.length,6);
+// A different tab can start a restore *after* recoverPending's first check
+// but while this tab is collecting/validating six sections. Never overwrite
+// that tab's write-ahead marker, or its crash recovery becomes impossible.
+const parallelTarget=storage(second),parallelBefore=bytes(parallelTarget);
+const foreignMarker=JSON.stringify(pending);
+let injectedForeignMarker=false;
+const overlappingRestore={
+  getItem(key){
+    const result=parallelTarget.getItem(key);
+    if(key===backup.KEYS.plans&&!injectedForeignMarker){
+      injectedForeignMarker=true;
+      parallelTarget.setItem(backup.TRANSACTION_KEY,foreignMarker);
+    }
+    return result;
+  },
+  setItem:(key,value)=>parallelTarget.setItem(key,value),
+  removeItem:key=>parallelTarget.removeItem(key)
+};
+assert.throws(()=>backup.restore(overlappingRestore,saved),/restore pending|concurrent restore/i,
+  'a concurrently created restore marker must block, not be overwritten by, another restore');
+assert.deepEqual(bytes(parallelTarget),parallelBefore,
+  'a concurrent restore marker must prevent all unrelated personal-data overwrites');
+assert.equal(parallelTarget.getItem(backup.TRANSACTION_KEY),foreignMarker,
+  'the first tab’s write-ahead marker must be retained byte-for-byte for crash recovery');
+// Backup capture also begins with recoverPending, then spends time reading six
+// records. Another tab may install a restore marker in that window without
+// changing those records yet. The export cannot pretend the state is settled.
+const pendingDuringExport=storage(first),exportBefore=bytes(pendingDuringExport);
+let startedOtherRestore=false;
+const overlappingCapture={
+  getItem(key){
+    const value=pendingDuringExport.getItem(key);
+    if(key===backup.KEYS.plans&&!startedOtherRestore){
+      startedOtherRestore=true;
+      pendingDuringExport.setItem(backup.TRANSACTION_KEY,foreignMarker);
+    }
+    return value;
+  },
+  setItem:(key,value)=>pendingDuringExport.setItem(key,value),
+  removeItem:key=>pendingDuringExport.removeItem(key)
+};
+assert.throws(()=>backup.capture(overlappingCapture),/restore pending|concurrent restore/i,
+  'a backup may not capture settled data while another tab has started a pending restore');
+assert.deepEqual(bytes(pendingDuringExport),exportBefore,
+  'aborting the overlapping capture must preserve all six live record sections');
+assert.equal(pendingDuringExport.getItem(backup.TRANSACTION_KEY),foreignMarker,
+  'backup export must leave the concurrent restore marker untouched');
 assert.throws(()=>journal.write(crashed,first.journal),/restore pending/);
 // A new journal write can land AFTER the recovery preflight but BEFORE its
 // reverse-ordered rollback reaches that key. The interrupted restore must not

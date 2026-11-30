@@ -19,6 +19,27 @@ assert.equal(api.validRecord('bp',bp('a',{time:'27:00'})),false);
 assert.equal(api.validRecord('period',period('p')),true);
 assert.equal(api.validRecord('period',period('p',{end:'2026-11-23'})),false);
 assert.equal(api.validRecord('period',period('p',{end:''})),true);
+// A JSON backup could contain a falsy non-date such as false or 0. Treating
+// that as an intentionally open period would silently misreport the history.
+for(const malformedEnd of [false,0]){
+  const malformed=period('bad-open',{end:malformedEnd});
+  assert.equal(api.validRecord('period',malformed),false,
+    'numeric/boolean period end must not masquerade as a user-empty date');
+  assert.equal(api.validData('period',{records:[malformed]}),false,
+    'a corrupt backup must fail before it becomes an apparently open period');
+  assert.throws(()=>api.reportHtml('period',[malformed]),/Invalid/,
+    'PDF must never relabel corrupt end dates as a missing user date');
+}
+assert.equal(api.validRecord('period',period('old-null',{end:null})),true,'old null end remains readable');
+const invalidPeriodStorage=mem();
+const invalidPeriodJSON=JSON.stringify({records:[period('invalid-from-backup',{end:false})]});
+invalidPeriodStorage.setItem(api.KEYS.period,invalidPeriodJSON);
+assert.throws(()=>api.read(invalidPeriodStorage,'period'),/invalid/i,
+  'a restored v3 period with boolean end cannot be shown as legitimate history');
+assert.throws(()=>api.saveRow(invalidPeriodStorage,'period',period('new')),/invalid/i,
+  'a malformed existing period must be preserved rather than overwritten by a new entry');
+assert.equal(invalidPeriodStorage.getItem(api.KEYS.period),invalidPeriodJSON,
+  'failed validation must leave imported bytes untouched for recovery');
 assert.equal(api.validRecord('period',period('p',{flow:'Riskli'})),false);
 const store=mem();
 assert.equal(api.read(store,'bp').records.length,0);

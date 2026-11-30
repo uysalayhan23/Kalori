@@ -17,7 +17,11 @@
     if(type==='bp')return dateOk(record.day)&&timeOk(record.time)&&
       integer(record.sys,30,350)&&integer(record.dia,20,250)&&record.sys>record.dia&&
       (record.pulse===null||integer(record.pulse,20,250))&&safeNote(record.note);
-    return dateOk(record.start)&&(!record.end||(dateOk(record.end)&&record.end>=record.start))&&
+    // Legacy open-ended periods may use null/undefined, while the UI uses
+    // ''. A falsy number or boolean is not a valid missing date and must not
+    // enter v3 backups or be printed as "Bitiş kaydedilmedi".
+    const noEnd=record.end===null||record.end===undefined||record.end==='';
+    return dateOk(record.start)&&(noEnd||(dateOk(record.end)&&record.end>=record.start))&&
       ['','Hafif','Orta','Yoğun'].includes(record.flow)&&safeNote(record.note);
   }
   function validData(type,data){
