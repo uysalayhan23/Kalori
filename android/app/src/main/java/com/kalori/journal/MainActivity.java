@@ -284,7 +284,14 @@ public class MainActivity extends Activity {
                     intent.setType("application/json");
                     intent.putExtra(Intent.EXTRA_TITLE,"kalori-kayitlarim.json");
                     try {startActivityForResult(intent,BACKUP_SAVE_REQUEST);}
-                    catch(android.content.ActivityNotFoundException error){pendingBackup=null;Toast.makeText(MainActivity.this,"Dosya kaydetme ekranı açılamadı.",Toast.LENGTH_LONG).show();}
+                    catch(RuntimeException error){
+                        // A present SAF handler can also reject launch with a
+                        // permission/security error. Do not crash or retain
+                        // private nutrition and health backup bytes.
+                        pendingBackup=null;
+                        android.util.Log.e("Kalori","Backup document picker could not launch",error);
+                        Toast.makeText(MainActivity.this,"Dosya kaydetme ekranı açılamadı.",Toast.LENGTH_LONG).show();
+                    }
                 });
             }
             @JavascriptInterface public void printReport(String html,String name){
@@ -328,7 +335,15 @@ public class MainActivity extends Activity {
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
                 intent.setType("application/json");
                 try { startActivityForResult(intent,FILE_PICKER_REQUEST);return true; }
-                catch(android.content.ActivityNotFoundException error){finishFileChooser(null);return false;}
+                catch(RuntimeException error){
+                    // SecurityException (for a protected document handler) is
+                    // possible even when the chooser exists. Cancel the
+                    // WebView callback so import remains retryable.
+                    android.util.Log.e("Kalori","Import document picker could not launch",error);
+                    finishFileChooser(null);
+                    Toast.makeText(MainActivity.this,"Dosya seçimi açılamadı. Lütfen yeniden deneyin.",Toast.LENGTH_LONG).show();
+                    return false;
+                }
             }
         });
         final WebViewAssetLoader assetLoader=new WebViewAssetLoader.Builder()

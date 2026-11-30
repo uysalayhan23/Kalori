@@ -137,6 +137,29 @@ quota.fail((key)=>key===backup.KEYS.foods&&failOnce?(failOnce=false,true):false)
 assert.throws(()=>backup.restore(quota,saved),/disk full/);
 assert.deepEqual(bytes(quota),original);
 assert.equal(quota.getItem(backup.TRANSACTION_KEY),null);
+// Some storage adapters can commit a value and then fail while notifying the
+// caller. A first-section setItem error must not remove the recovery marker
+// without undoing the write: otherwise an interrupted restore silently loses
+// the old meals while leaving the other five sections from the old account.
+const committedThenFailed=storage(second),preCommittedFailure=bytes(committedThenFailed);
+let failAfterJournalWrite=true;
+const afterWriteFailureStore={
+  getItem:key=>committedThenFailed.getItem(key),
+  setItem(key,value){
+    committedThenFailed.setItem(key,value);
+    if(key===backup.KEYS.journal&&failAfterJournalWrite){
+      failAfterJournalWrite=false;
+      throw Error('storage failed after journal write');
+    }
+  },
+  removeItem:key=>committedThenFailed.removeItem(key)
+};
+assert.throws(()=>backup.restore(afterWriteFailureStore,saved),/storage failed after journal write/,
+  'a write-then-throw on the FIRST section must surface a failed restore');
+assert.deepEqual(bytes(committedThenFailed),preCommittedFailure,
+  'a first-section write-then-throw must restore all original meal and personal data');
+assert.equal(committedThenFailed.getItem(backup.TRANSACTION_KEY),null,
+  'after safe rollback there must be no stale pending marker');
 
 // Simulated crash during rollback: no section may be left half-restored on next launch.
 const crashed=storage(second),crashBefore=bytes(crashed);

@@ -135,6 +135,47 @@ assert.throws(()=>api.saveRow(racedPeriod,'period',period('my-overlap',{start:'2
   error=>error.code==='STALE_EDIT','new period must not replace another tab cycle added after overlap validation');
 assert.equal(racedPeriod.snapshot(),racedPeriod.expected,'concurrent menstrual periods remain exact');
 
+// A restore or another tab may intervene *inside* setItem after the final
+// prewrite check. Do not acknowledge an entry as saved when the stored bytes
+// were already replaced; never roll back that other writer's personal data.
+const postWriteOverride=(()=>{
+  let raw=null,writes=0;
+  const otherRaw=JSON.stringify({records:[bp('other-tab-survives',{sys:142})]});
+  return {
+    getItem:key=>key===api.KEYS.bp?raw:null,
+    setItem(key,value){
+      assert.equal(key,api.KEYS.bp);
+      writes++;
+      raw=value;
+      raw=otherRaw;
+    },
+    snapshot:()=>raw,writes:()=>writes,otherRaw
+  };
+})();
+assert.throws(()=>api.createRow(postWriteOverride,'bp',bp('my-interrupted-bp')),
+  error=>error.code==='STALE_EDIT',
+  'health writer must not report successful BP save if another tab replaces the bytes during setItem');
+assert.equal(postWriteOverride.snapshot(),postWriteOverride.otherRaw,
+  'a concurrent health writer must remain byte-exact; no unsafe rollback');
+assert.equal(postWriteOverride.writes(),1,'interrupted BP write is attempted exactly once');
+
+const interruptedRestore=(()=>{
+  const values=new Map();
+  return {
+    getItem:key=>values.has(key)?values.get(key):null,
+    setItem(key,value){
+      values.set(key,value);
+      if(key===api.KEYS.period)values.set('kalori_restore_pending_v1','{\"phase\":\"restoring\"}');
+    },
+    get:key=>values.get(key)
+  };
+})();
+assert.throws(()=>api.createRow(interruptedRestore,'period',period('my-interrupted-period')),
+  /restore pending/i,
+  'a combined restore started during period setItem must not be acknowledged as a committed user entry');
+assert.ok(interruptedRestore.get('kalori_restore_pending_v1'),
+  'a health write must never erase a newly started combined restore marker');
+
 const badStorage=mem();
 badStorage.setItem(api.KEYS.bp,'{"records":[{"id":"damaged"}]}');
 assert.throws(()=>api.read(badStorage,'bp'),/invalid/i);

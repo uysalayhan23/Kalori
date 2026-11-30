@@ -50,7 +50,16 @@
     // Never replace a changed snapshot with a stale copy of the journal.
     if(expectedRaw!==undefined&&storage.getItem(KEYS[type])!==expectedRaw)
       throw recordError('Health records changed during save','STALE_EDIT');
-    storage.setItem(KEYS[type],JSON.stringify(data));
+    const savedRaw=JSON.stringify(data);
+    storage.setItem(KEYS[type],savedRaw);
+    // A restore may begin (or a second tab may replace this journal) while
+    // setItem is in progress. Do not tell the UI that a record was committed
+    // if the stored snapshot is already different. Never roll back an unknown
+    // writer or the combined restore transaction.
+    if(storage.getItem('kalori_restore_pending_v1')!=null)
+      throw Error('Combined restore pending; open the home screen to recover before writing');
+    if(storage.getItem(KEYS[type])!==savedRaw)
+      throw recordError('Health records changed during save','STALE_EDIT');
     return data;
   }
   function recordError(message,code){

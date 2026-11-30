@@ -35,6 +35,8 @@
     'Bread, whole wheat':'Tam buğday ekmeği',
     'Bread, rye':'Çavdar ekmeği',
     'Almonds, NFS':'Badem (türü belirtilmemiş)',
+    'Strawberries, raw':'Çiğ çilek',
+    'Fish, salmon, NFS':'Somon (hazırlama türü belirtilmemiş)',
     'Walnuts, excluding honey roasted':'Ceviz (balla kavrulmuşlar hariç)',
     Hazelnuts:'Fındık',
     'Olives, NFS':'Zeytin (türü belirtilmemiş)',
@@ -108,6 +110,10 @@
     // inferred kcal or portion conversions; an explicit "yağı" stays oil.
     badem:'almonds nfs',ceviz:'walnuts excluding honey roasted',
     findik:'hazelnuts',zeytin:'olives nfs',
+    // Simple Turkish fruit/fish names must not resolve to strawberry-flavored
+    // milk or a salmon salad merely because the translated single token is
+    // a prefix. The exact FNDDS whole foods exist with their own measures.
+    cilek:'strawberries raw',somon:'fish salmon nfs',
     domates:'tomatoes raw',havuc:'carrots raw',
     'patates puresi':'potato mashed nfs',
     'badem yagi':'almond oil','ceviz yagi':'walnut oil',

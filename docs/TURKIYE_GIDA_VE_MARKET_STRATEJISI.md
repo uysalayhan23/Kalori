@@ -66,6 +66,19 @@ temizleme seçeneği sunmalı; sonsuz kaydırma veya otomatik ağ çağrısı ol
 
 ## 30 Kasım 2026 kaynak taraması ve yeni ithalat güvenliği
 
+**Beşinci devrin kaynaklı ürün ve çelişki koruması:** Mevcut USDA
+FNDDS içinde gerçek `Strawberries, raw` ve `Fish, salmon, NFS` kayıtları
+varken yalın `çilek` aramasında çilekli süt, `somon` aramasında somon
+salatası ilk besin diye sunulmaz. Gerçek kaynak 36 ve 274 kcal/100 g,
+özgün kimlik/İngilizce ad/kaynak porsiyon değişmeden yalnız Türkçe
+arama eşlemesi gelişir. OFF API aynı GTIN için geçersiz besin içeren
+ikinci ham topluluk kaydını normalizasyon sırasında yutup karşıt ilk
+kaydı güvenli sanamaz: raw GTIN ve çelişen source satırlarında fail-closed
+ve eski kataloğu koruma uygulanır. Resmî OFF API yeniden HTTP 503
+döndüğünden yeni gerçek barkod+etiket doğrulanamadı; **0 yeni ürün**.
+85 OFF, tarihsel şüpheli `18921102`, 13.224 USDA ve Anpa Gross sıfır
+ham bildirimi korunur. Bu bir marketin güncel stok kanıtı değildir.
+
 **Dördüncü devrin kanıt koruması:** OFF API tek sayfa örnekleyicisi de
 TSV ithalatçısının katı mevcut-katalog kimlik, kaynak URL, topluluk market
 bildirimi, gerçek sayısal kcal ve makro denetimini kullanır. Kaynakla

@@ -1,8 +1,19 @@
 /* Offline app shell only: never cache API responses or private diary data. */
-const VERSION="kalori-static-v45";
+const VERSION="kalori-static-v47";
 const SHELL=["./","./index.html","./foods.html","./meal-builder.html","./profile.html","./barcode.html","./history.html","./tracking.html","./blood-pressure.html","./period-tracker.html","./health-records.js","./health-ui.js","./food-search.js","./food-discovery.js","./food-catalog.js","./packaged-foods.js","./usda-foods.js","./usda-nutrients.json","./food-nutrition-ui.js","./food-quality.js","./journal-data.js","./full-backup.js","./kalori-ui.css","./kalori-nav.js","./apple-touch-icon.png","./icon-192.png","./icon-512.png","./manifest.webmanifest"];
 self.addEventListener("install",event=>{
-  event.waitUntil(caches.open(VERSION).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting()));
+  event.waitUntil(caches.open(VERSION).then(async cache=>{
+    await cache.addAll(SHELL);
+    for(const relative of SHELL){
+      const expected=new URL(relative,self.registration.scope).href;
+      const response=await cache.match(expected);
+      if(!response||!response.ok||response.url!==expected)
+        throw new Error("Untrusted app shell redirect during install");
+    }
+  }).catch(async error=>{
+    await caches.delete(VERSION);
+    throw error;
+  }).then(()=>self.skipWaiting()));
 });
 self.addEventListener("activate",event=>{
   event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith("kalori-static-")&&key!==VERSION).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));
@@ -23,7 +34,12 @@ self.addEventListener("fetch",event=>{
         const cached=await caches.match(request);
         if(cached)return cached;
       }
-      if(response.ok){const copy=response.clone();event.waitUntil(caches.open(VERSION).then(cache=>cache.put(request,copy)));}
+      // A server may redirect an allowed app-shell URL to an unrelated page
+      // (including a CORS-enabled external login). Never persist that body
+      // under a trusted offline diary URL, even when HTTP status is 200.
+      if(response.ok&&response.url===url.href){
+        const copy=response.clone();event.waitUntil(caches.open(VERSION).then(cache=>cache.put(request,copy)));
+      }
       return response;
     }).catch(()=>caches.match(request).then(cached=>cached||Response.error()))
   );

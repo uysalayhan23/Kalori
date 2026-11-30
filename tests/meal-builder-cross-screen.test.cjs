@@ -461,5 +461,53 @@ function open(name,query='',extra={}){
   'a raced plan write must not emit false success status');
  assert.ok(planRestoreBacking.has('kalori_restore_pending_v1'),
   'menu screen must not remove another tab\'s restore marker');
+ // A second tab can replace the same storage key immediately after setItem
+ // returns. Both screens must check the actual persisted value before saying
+ // "kaydedildi" or discarding a meal draft; a pre-write check alone misses it.
+ const postMealBacking=new Map();
+ const postMealExternal=JSON.stringify({entries:[{id:'another-tab-meal',day:date,food:'Diğer sekmenin öğünü',kcal:75}],water:{}});
+ let postMealReplaced=false;
+ const postMealStorage={
+  getItem:key=>postMealBacking.get(key)??null,
+  setItem(key,value){
+   postMealBacking.set(key,value);
+   if(key===journal.KEY&&!postMealReplaced){postMealReplaced=true;postMealBacking.set(key,postMealExternal)}
+  },
+  removeItem:key=>postMealBacking.delete(key)
+ };
+ const overwrittenMeal=open('meal-builder.html','',{storage:postMealStorage});
+ overwrittenMeal.get('day').value=date;overwrittenMeal.get('time').value='18:00';
+ overwrittenMeal.get('food').value=food.id;overwrittenMeal.get('grams').value='125';
+ overwrittenMeal.get('add').click();overwrittenMeal.get('save').click();
+ assert.equal(postMealBacking.get(journal.KEY),postMealExternal,
+  'the concurrent journal overwrite must remain untouched by recovery');
+ assert.match(overwrittenMeal.get('message').textContent,/başka sekme|değişti|belirsiz|kontrol/i,
+  'post-write concurrent journal replacement must warn the user about uncertain persistence');
+ assert.doesNotMatch(overwrittenMeal.get('message').textContent,/kaydedildi/i,
+  'the meal UI must not claim a completed save when another tab replaced it');
+ assert.equal(overwrittenMeal.get('items').children[0].children.length,2,
+  'a post-write overwritten meal must preserve the pending draft');
+ assert.equal(overwrittenMeal.get('viewJournal').hidden,true,
+  'post-write overwritten meal must not expose a misleading success link');
+ const postPlanBacking=new Map();
+ const postPlanExternal=JSON.stringify({'2026-11-29':{version:2,lines:[]}});
+ let postPlanReplaced=false;
+ const postPlanStorage={
+  getItem:key=>postPlanBacking.get(key)??null,
+  setItem(key,value){
+   postPlanBacking.set(key,value);
+   if(key==='kalori_daily_plans_v1'&&!postPlanReplaced){postPlanReplaced=true;postPlanBacking.set(key,postPlanExternal)}
+  },
+  removeItem:key=>postPlanBacking.delete(key)
+ };
+ const overwrittenPlan=open('meal-builder.html','',{storage:postPlanStorage});
+ overwrittenPlan.get('day').value=date;overwrittenPlan.get('day').events.change();
+ overwrittenPlan.get('refresh').click();
+ assert.equal(postPlanBacking.get('kalori_daily_plans_v1'),postPlanExternal,
+  'an external plan written after setItem must remain intact');
+ assert.match(overwrittenPlan.get('planStatus').textContent,/başka sekme|değişti|belirsiz|kontrol/i,
+  'post-write concurrent plan replacement must warn about the unresolved save');
+ assert.doesNotMatch(overwrittenPlan.get('planStatus').textContent,/kaydedildi/i,
+  'a plan overwritten by another tab must not display a false success status');
  console.log('PASS: meal-builder selection/grams/save/quota, home delete, history reload, JSON restore, shared storage.');
 })().catch(e=>{console.error(e);process.exitCode=1});

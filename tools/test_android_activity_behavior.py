@@ -104,9 +104,15 @@ public final class ActivityBehaviorHarness {
    int opened=0,closed=0;
    boolean failWrite=false,failClose=false;
    boolean failPrefsLookup=false;
+   boolean denyPickerLaunch=false;
+   int launchedPickers=0;
    MigrationPrefs startupPrefs;
    ByteArrayOutputStream contents=new ByteArrayOutputStream();
    public void handle(int request,int result,Intent intent){onActivityResult(request,result,intent);}
+   @Override public void startActivityForResult(Intent intent,int request){
+     launchedPickers++;
+     if(denyPickerLaunch)throw new SecurityException("document provider requires unavailable permission");
+   }
    @Override public SharedPreferences getSharedPreferences(String name,int mode){
      if(failPrefsLookup)throw new IllegalStateException("migration preference file unreadable");
      return startupPrefs;
@@ -213,6 +219,56 @@ public final class ActivityBehaviorHarness {
    check(WebView.loadedUrls.size()==1 &&
      "https://appassets.androidplatform.net/assets/index.html".equals(WebView.loadedUrls.get(0)),
      "already-complete migration must not need obsolete capture flag to open current records");
+   // A SAF picker can exist yet reject launch with a SecurityException. A
+   // failed external Activity must not strand file import or retain private
+   // backup bytes; both requests must work again after the restriction ends.
+   CheckActivity deniedPicker=new CheckActivity();
+   deniedPicker.startupPrefs=new MigrationPrefs();
+   deniedPicker.startupPrefs.migrationComplete=true;
+   deniedPicker.denyPickerLaunch=true;
+   deniedPicker.onCreate(null);
+   final int[] deniedFileResponses={0};
+   boolean fileHandled=WebView.lastChromeClient.onShowFileChooser(null,value->{
+     deniedFileResponses[0]++;
+     check(value==null,"denied SAF file chooser must return no URI");
+   },new android.webkit.WebChromeClient.FileChooserParams());
+   check(!fileHandled&&deniedFileResponses[0]==1&&get(deniedPicker,"uploadCallback")==null,
+     "SAF SecurityException must cancel file input without crashing or retaining callback");
+   check(Toast.messages.get(Toast.messages.size()-1).contains("Dosya seçimi"),
+     "denied SAF import should explain how to retry in Turkish");
+   deniedPicker.denyPickerLaunch=false;
+   final int[] retriedFileResponses={0};
+   check(WebView.lastChromeClient.onShowFileChooser(null,value->{
+     retriedFileResponses[0]++;
+     check(value==null,"retry cancellation must return no URI");
+   },new android.webkit.WebChromeClient.FileChooserParams()),
+     "file picker must launch normally after a denied provider is fixed");
+   deniedPicker.handle(301,0,null);
+   check(retriedFileResponses[0]==1&&get(deniedPicker,"uploadCallback")==null,
+     "file import must be retryable after SAF provider permission failure");
+
+   CheckActivity deniedBackup=new CheckActivity();
+   deniedBackup.startupPrefs=new MigrationPrefs();
+   deniedBackup.startupPrefs.migrationComplete=true;
+   deniedBackup.denyPickerLaunch=true;
+   deniedBackup.onCreate(null);
+   String sixSectionBackup="{\"format\":\"kalori_backup_v3\",\"version\":3,"+
+      "\"journal\":{\"entries\":[],\"water\":{}},\"bp\":{},\"period\":{},"+
+      "\"profile\":{},\"foods\":[],\"plans\":{}}";
+   Method saveBackup=WebView.lastJavascriptInterface.getClass().getDeclaredMethod("saveBackup",String.class);
+   saveBackup.setAccessible(true);
+   saveBackup.invoke(WebView.lastJavascriptInterface,sixSectionBackup);
+   check(deniedBackup.launchedPickers==1&&get(deniedBackup,"pendingBackup")==null&&deniedBackup.opened==0,
+     "SAF SecurityException must release pending private v3 backup without writing or crashing");
+   check(Toast.messages.get(Toast.messages.size()-1).contains("Dosya kaydetme ekranı açılamadı"),
+     "denied SAF backup should explain the failed picker in Turkish");
+   deniedBackup.denyPickerLaunch=false;
+   saveBackup.invoke(WebView.lastJavascriptInterface,sixSectionBackup);
+   check(deniedBackup.launchedPickers==2&&sixSectionBackup.equals(get(deniedBackup,"pendingBackup")),
+     "v3 backup must launch on retry after a provider permission failure");
+   deniedBackup.handle(302,0,null);
+   check(get(deniedBackup,"pendingBackup")==null,"backup cancellation after retry must release bytes");
+
    final int[] responses={0};
    ValueCallback<Uri[]> callback=value->{responses[0]++;check(value==null,"cancel should return null");};
    set(a,"uploadCallback",callback);
@@ -461,7 +517,7 @@ public final class ActivityBehaviorHarness {
    runMigration(wrongActivity,"restoreLegacyStorage",web[0]);
    check(wrongOrigin.commits==0 && web[0].reloads==0 && !wrongOrigin.migrationComplete,
      "a legacy file-origin page must never be allowed to report HTTPS migration completion");
-   System.out.println("PASS: corrupt migration-startup preferences, legacy retries, SAF picker/backup, write errors and recreation.");
+   System.out.println("PASS: corrupt migration-startup preferences, legacy retries, denied SAF launches, SAF picker/backup, write errors and recreation.");
  }
 }
 '''
@@ -475,6 +531,9 @@ def main():
         root=Path(tmp)
         files=[]
         for name,body in stubcheck.STUBS.items():
+            if name=="android/app/Activity.java":
+                body=body.replace('public void runOnUiThread(Runnable r){}',
+                    'public void runOnUiThread(Runnable r){r.run();}')
             if name=="org/json/JSONArray.java":
                 # The migration capture callback uses a JSON-quoted string;
                 # the stub supplies a valid empty object for the harness.
@@ -488,6 +547,27 @@ def main():
                     'public void loadUrl(String u){loadedUrls.add(u);}')
                 body=body.replace('public void loadDataWithBaseURL(String base,String data,String mime,String encoding,String history){}',
                     'public void loadDataWithBaseURL(String base,String data,String mime,String encoding,String history){lastDataHtml=data;}')
+                body=body.replace('public void addJavascriptInterface(Object obj,String name){}',
+                    'public static Object lastJavascriptInterface;public static WebChromeClient lastChromeClient;'+
+                    'public void addJavascriptInterface(Object obj,String name){lastJavascriptInterface=obj;}')
+                body=body.replace('public void setWebChromeClient(WebChromeClient c){}',
+                    'public void setWebChromeClient(WebChromeClient c){lastChromeClient=c;}')
+            if name=="org/json/JSONObject.java":
+                # Minimal v3 stub: lets the native bridge reach Android's
+                # picker; the real JSON schema is tested separately in JS.
+                body=body.replace('public JSONObject(String s){}public Object opt(String key){return null;}',
+                    'private final String source;public JSONObject(String s){source=s;}'+
+                    'public Object opt(String key){'+
+                    'if(source.equals("journal_for_valid_backup")){'+
+                    'if(key.equals("entries"))return new JSONArray("[]");'+
+                    'if(key.equals("water"))return new JSONObject("{}");return null;}'+
+                    'if(!source.contains("\\"kalori_backup_v3\\""))return null;'+
+                    'if(key.equals("format"))return "kalori_backup_v3";'+
+                    'if(key.equals("version"))return Integer.valueOf(3);'+
+                    'if(key.equals("journal"))return new JSONObject("journal_for_valid_backup");'+
+                    'if(key.equals("foods"))return new JSONArray("[]");'+
+                    'if(key.equals("bp")||key.equals("period")||key.equals("profile")||key.equals("plans"))return new JSONObject("{}");'+
+                    'return null;}')
             if name=="android/webkit/WebSettings.java":
                 body=body.replace('public class WebSettings {',
                     'public class WebSettings {public static Boolean javascriptEnabled,fileAccessEnabled,contentAccessEnabled,networkBlocked;')

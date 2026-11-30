@@ -123,6 +123,28 @@ const familiarSources=[
 ];
 require('../usda-foods.js');
 const official=globalThis.KaloriUSDAFoods.foods;
+// The one-word Turkish ingredient queries must not prefer a flavored milk
+// or a prepared salad solely because those English product titles start with
+// the singular translated token. Both whole foods are already in our actual
+// FNDDS archive, with distinct nutrition and measured source portion grams.
+for(const [query,id,name,kcal] of [
+  ['çilek','usda-2709283','Strawberries, raw',36],
+  ['somon','usda-2706285','Fish, salmon, NFS',274]
+]){
+  const found=api.search(official,query,1)[0];
+  assert.equal(found?.id,id,`${query}: simple food should precede prepared milk/salad products`);
+  assert.equal(found.name,name,`${query}: original USDA food label is preserved`);
+  assert.equal(found.kcal,kcal,`${query}: source nutrition must not be estimated`);
+  assert.match(found.source,/^USDA FNDDS/);
+  assert.ok(found.portions.some(p=>p.grams>0&&p.label!=='Quantity not specified'),
+    `${query}: a real labelled FNDDS gram portion remains available`);
+}
+assert.equal(api.search(official,'strawberry milk',1)[0]?.id,'usda-2705495',
+  'explicit flavored strawberry milk search must still find the actual milk product');
+assert.equal(api.search(official,'salmon salad',1)[0]?.id,'usda-2706826',
+  'explicit salmon salad search must retain the actual prepared recipe');
+assert.equal(api.search(official,'ızgara somon',1)[0]?.id,'usda-2706287',
+  'explicit grilled salmon still selects the sourced cooked fish, not a generic raw assumption');
 // Basic Turkish food names currently rank a high-calorie oil/paste/juice over
 // the source's actual ingredient (e.g. "zeytin" -> 900 kcal olive oil rather
 // than 116 kcal olives). Exact source names, kcal and source serving grams

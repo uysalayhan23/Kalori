@@ -230,7 +230,6 @@
       throw Error('Concurrent restore pending; records protected');
     const markerRaw=JSON.stringify(marker);
     storage.setItem(TRANSACTION_KEY,markerRaw);
-    let applied=false;
     try{
       for(const name of keys){
         // A second tab can replace our marker after the initial check. Never
@@ -239,7 +238,7 @@
         if(storage.getItem(TRANSACTION_KEY)!==markerRaw)
           throw Error('Concurrent restore took over the recovery marker');
         if(storage.getItem(KEYS[name])!==before[name])throw Error('Records changed during restore');
-        storage.setItem(KEYS[name],serialized[name]);applied=true;
+        storage.setItem(KEYS[name],serialized[name]);
       }
       if(storage.getItem(TRANSACTION_KEY)!==markerRaw)
         throw Error('Concurrent restore took over the recovery marker');
@@ -255,15 +254,14 @@
         throw Error('Concurrent restore took over the recovery marker');
       storage.removeItem(TRANSACTION_KEY);
     }catch(error){
-      // In particular, the no-write catch path must not erase a *foreign*
-      // write-ahead record. Only the operation that owns a marker may clean
-      // it up or use it to roll back a partly applied restore.
+      // Only the owner of the marker may recover it. Even the FIRST setItem
+      // can have persisted bytes before an adapter reports a write error;
+      // treating a thrown call as "no writes applied" would discard the
+      // marker and silently leave a mixed six-section restore behind.
       if(storage.getItem(TRANSACTION_KEY)!==markerRaw)
         throw Error('Concurrent restore marker changed; foreign recovery protected: '+error.message);
-      if(applied){
-        try{recoverPending(storage)}
-        catch(rollback){throw Error('Restore failed and automatic rollback is pending: '+rollback.message)}
-      }else storage.removeItem(TRANSACTION_KEY);
+      try{recoverPending(storage)}
+      catch(rollback){throw Error('Restore failed and automatic rollback is pending: '+rollback.message)}
       throw error;
     }
     return {kind,journal:data.journal,restoredKeys:keys.slice()};

@@ -84,6 +84,47 @@ class APISampleTests(unittest.TestCase):
                 with self.assertRaises(SystemExit):main()
             self.assertEqual(output.read_text(encoding="utf-8"),sentinel)
 
+    def test_malformed_duplicate_api_snapshot_cannot_hide_source_conflict(self):
+        """Even a rejected nutrition row proves duplicate GTIN evidence conflicted."""
+        barcode="8691234567890"  # Synthetic fixture; not a product claim.
+        valid={"code":barcode,"product_name_tr":"Kaynak bildirimi bir",
+               "countries_tags":["en:turkey"],
+               "nutriments":{"energy-kcal_100g":210,"proteins_100g":4}}
+        inconsistent={"code":barcode,"product_name_tr":"Kaynak bildirimi iki",
+                      "countries_tags":["en:turkey"],
+                      "nutriments":{"energy-kcal_100g":0,"proteins_100g":4}}
+        padded={**inconsistent,"code":" "+barcode+" "}
+        for rows in ([valid,inconsistent],[inconsistent,valid],[valid,padded]):
+            with self.subTest(first_kcal=rows[0]["nutriments"]["energy-kcal_100g"],padded=rows[1]["code"]!=barcode),\
+                 tempfile.TemporaryDirectory() as directory:
+                target=Path(directory)/"packaged-foods.js"
+                original="globalThis.KaloriPackagedFoods=[];\n"
+                target.write_text(original,encoding="utf-8")
+                body=io.BytesIO(json.dumps({"products":rows},ensure_ascii=False).encode("utf-8"))
+                with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",return_value=body),\
+                     mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(target)]):
+                    with self.assertRaises(SystemExit) as failure:main()
+                self.assertEqual(failure.exception.code,5,
+                    "conflicting same-GTIN evidence must fail closed, even when one snapshot cannot be imported")
+                self.assertEqual(target.read_text(encoding="utf-8"),original,
+                    "incomplete/conflicting OFF page must not overwrite historical catalog bytes")
+
+    def test_identical_duplicate_source_reports_stay_idempotent(self):
+        """Conservative conflict checks must still accept identical OFF page rows."""
+        row={"code":"8691234567890","product_name_tr":"Sentetik su fixture",
+             "countries_tags":["en:turkey"],
+             "nutriments":{"energy-kcal_100g":0,"proteins_100g":0}}
+        with tempfile.TemporaryDirectory() as directory:
+            target=Path(directory)/"packaged-foods.js"
+            body=io.BytesIO(json.dumps({"products":[row,row]},ensure_ascii=False).encode("utf-8"))
+            with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",return_value=body),\
+                 mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(target)]):
+                main()
+            prefix="globalThis.KaloriPackagedFoods="
+            exported=json.loads(target.read_text(encoding="utf-8").split(prefix,1)[1].strip()[:-1])
+            self.assertEqual(len(exported),1,"identical source duplicates can safely collapse to one record")
+            self.assertEqual(exported[0]["barcode"],row["code"])
+
     def test_duplicate_historical_barcodes_refuse_ambiguous_merge(self):
         """Existing record collisions must not discard one historical product."""
         barcode="8691234567890"

@@ -11,6 +11,7 @@ Türkçe, mobil uyumlu, ilk sürümü internet olmadan kullanılabilen beslenme 
 - Bugün ve geçmiş ekranları bir seferde en fazla **8 öğün kaydı** gösterir; geçmişteki tarihleri uzun açılır liste yerine Android tarih seçicisiyle açabilirsin. Ana sayfadaki geçmiş özeti son 7 kayıtlı günle sınırlıdır, eski veriler saklanmaya devam eder.
 - Öğün eklerken yiyecek adı aranır, miktar ±25 g düğmeleriyle ayarlanır ve kayıt sonrasında günlüğe dönülebilir.
 - Yiyecek araması Türkçe harflerle, kelime sırası ve basit yazım hatalarıyla çalışır; uzun liste yerine 8'er sonuçluk sayfalar gösterilir.
+- Kaynakta bulunan yalın `çilek` ve `somon` aramaları hazırlanmış çilekli süt/somon salatası yerine gerçek USDA çiğ çilek ve türü belirtilmeyen somon kaydını önce gösterir; istenirse özgün İngilizce kaynak adı ve gram porsiyonları görünür. Besin değerleri değiştirilmez.
 - Büyük yiyecek kataloğunda her harfte kategori listesinin yeniden hesaplanması engellenmiştir. Birden çok sekmede açık profil, kişisel yiyecek veya menü düzenleyicileri daha yeni kaydı sessizce ezmez.
 - **13.224 resmî USDA FoodData Central kaydı** (FNDDS 2021–2023 + SR Legacy 2018) uygulamayla birlikte çevrimdışı gelir. Bunların **12.964'ünde en az bir kaynak porsiyon ağırlığı** bulunur. İlk ekranda yalnızca kısa bir örnek listesi vardır; 13 bin ürün aynı anda gösterilmez.
 - Porsiyon seçimi gramajı otomatik doldurur. Kaydı açarak protein, karbonhidrat, yağ, lif, şeker, sodyum ve diğer ölçümlerin 100 g değerleri görüntülenebilir. Tam mikrobesin dosyası yalnızca ayrıntı açılınca yüklenir.

@@ -5,7 +5,7 @@ Requires internet, uses one search request (OFF rate limits apply).
 """
 import argparse,json,sys,urllib.parse,urllib.request,os,tempfile
 from pathlib import Path
-from import_openfoodfacts import row_to_product,valid_existing_product
+from import_openfoodfacts import row_to_product,valid_existing_product,valid_gtin
 
 API="https://world.openfoodfacts.org/api/v2/search"
 FIELDS="code,product_name_tr,product_name,brands,stores,countries_tags,nutriments,quantity,last_modified_t"
@@ -46,9 +46,24 @@ def main():
     items=response.get("products")
     if not isinstance(items,list):p.error("Unexpected OFF response")
     products={}
+    source_rows={}
     for item in items:
         if not isinstance(item,dict):continue
-        normalized=row_to_product(from_api(item))
+        source=from_api(item)
+        code=source["code"]
+        if isinstance(code,str):
+            # The TSV normalizer trims ASCII GTIN text. Use that same identity
+            # for source evidence, so padding cannot hide a contradictory row.
+            code=code.strip()
+            source["code"]=code
+        if isinstance(code,str) and valid_gtin(code):
+            # A malformed or implausible nutritional report still contributes
+            # conflicting source evidence. Checking duplicates *after* row
+            # normalization silently discards that row and chooses its peer.
+            if code in source_rows and source_rows[code]!=source:
+                p.exit(5,f"Conflicting OFF API source rows for barcode {code}; existing catalog unchanged.\n")
+            source_rows[code]=source
+        normalized=row_to_product(source)
         if normalized:
             barcode=normalized["barcode"]
             if barcode in products and products[barcode]!=normalized:

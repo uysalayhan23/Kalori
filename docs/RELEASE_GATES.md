@@ -6,6 +6,24 @@ Bu kayıt, kullanıcının **ara APK gönderme ve tekrar tekrar telefonda test y
 
 **Türkiye market/marka kabulü:** BİM, A101, ŞOK, Migros, Anpa Gross seçimleri; yalnız kaynakta bildirilen market bağlantıları; Türk markalarının `Eti`/`ETİ`, `Pınar`/`Pinar` yazım varyantları; stok garantisi olmayan şeffaf etiket; kaynak yoksa dürüst boş sonuç; ilk öğün ekranında kaynaklı Türk ürünleri; yalnız istenince Türkiye öncelikli OFF araması test edilmeli. 85 kayıt, tüm Türkiye market ürünleri tamamlandı demek değildir. Yeni besin kaydında kaynak/lisans/kcal/gram doğrulaması şart. [Veri politikası](TURKIYE_GIDA_VE_MARKET_STRATEJISI.md).
 
+**30 Kasım beşinci devam turu yeni negatif kapıları:** Android SAF
+belge seçicisi açılırken `SecurityException` atması JSON yedeğini veya
+WebView callback'ini bellekte tutmamalı, Activity çökmeden Türkçe uyarı
+vermeli ve yeniden denemeye izin vermelidir. V3 restore'un ilk journal
+`setItem` çağrısı yazdıktan sonra hata atsa dahi sahipli recovery marker
+silinmeden altı bölüm güvenli geri alınmalı. BP/adet, öğün günlüğü ve
+menü planı `setItem` sonrası başka sekmenin farklı ham verisini başarılı
+kayıt sanmamalı; başka sekmenin kayıtları zorla geri alınmamalı.
+Yalın `çilek` ve `somon` sorguları mevcut FNDDS'nin gerçek çilek/somon
+kaydına öncelik vermeli; açık çilekli süt/somon salatası/ızgara aramaları
+ve kaynak kcal/gram/ID korunmalı. OFF API aynı GTIN için geçersiz diye
+elenen bir çelişik ham satırı gizleyip diğerini güvenli ithal edemez;
+mevcut 85 katalog kaydını değiştirmeden reddeder. Harici yönlendirmeli
+HTTP 200 sayfa `service-worker`'ın güvenilir offline shell cache'ini
+zehirleyemez. İlk kurulumdaki `addAll` çapraz köken yönlendirmesinde de kurulum reddedilir ve yeni bozuk önbellek temizlenir. Shell `v47`; **53 Python** ve tüm Node/DOM/JVM, gerçek
+Java Gradle, **28/28 asset** doğrulanmalıdır. Resmî OFF API 503 ve 0
+yeni gerçek ürün; cihaz/SAF/PDF/TalkBack/emülatör/güç kesintisi **açık**.
+
 **30 Kasım dördüncü devam turu yeni negatif kapıları:** `onCreate`
 SharedPreferences `complete` ve `capture_complete` bozuk türü ve prefs
 erişim hatası Java kaynak davranışında çökmeyip eski kökeni/kişisel
