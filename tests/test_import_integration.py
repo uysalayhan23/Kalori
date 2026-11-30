@@ -28,6 +28,37 @@ def read_catalog(path):
     return json.loads(path.read_text(encoding="utf-8").split(PREFIX,1)[1].strip().removesuffix(";"))
 
 class ImportIntegrationTests(unittest.TestCase):
+    def test_off_country_tag_controls_cannot_forge_turkey_provenance(self):
+        """A hidden C0/bidi control is not a clean OFF Turkey country report.
+
+        Python strip() discards record separators from countries_tags, while
+        comma splitting can hide a bidi override after a genuine-looking tag.
+        Neither case justifies republishing a new barcode/nutrition label as a
+        sourced Turkish product. Existing catalog bytes must survive intact.
+        """
+        valid={"code":"8691234567890","product_name_tr":"Sentetik kaynak",
+               "countries_tags":"en:turkey","energy-kcal_100g":"120"}
+        self.assertIsNotNone(row_to_product(valid))
+        header,first,*_=FIXTURE.read_text(encoding="utf-8").splitlines()
+        columns=header.split("\t")
+        country_index=columns.index("countries_tags")
+        for contaminated in ("\x1cen:turkey","en:turkey\x1f","en:turkey,\u202e"):
+            with self.subTest(countries_tags=repr(contaminated)),tempfile.TemporaryDirectory() as tmp:
+                self.assertIsNone(row_to_product({**valid,"countries_tags":contaminated}),
+                    "source country control codes must not become trusted Turkey provenance")
+                target=Path(tmp)/"packaged-foods.js"
+                old=historic_product("96385074","Korunan tarihsel ürün",210)
+                existing_catalog(target,[old])
+                fields=first.split("\t")
+                fields[country_index]=contaminated
+                source=Path(tmp)/"untrusted-country.tsv"
+                source.write_text(header+"\n"+"\t".join(fields)+"\n",encoding="utf-8")
+                proc=subprocess.run([sys.executable,str(IMPORT),"--input",str(source),
+                                     "--output",str(target)],capture_output=True,text=True)
+                self.assertEqual(proc.returncode,0,proc.stderr)
+                self.assertEqual(read_catalog(target),[old],
+                    "malformed source-country claim cannot add an OFF barcode")
+
     def test_historical_off_js_prelude_cannot_be_silently_discarded(self):
         """Existing catalog wrapper is source evidence, not arbitrary JavaScript.
 

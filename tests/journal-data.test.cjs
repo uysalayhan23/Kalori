@@ -219,6 +219,27 @@ const equivalentPersonalFoodOrigins={...origins,
   {kcal:148,name:'Ev çorbası',id:'home-soup'}])}};
 assert.equal(JSON.parse(journal.mergeLegacySnapshots(equivalentPersonalFoodOrigins,{strict:true}).kalori_food_library_v1).length,2,
  'the same personal-food library with record and field order differences must not block migration');
+// V3 explicitly accepts 20,000 personal foods. The six-page migration visits
+// the foods.html origin twice (preferred first, then among all page origins).
+// An exact duplicate must not trigger its size guard before deduplication:
+// otherwise a completely healthy maximum-sized library can never migrate.
+const maxPersonalFoods=Array.from({length:20000},(_,index)=>({
+ id:'source-food-'+index,name:'Kayıtlı özel yiyecek '+index,kcal:150
+}));
+assert.equal(fullBackup.validFoods(maxPersonalFoods),true,'20,000 foods is a valid v3 library');
+const maxFoodOrigin={...origins,
+ 'foods.html':{kalori_food_library_v1:JSON.stringify(maxPersonalFoods)}};
+const beforeMaxFoodMigration=JSON.stringify(maxFoodOrigin);
+assert.equal(JSON.parse(journal.mergeLegacySnapshots(maxFoodOrigin,{strict:true}).kalori_food_library_v1).length,20000,
+ 'repeated source snapshots must not make a valid full 20,000-item library un-migratable');
+assert.equal(JSON.stringify(maxFoodOrigin),beforeMaxFoodMigration,
+ 'migrating a full personal library must preserve every original file-origin byte');
+const oversizedFoodOrigin={...origins,
+ 'foods.html':{kalori_food_library_v1:JSON.stringify([
+   ...maxPersonalFoods,{id:'source-food-extra',name:'Yeni kişisel ürün',kcal:150}
+ ])}};
+assert.throws(()=>journal.mergeLegacySnapshots(oversizedFoodOrigin,{strict:true}),/food.*(large|incompatible)/i,
+ 'the valid 20,000-item boundary must not permit a 20,001st distinct personal food');
 // A meal is also deletable: the complete journal [A] and [] from separate
 // file:// origins are not two append-only batches. The older page may still
 // contain a meal the user deleted. Importing the union into HTTPS resurrects

@@ -133,6 +133,10 @@
     'Pickles, cucumber, sour':'Ekşi salatalık turşusu',
     'Pickles, cucumber, sweet (includes bread and butter pickles)':'Tatlı salatalık turşusu (ekmek-tereyağı turşusu dâhil)',
     'Pickles, cucumber, dill or kosher dill':'Dereotlu salatalık turşusu',
+    'Rosemary, fresh':'Taze biberiye',
+    'Spices, rosemary, dried':'Kurutulmuş biberiye (baharat)',
+    'Spices, bay leaf':'Defne yaprağı (baharat)',
+    'Spices, sage, ground':'Öğütülmüş adaçayı (baharat)',
     Hazelnuts:'Fındık',
     'Olives, NFS':'Zeytin (türü belirtilmemiş)',
     'Tomatoes, raw':'Çiğ domates',
@@ -334,6 +338,15 @@
     'eksi salatalik tursusu':'pickles cucumber sour',
     'tatli salatalik tursusu':'pickles cucumber sweet',
     'dereotlu salatalik tursusu':'pickles cucumber dill',
+    // Distinct actual SR Legacy herb records: a generic biberiye query must
+    // reveal fresh AND dried sources, never infer one preparation or grams.
+    biberiye:'rosemary',
+    'taze biberiye':'rosemary fresh',
+    'kuru biberiye':'spices rosemary dried',
+    'defne yapragi':'spices bay leaf',
+    // "Adaçayı" can mean brewed tea in Turkish; only an explicitly ground
+    // spice query is mapped to the source's ground sage nutrition.
+    'ogutulmus adacayi':'spices sage ground',
     'misir yagi':'corn oil',
     // Simple Turkish fruit/fish names must not resolve to strawberry-flavored
     // milk or a salmon salad merely because the translated single token is

@@ -146,6 +146,28 @@ assert.ok(cucumberPickles.includes('usda-169379'),'plain cucumber pickles must o
 assert.ok(cucumberPickles.includes('usda-169378'),'plain cucumber pickles must offer sweet source without silently omitting it');
 assert.equal(api.search(official,'1 adet turşu',1)[0]?.id,'usda-2710097',
   'a counted pickle query must not invent a gram weight');
+// Turkey's cooking herbs already have original USDA SR Legacy measured
+// sources. Turkish lookups currently miss the distinct fresh/dried rosemary,
+// crumbled bay leaf and ground sage entirely. Never substitute a brewed tea
+// for a ground spice or invent an unspecified herb preparation/portion.
+for(const [query,id,name,kcal] of [
+  ['taze biberiye','usda-173473','Rosemary, fresh',131],
+  ['kuru biberiye','usda-171333','Spices, rosemary, dried',331],
+  ['defne yaprağı','usda-170917','Spices, bay leaf',313],
+  ['öğütülmüş adaçayı','usda-170935','Spices, sage, ground',315]
+]){
+  const record=api.search(official,query,1)[0];
+  assert.equal(record?.id,id,`source-backed Turkish herb search: ${query}`);
+  assert.equal(record.name,name,`original USDA English herb name for ${query}`);
+  assert.equal(record.kcal,kcal,`unmodified source kcal/100g for ${query}`);
+  assert.equal(record.source,'USDA SR Legacy 2018',`official herb provenance for ${query}`);
+  assert.ok(record.portions.some(portion=>Number.isFinite(portion.grams)&&portion.grams>0),
+    `original USDA measured portion grams for ${query}`);
+  assert.ok(api.displayLabel(record).includes(name),`show English source next to Turkish herb name: ${query}`);
+}
+const rosemaryTypes=api.search(official,'biberiye',10).map(food=>food.id);
+assert.ok(rosemaryTypes.includes('usda-173473')&&rosemaryTypes.includes('usda-171333'),
+  'unqualified rosemary must offer both real fresh and dried sources, without assuming preparation');
 // Real, distinct USDA SR Legacy seasoning sources are present already, but
 // Turkish names can return nothing or -- for muskat -- muskrat meat/wine.
 // Do not turn a fresh herb into a dried spice or a nutmeg into nutmeg butter.

@@ -487,6 +487,13 @@ public final class ActivityBehaviorHarness {
    check(blockedExternal.externalLaunches==linksBeforeBroken &&
      Toast.messages.size()>brokenLinkToasts,
      "corrupt navigation metadata must not launch an external app and must explain retry in Turkish");
+   // The same stale renderer can deliver a resource interception request
+   // whose URI accessor fails. This callback runs off the UI thread:
+   // it must not crash the Activity while recovering the private journal.
+   check(WebView.lastWebViewClient.shouldInterceptRequest(null,brokenNavigation)==null,
+     "stale WebView asset request must fail closed without crashing the renderer");
+   check(WebView.lastWebViewClient.shouldInterceptRequest(null,null)==null,
+     "missing WebView asset request must not abort the app asset loader");
    WebView.lastWebViewClient.onPageFinished(null,null);
    check(blockedExternal.externalLaunches==linksBeforeBroken,
      "a null finished page from a stale renderer must not trigger navigation");

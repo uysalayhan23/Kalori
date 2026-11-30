@@ -192,6 +192,49 @@ function screen(kind,options={}){
   assert.doesNotMatch(olderHtml,/Başka sekmede değişti/,'the PDF iframe truly contains the older snapshot');
 }
 {
+  // Another tab may delete a sensitive health history while the browser PDF
+  // srcdoc iframe is still loading. Hiding the list is insufficient: the
+  // detached old report remains in the DOM until a late load or 15s timeout.
+  const s=screen('bp',{browserPrint:true});
+  s.get('day').value='2026-11-28';s.get('time').value='10:00';
+  s.get('sys').value='122';s.get('dia').value='81';
+  s.get('note').value='Silinmesi istenen özel PDF notu';s.submit();
+  s.click('print');
+  assert.equal(s.frames.length,1,'fixture creates one printable private iframe');
+  const pending=s.frames[0];
+  assert.match(pending.srcdoc,/Silinmesi istenen özel PDF notu/);
+  s.storage.removeItem(api.KEYS.bp);
+  s.window.dispatch('storage',{key:api.KEYS.bp});
+  assert.equal(pending.removed,true,
+    'cross-tab deletion must immediately retire the hidden sensitive PDF without waiting 15 seconds');
+  pending.onload();
+  assert.equal(s.browserPrinted.length,0,'a cancelled old PDF must never print on a delayed iframe load');
+  assert.equal(s.storage.getItem(api.KEYS.bp),null,'PDF cancellation cannot recreate deleted health storage');
+  assert.match(s.get('status').textContent,/pdf|değiş|yeniden|iptal/i,'cancelled print needs a readable retry explanation');
+}
+{
+  // The same pending private frame must be retired when a six-section
+  // restore begins, not merely hidden from the list until its onload fires.
+  const s=screen('period',{browserPrint:true});
+  s.get('start').value='2026-11-20';s.get('end').value='2026-11-23';
+  s.get('note').value='Yedeğe girecek hassas not';s.submit();
+  s.click('print');
+  const stale=s.frames[0];
+  s.window.dispatch('storage',{key:'unrelated-user-setting'});
+  assert.notEqual(stale.removed,true,'unrelated storage updates must not cancel a valid pending PDF');
+  const marker='kalori_restore_pending_v1';
+  s.storage.setItem(marker,'{"phase":"restoring"}');
+  s.window.dispatch('storage',{key:marker});
+  assert.equal(stale.removed,true,'restore start must immediately dispose of in-flight private PDF');
+  s.storage.removeItem(marker);
+  s.window.dispatch('storage',{key:marker});
+  stale.onload();
+  assert.equal(s.browserPrinted.length,0,'the cancelled pre-restore PDF must not revive after marker removal');
+  s.click('print');
+  s.frames[1].onload();
+  assert.equal(s.browserPrinted.length,1,'a fresh PDF request remains available after verified restore completion');
+}
+{
   // A combined restore can start after PDF HTML was created, but before the
   // browser fires iframe.onload and opens its print dialog.
   const s=screen('period',{browserPrint:true});

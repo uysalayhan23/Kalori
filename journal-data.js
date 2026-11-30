@@ -318,11 +318,15 @@
         // complete personal backup would fail on an imported food.
         if(strict&&(typeof root.KaloriFullBackup?.validFoods!=='function'||
           !root.KaloriFullBackup.validFoods([item])))throw Error('Legacy food incompatible with v3');
-        if(foods.length>=20000){if(strict)throw Error('Legacy food library too large');continue;}
         const revision=legacyRevision(item);
         revisions.add(revision);
         const known=foodRevisions.get(item.id);
         if(known?.has(revision))continue;
+        // The preferred foods.html snapshot is visited again in originals.
+        // Check the 20,000-record v3 limit only for a NEW revision: an exact
+        // duplicate cannot consume another slot or block safe migration of
+        // an otherwise valid maximum-sized personal food library.
+        if(foods.length>=20000){if(strict)throw Error('Legacy food library too large');continue;}
         if(known)known.add(revision);
         else foodRevisions.set(item.id,new Set([revision]));
         let stored=item;

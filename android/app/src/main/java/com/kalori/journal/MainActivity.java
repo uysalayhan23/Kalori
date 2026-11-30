@@ -453,7 +453,18 @@ public class MainActivity extends Activity {
                 .addPathHandler("/assets/",new WebViewAssetLoader.AssetsPathHandler(this)).build();
         view.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest request){
-                return assetLoader.shouldInterceptRequest(request.getUrl());
+                // A renderer may detach while an asset request is in flight.
+                // This callback can execute off the main thread, so neither
+                // a malformed request nor an asset-loader exception may
+                // crash the personal diary or trigger UI-only error handling.
+                try{
+                    if(request==null)return null;
+                    Uri uri=request.getUrl();
+                    return uri==null?null:assetLoader.shouldInterceptRequest(uri);
+                }catch(RuntimeException error){
+                    android.util.Log.e("Kalori","WebView asset request unreadable",error);
+                    return null;
+                }
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
                 // The renderer or a malformed navigation parcel can throw

@@ -497,6 +497,26 @@ for(const damagedSection of ['journal','bp','profile']){
   assert.equal(corruptedMarkerStore.getItem(backup.TRANSACTION_KEY),markerBefore,
     'unsafe recovery must retain the marker for inspection instead of clearing it');
 }
+// A damaged or future restore marker may explicitly carry an additional
+// personal-data section in before/next while its `keys` array still lists
+// only the six known sections. Silently rolling back those six and deleting
+// the marker discards the sole evidence needed to recover the unknown notes.
+// It is safer to keep the marker and all existing records for manual review.
+for(const extraField of ['before','next']){
+  const unknownSectionStore=storage(second);
+  for(const [key,value] of crashed.map)unknownSectionStore.map.set(key,value);
+  const unexpected={...pending,[extraField]:{...pending[extraField],
+    hydrationNotes:extraField==='before'?'[{"day":"2026-11-30","note":"Hassas su notu"}]':'5:123abc:321cba'}};
+  const raw=JSON.stringify(unexpected);
+  unknownSectionStore.setItem(backup.TRANSACTION_KEY,raw);
+  const original=bytes(unknownSectionStore);
+  assert.throws(()=>backup.recoverPending(unknownSectionStore),/invalid|unknown|protect/i,
+    'an unlisted personal marker field must never disappear in a reported successful rollback');
+  assert.deepEqual(bytes(unknownSectionStore),original,
+    'unknown '+extraField+' evidence must block writes to all six live sections');
+  assert.equal(unknownSectionStore.getItem(backup.TRANSACTION_KEY),raw,
+    'the unreadable future personal section must remain available for recovery review');
+}
 // Old marker-v1 files had no transactionId and were written before the
 // stricter real-calendar-day validation. A syntactically intact old profile
 // must remain recoverable byte-for-byte even if it could not be newly saved.

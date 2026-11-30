@@ -16,7 +16,7 @@
     return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
   };
   let data={records:[]},editing='',editBaseline,blocked=false,page=0;
-  let browserPrintPending=false;
+  let browserPrintPending=false,cancelPendingBrowserPrint=null;
   const perPage=6;
   const feedback=(message,error=false)=>{status.textContent=message;status.className=error?'kh-error':'kh-success';};
   const restorePending=()=>{
@@ -250,6 +250,14 @@
     // once. A second load must neither reopen a print dialog nor revive a
     // report that was cancelled when restore/another-tab data changed.
     let frameSettled=false;
+    const retirePendingFrame=()=>{
+      if(frameSettled)return false;
+      frameSettled=true;browserPrintPending=false;cancelPendingBrowserPrint=null;
+      frame.remove();return true;
+    };
+    // A storage event can invalidate a pending srcdoc before onload fires.
+    // Retire the old private HTML immediately, not after a 15s timeout.
+    cancelPendingBrowserPrint=retirePendingFrame;
     frame.onload=()=>{
       if(frameSettled)return;
       // appendChild() first creates about:blank. Its initial load may arrive
@@ -261,12 +269,11 @@
       catch(error){loadedUrl=null;}
       if(loadedUrl==='about:blank')return;
       if(loadedUrl!=='about:srcdoc'){
-        frameSettled=true;browserPrintPending=false;
+        retirePendingFrame();
         feedback('PDF raporu güvenli olarak açılamadı. Kayıtlar korunuyor; tekrar deneyebilirsin.',true);
-        frame.remove();return;
+        return;
       }
-      frameSettled=true;
-      browserPrintPending=false;
+      frameSettled=true;browserPrintPending=false;cancelPendingBrowserPrint=null;
       try{
         // srcdoc loads later than the initial click. A v3 restore or another
         // tab's health edit may begin while the iframe is being prepared.
@@ -293,13 +300,11 @@
       // report was printed. Retire only this stalled frame, allow a retry,
       // and ignore any late load callback from the cancelled report.
       setTimeout(()=>{
-        if(frameSettled)return;
-        frameSettled=true;browserPrintPending=false;
-        frame.remove();
+        if(!retirePendingFrame())return;
         feedback('PDF raporu zamanında açılamadı. Kayıtların korunuyor; tekrar deneyebilirsin.',true);
       },15000);
     }
-    catch(error){frameSettled=true;browserPrintPending=false;frame.remove();feedback('PDF hazırlanamadı. Kayıtlar korunuyor; tekrar deneyebilirsin.',true);}
+    catch(error){retirePendingFrame();feedback('PDF hazırlanamadı. Kayıtlar korunuyor; tekrar deneyebilirsin.',true);}
   });
   window.addEventListener('storage',event=>{
     // A different tab's localStorage.clear() publishes key === null. Refresh
@@ -308,8 +313,11 @@
     // the list leaves that deleted or temporarily restored note exposed.
     if(event.key===null)reset();
     if(event.key===null||event.key===api.KEYS[kind]||event.key==='kalori_restore_pending_v1'){
+      const printCancelled=cancelPendingBrowserPrint?.()===true;
       reload();
       if(editing&&(blocked||!data.records.some(row=>row.id===editing)))reset();
+      if(printCancelled&&!blocked)
+        feedback('Sağlık kayıtları başka sekmede değişti. Bekleyen PDF iptal edildi; yeniden deneyebilirsin.',true);
     }
   });
   reset();reload();

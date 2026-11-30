@@ -178,7 +178,13 @@ def valid_gtin(barcode):
     return checksum%10==0
 
 def reported_in_turkey(row):
-    countries=[x.strip() for x in (row.get("countries_tags") or "").lower().split(",")]
+    raw_countries=row.get("countries_tags") or ""
+    # Country tags are provenance, too. Inspect the raw source *before*
+    # splitting/strip(): C0 record separators can disappear and a bidi
+    # control in another segment can be silently ignored while publishing a
+    # misleadingly clean en:turkey claim with sourced nutrition/GTIN.
+    if not safe_source_label(raw_countries):return False
+    countries=[x.strip() for x in raw_countries.lower().split(",")]
     return "en:turkey" in countries or "tr:turkiye" in countries
 
 def row_to_product(row):

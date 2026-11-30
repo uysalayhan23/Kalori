@@ -1,5 +1,5 @@
 /* Offline app shell only: never cache API responses or private diary data. */
-const VERSION="kalori-static-v65";
+const VERSION="kalori-static-v66";
 const SHELL=["./","./index.html","./foods.html","./meal-builder.html","./profile.html","./barcode.html","./history.html","./tracking.html","./blood-pressure.html","./period-tracker.html","./health-records.js","./health-ui.js","./food-search.js","./food-discovery.js","./food-catalog.js","./packaged-foods.js","./usda-foods.js","./usda-nutrients.json","./food-nutrition-ui.js","./food-quality.js","./journal-data.js","./full-backup.js","./kalori-ui.css","./kalori-nav.js","./apple-touch-icon.png","./icon-192.png","./icon-512.png","./manifest.webmanifest"];
 function trustedShellMime(url,response){
   // A 200 login/error document can be served at the exact same URL as a JS,
@@ -9,6 +9,11 @@ function trustedShellMime(url,response){
   // origin's explicit private/no-store instruction or an instruction that
   // every subsequent use requires online revalidation. A no-cache response
   // may be stored by a normal HTTP cache, but must not be served offline.
+  // A successful 200 HTML page can vary by sign-in cookies or bearer auth
+  // while still claiming public cacheability. Offline CacheStorage must not
+  // bind a personalized body to the universal diary shell request URL.
+  const varies=response?.headers?.get?.("vary")||"";
+  if(varies.split(",").some(field=>/^(?:cookie|authorization|\*)$/i.test(field.trim())))return false;
   const policy=response?.headers?.get?.("cache-control")||"";
   if(/(?:^|,)\s*(?:private|no-store|no-cache|must-revalidate|proxy-revalidate)(?=[,;=\s]|$)/i.test(policy))return false;
   const mime=response?.headers?.get?.("content-type")?.split(";",1)[0].trim().toLowerCase()||"";

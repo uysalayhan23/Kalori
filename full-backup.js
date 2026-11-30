@@ -242,6 +242,12 @@
         !/^(?:0|[1-9]\d*):[0-9a-f]{1,8}(?::[0-9a-f]{1,8})?$/.test(marker.next[name]))return false;
       if(!validStoredSection(name,marker.before[name],marker.transactionId===undefined))return false;
     }
+    // A marker may be the ONLY surviving evidence of a future personal-data
+    // section after an interrupted restore. Never discard its unlisted
+    // before/next snapshots while claiming complete recovery of known keys.
+    // All historic v1 markers wrote one before and next value per listed key.
+    if(Object.keys(marker.before).length!==seen.size||Object.keys(marker.next).length!==seen.size)
+      return false;
     return true;
   }
   function recoverPending(storage){
