@@ -42,6 +42,7 @@
     'Lime, raw':'Çiğ misket limonu',
     'Passion fruit, raw':'Çiğ çarkıfelek meyvesi (marakuya)',
     'Kiwi fruit, raw':'Çiğ kivi',
+    'Mulberries, raw':'Çiğ dut',
     'Fish, salmon, NFS':'Somon (hazırlama türü belirtilmemiş)',
     'Grapes, raw':'Çiğ üzüm',
     'Eggplant, raw':'Çiğ patlıcan',
@@ -189,7 +190,7 @@
     misir:'corn',bulgur:'bulgur',irmik:'semolina',un:'flour',bal:'honey',
     sarimsak:'garlic',brokoli:'broccoli',marul:'lettuce',zeytin:'olive',
     salata:'salad',sise:'bottled',pirasa:'leek',pancar:'beet',turp:'radish',
-    bezelye:'pea',lahana:'cabbage',incir:'fig',pazi:'chard',bamya:'okra',
+    bezelye:'pea',lahana:'cabbage',incir:'fig',dut:'mulberries',pazi:'chard',bamya:'okra',
     semizotu:'purslane',kuskonmaz:'asparagus',kereviz:'celeriac',
     balkabagi:'pumpkin',feslegen:'basil',zencefil:'ginger',
     gogus:'breast',gogsu:'breast',sarisi:'yolk',aki:'white',sade:'plain',pilav:'pilaf',pilavi:'pilaf',
@@ -289,6 +290,9 @@
     // "taze kivi" must not be misread as a juice or a guessed fruit weight.
     'kivi meyvesi':'kiwi fruit raw',
     'taze kivi':'kiwi fruit raw',
+    // "Dut" is the genuine SR Legacy mulberry, not an English "Dutch"
+    // meat/food prefix. Only the fresh/raw source is explicitly selected.
+    'taze dut':'mulberries raw',
     kiraz:'cherries raw',visne:'cherries sour red raw',
     'kuru kiraz':'cherries dried',
     'hindistan cevizi':'coconut fresh',

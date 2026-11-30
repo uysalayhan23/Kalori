@@ -406,6 +406,28 @@ const independentSourcePlan={...menuFoodConflict,
    lines:[{meal:'Kahvaltı',id:'usda-2709170',grams:65}]}})}};
 assert.doesNotThrow(()=>journal.mergeLegacySnapshots(independentSourcePlan,{strict:true}),
  'a saved USDA plan unrelated to the colliding personal-food ID remains safe');
+// The migration-generated ~legacy-1 ID itself can collide with a different,
+// genuinely saved food ID. Without detecting that collision, a menu linked
+// to the genuine food is silently reassigned to the synthetic duplicate.
+const syntheticFoodId='user-real-suffix';
+const realSuffixId=syntheticFoodId+'~legacy-1';
+const suffixOriginal={id:syntheticFoodId,name:'Yoğurt',kcal:65};
+const suffixRevised={id:syntheticFoodId,name:'Börek',kcal:350};
+const genuinelyNamedSuffix={id:realSuffixId,name:'Mercimek',kcal:110};
+const suffixPlan={'2026-11-30':{version:0,
+ lines:[{meal:'Kahvaltı',id:realSuffixId,grams:90}]}};
+const suffixCollisionOrigins={...origins,
+ 'foods.html':{kalori_food_library_v1:JSON.stringify([suffixOriginal])},
+ 'meal-builder.html':{kalori_food_library_v1:JSON.stringify([suffixRevised,genuinelyNamedSuffix]),
+  [plansKey]:JSON.stringify(suffixPlan)}};
+assert.equal(fullBackup.validFoods([suffixRevised,genuinelyNamedSuffix]),true);
+assert.equal(fullBackup.validPlans(suffixPlan),true);
+const suffixCollisionRaw=JSON.stringify(suffixCollisionOrigins);
+assert.throws(()=>journal.mergeLegacySnapshots(suffixCollisionOrigins,{strict:true}),
+ /food.*plan.*conflict|plan.*food.*conflict/i,
+ 'synthetic migration IDs must not steal an existing saved menu food ID');
+assert.equal(JSON.stringify(suffixCollisionOrigins),suffixCollisionRaw,
+ 'ambiguous synthetic versus real food IDs must leave every old origin unchanged');
 const equivalentProfile={...intact,
  'history.html':{[profileKey]:JSON.stringify({measurements:[],nickname:'Ayhan'})}
 };

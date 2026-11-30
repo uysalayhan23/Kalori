@@ -45,6 +45,9 @@ for(const badTimestamp of [null,{},'not-a-date','2026-02-30T12:00:00.000Z',
   // cannot exceed 14 hours. A v3 export with a fake time-zone claim must not
   // certify six personal sections as a legitimate backed-up snapshot.
   '2026-11-29T09:15:00+23:59','2026-11-29T09:15:00-14:01',
+  // Real time zones extend at most UTC-12 in the west. The timestamp
+  // validator currently treats impossible -13/-14 as symmetric with +14.
+  '2026-11-29T09:15:00-13:00','2026-11-29T09:15:00-14:00',
   '2026-11-29T09:15:00+14:30']){
   const invalidTimestamp={...saved,exportedAt:badTimestamp};
   assert.equal(backup.validBundle(invalidTimestamp),false,
@@ -62,6 +65,14 @@ assert.equal(backup.validBundle({...saved,exportedAt:'2026-11-29T09:15:00Z'}),tr
   'historical ISO timestamps without milliseconds must remain readable');
 assert.equal(backup.validBundle({...saved,exportedAt:'2026-11-29T09:15:00+14:00'}),true,
   'a genuine maximum UTC offset remains valid for Pacific historical exports');
+assert.equal(backup.validBundle({...saved,exportedAt:'2026-11-29T09:15:00-12:00'}),true,
+  'the westernmost real UTC-12 source timestamp remains valid');
+for(const badWest of ['2026-11-29T09:15:00-13:00','2026-11-29T09:15:00-14:00']){
+  const historicalV2={format:'kalori_backup_v2',version:2,exportedAt:badWest,
+    journal:first.journal,bp:first.bp,period:first.period};
+  assert.equal(backup.validBundle(historicalV2),false,
+    'v2 must not accept a fictitious west-of-UTC-12 source time zone: '+badWest);
+}
 // A file labeled v3 with a seventh personal-data section must not be
 // silently treated as our six-section schema. Otherwise restore reports
 // success but simply discards records the supplied file explicitly contains.

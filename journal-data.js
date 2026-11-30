@@ -376,6 +376,10 @@
             const suffix='~legacy-'+(++foodMigrationSuffix);
             id=item.id.slice(0,200-suffix.length)+suffix;
           }while(foodIds.has(id));
+          // This invented migration ID may already be named by an original
+          // menu plan (or by a genuine food in a later origin). Never retarget
+          // that old plan to this unrelated, renamed nutrition record.
+          if(strict)conflictingFoodIds.add(id);
           stored={...item,id};
         }
         foodIds.add(stored.id);foods.push(stored);

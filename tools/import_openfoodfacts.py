@@ -71,8 +71,10 @@ def safe_source_timestamp(value):
         # datetime accepts artificial offsets up to 23:59. These are not
         # possible real-world source modification zones, yet would be
         # republished as a credible OFF lastModified provenance timestamp.
+        # The civil bounds are asymmetric: UTC-12 to UTC+14. A symmetric
+        # +/-14 check wrongly ratifies impossible UTC-12:30 or UTC-13 dates.
         # Keep valid ISO dates, UTC and historical timezone-less exports.
-        return offset is None or abs(offset)<=timedelta(hours=14)
+        return offset is None or -timedelta(hours=12)<=offset<=timedelta(hours=14)
     except ValueError:
         return False
 

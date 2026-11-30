@@ -22,6 +22,7 @@ import android.webkit.WebView;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebBackForwardList;
 import android.webkit.WebHistoryItem;
+import android.webkit.WebSettings;
 import android.widget.Toast;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -77,6 +78,8 @@ public final class ActivityBehaviorHarness {
  static class ProbeWebView extends WebView {
    int navigations=0,reloads=0,clears=0;
    boolean throwOnEvaluate=false;
+   boolean throwOnLoadUrl=false;
+   boolean throwOnDisableFileAccess=false,javascriptDisabled=false;
    boolean throwOnStopLoading=false,throwOnRemoveBridge=false,throwOnDestroy=false;
    boolean throwOnPause=false,throwOnResume=false;
    boolean throwOnCanGoBack=false,throwOnGoBack=false,hasHistory=false;
@@ -92,6 +95,16 @@ public final class ActivityBehaviorHarness {
    String lastUrl,divertDuringCapture,divertDuringRestore;
    Runnable beforeCaptureCallback;
    ProbeWebView(android.app.Activity a){super(a);}
+   final WebSettings probeSettings=new WebSettings(){
+     @Override public void setAllowFileAccess(boolean allowed){
+       if(!allowed && throwOnDisableFileAccess)
+         throw new IllegalStateException("WebView renderer detached before file-origin access disabled");
+     }
+     @Override public void setJavaScriptEnabled(boolean enabled){
+       if(!enabled)javascriptDisabled=true;
+     }
+   };
+   @Override public WebSettings getSettings(){return probeSettings;}
    @Override public void evaluateJavascript(String script,ValueCallback<String> callback){
      if(throwOnEvaluate)throw new IllegalStateException("WebView renderer detached");
      if(divertDuringCapture!=null && script.contains("JSON.stringify(data)"))
@@ -110,7 +123,10 @@ public final class ActivityBehaviorHarness {
      if(callback==null)throw new AssertionError("expected a pending asynchronous JS callback");
      callback.onReceiveValue(result);
    }
-   @Override public void loadUrl(String url){navigations++;lastUrl=url;}
+   @Override public void loadUrl(String url){
+     if(throwOnLoadUrl)throw new IllegalStateException("WebView renderer detached before legacy page transition");
+     navigations++;lastUrl=url;
+   }
    @Override public String getUrl(){
      if(throwOnGetUrl)throw new IllegalStateException("renderer detached before asynchronous JS response");
      return lastUrl;
@@ -183,6 +199,8 @@ public final class ActivityBehaviorHarness {
  }
  static class CheckActivity extends MainActivity {
    int opened=0,closed=0;
+   int finishes=0;
+   @Override public void finish(){finishes++;}
    int printRequests=0;
    boolean failWrite=false,failClose=false;
    boolean failPrefsLookup=false;
@@ -1017,6 +1035,49 @@ public final class ActivityBehaviorHarness {
    runMigration(asyncCaptureActivity,"readLegacyStorage",web[0]);
    check(asyncCapturePrefs.commits==1 && web[0].navigations==1,
      "legacy capture must retry after an asynchronous renderer error");
+
+   // After a JS capture callback has durably saved one old-origin snapshot,
+   // the renderer can detach before the NEXT old file page is opened.
+   // A thrown loadUrl is outside the initiating evaluateJavascript try/catch.
+   // The Activity must close rather than strand the user on an already-
+   // captured page where new diary edits would be omitted from the transfer.
+   MigrationPrefs detachedNextPrefs=new MigrationPrefs();
+   CheckActivity detachedNextActivity=migrationActivity(detachedNextPrefs,web);
+   web[0].delayJavascript=true;
+   runMigration(detachedNextActivity,"readLegacyStorage",web[0]);
+   web[0].throwOnLoadUrl=true;
+   web[0].deliverJavascript();
+   check(!"{}".equals(detachedNextPrefs.durablePending) &&
+     !detachedNextPrefs.durableCaptureComplete && !detachedNextPrefs.migrationComplete &&
+     web[0].navigations==0 && detachedNextActivity.finishes==1 && web[0].javascriptDisabled,
+     "failed next-origin load must close the stale editor without losing the saved source copy");
+
+   // More serious: the final file-origin snapshot and capture_complete can
+   // already be committed when the HTTPS load throws. Leaving the old page
+   // editable would lose any new records added after that final snapshot.
+   MigrationPrefs detachedHttpsPrefs=new MigrationPrefs();
+   CheckActivity detachedHttpsActivity=migrationActivity(detachedHttpsPrefs,web);
+   set(detachedHttpsActivity,"legacyPageIndex",5);
+   web[0].lastUrl="file:///android_asset/barcode.html";
+   web[0].delayJavascript=true;
+   runMigration(detachedHttpsActivity,"readLegacyStorage",web[0]);
+   web[0].throwOnLoadUrl=true;
+   web[0].deliverJavascript();
+   check(!"{}".equals(detachedHttpsPrefs.durablePending) &&
+     detachedHttpsPrefs.durableCaptureComplete && !detachedHttpsPrefs.migrationComplete &&
+     web[0].navigations==0 && detachedHttpsActivity.finishes==1 && web[0].javascriptDisabled,
+     "failed HTTPS transition must close the stale legacy editor after durable capture");
+   MigrationPrefs detachedSettingsPrefs=new MigrationPrefs();
+   CheckActivity detachedSettingsActivity=migrationActivity(detachedSettingsPrefs,web);
+   set(detachedSettingsActivity,"legacyPageIndex",5);
+   web[0].lastUrl="file:///android_asset/barcode.html";
+   web[0].delayJavascript=true;
+   runMigration(detachedSettingsActivity,"readLegacyStorage",web[0]);
+   web[0].throwOnDisableFileAccess=true;
+   web[0].deliverJavascript();
+   check(detachedSettingsPrefs.durableCaptureComplete && !detachedSettingsPrefs.migrationComplete &&
+     web[0].navigations==0 && detachedSettingsActivity.finishes==1 && web[0].javascriptDisabled,
+     "failed legacy file-access shutdown must close stale editor and preserve durable last snapshot");
 
    MigrationPrefs asyncRestorePrefs=new MigrationPrefs();
    CheckActivity asyncRestoreActivity=capturedMigrationActivity(asyncRestorePrefs,web);

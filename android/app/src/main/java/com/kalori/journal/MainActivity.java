@@ -155,6 +155,20 @@ public class MainActivity extends Activity {
         }
         return false;
     }
+    private void stopLegacyCaptureAfterNavigationError(WebView browser,RuntimeException error){
+        // A snapshot may already be durably committed when the renderer dies
+        // before the next file-origin/HTTPS navigation. Never leave an old
+        // page editable after its last capture: newer records on that page
+        // would otherwise be absent from the eventual HTTPS restore.
+        android.util.Log.e("Kalori","Legacy capture navigation failed",error);
+        legacyNavigationAllowed=false;
+        try{browser.getSettings().setJavaScriptEnabled(false);}
+        catch(RuntimeException disabledError){
+            android.util.Log.e("Kalori","Legacy editor could not be disabled",disabledError);
+        }
+        Toast.makeText(this,"Eski kayıtlar korundu, ancak sayfa açılamadı. Uygulamayı yeniden açın.",Toast.LENGTH_LONG).show();
+        finish(); // A fresh Activity resumes from the durable migration flags.
+    }
     private void readLegacyStorage(WebView browser){
         final int capturedPage=legacyPageIndex;
         final String expectedUrl=LEGACY_ORIGIN+LEGACY_PAGES[capturedPage];
@@ -217,8 +231,13 @@ public class MainActivity extends Activity {
             }
             legacyCaptureBusy=false;
             if(capturedPage+1<LEGACY_PAGES.length){
-                legacyPageIndex=capturedPage+1;
-                browser.loadUrl(LEGACY_ORIGIN+LEGACY_PAGES[legacyPageIndex]);
+                try{
+                    legacyPageIndex=capturedPage+1;
+                    browser.loadUrl(LEGACY_ORIGIN+LEGACY_PAGES[legacyPageIndex]);
+                }catch(RuntimeException error){
+                    legacyPageIndex=capturedPage;
+                    stopLegacyCaptureAfterNavigationError(browser,error);
+                }
             } else {
                 // Keep the last old-origin page retryable until the durable
                 // capture-complete marker actually commits. Advancing the
@@ -230,8 +249,12 @@ public class MainActivity extends Activity {
                 }
                 legacyPageIndex=LEGACY_PAGES.length;
                 legacyNavigationAllowed=false;
-                browser.getSettings().setAllowFileAccess(false);
-                browser.loadUrl(ASSET_ORIGIN+"index.html");
+                try{
+                    browser.getSettings().setAllowFileAccess(false);
+                    browser.loadUrl(ASSET_ORIGIN+"index.html");
+                }catch(RuntimeException error){
+                    stopLegacyCaptureAfterNavigationError(browser,error);
+                }
             }
         });}
         catch(RuntimeException error){

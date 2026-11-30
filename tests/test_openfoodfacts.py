@@ -69,7 +69,11 @@ class OFFTests(unittest.TestCase):
         # source modification date, including through additive old-catalog QA.
         for stamped in ("2024-02-29T12:30:00+23:59",
                         "2024-02-29T12:30:00-23:59",
-                        "2024-02-29T12:30:00+14:30"):
+                        "2024-02-29T12:30:00+14:30",
+                        # Civil source times do not have a symmetric -14 side:
+                        # the negative limit is UTC-12, not UTC-14.
+                        "2024-02-29T12:30:00-13:00",
+                        "2024-02-29T12:30:00-12:30"):
             with self.subTest(invalid_timestamp=stamped):
                 row=self.valid();row["last_modified_datetime"]=stamped
                 self.assertIsNone(row_to_product(row))

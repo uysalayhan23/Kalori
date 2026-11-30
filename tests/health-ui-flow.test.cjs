@@ -896,4 +896,48 @@ function screen(kind,options={}){
   assert.equal(s.get('cancel').hidden,false,'the still-valid edit remains available');
   assert.match(s.printed[0].html,/Başka satır/,'PDF includes the new independent record');
 }
+{
+  // A StorageEvent from another tab is queued, not delivered synchronously.
+  // Clicking an already-rendered Edit button must not copy the old private
+  // BP/period note back into the form after that exact row was replaced.
+  for(const kind of ['bp','period']){
+    const original=kind==='bp'
+      ?{id:'delayed-edit',day:'2026-11-28',time:'09:30',sys:120,dia:80,pulse:70,note:'Eski hassas not'}
+      :{id:'delayed-edit',start:'2026-11-20',end:'2026-11-24',flow:'Orta',note:'Eski hassas not'};
+    const s=screen(kind,{initialEntries:[[api.KEYS[kind],JSON.stringify({records:[original]})]]});
+    const staleEditButton=s.get('records').children[0].children[1].children[0];
+    api.saveRow(s.storage,kind,{...original,note:'Yeni kaynak notu'},original);
+    staleEditButton.dispatch('click'); // no StorageEvent yet
+    assert.equal(s.get('note').value,'',kind+' Edit tap must not resurface an externally superseded private note');
+    assert.equal(s.get('cancel').hidden,true,kind+' Edit tap must not start a stale editing session');
+    assert.equal(s.document.activeElement,s.get('records'),kind+' stale Edit button must return keyboard focus to refreshed history');
+    assert.equal(api.read(s.storage,kind).records[0].note,'Yeni kaynak notu',kind+' stale-tap cleanup must not write health storage');
+    const deleted=screen(kind,{initialEntries:[[api.KEYS[kind],JSON.stringify({records:[original]})]]});
+    const deletedButton=deleted.get('records').children[0].children[1].children[0];
+    api.removeRow(deleted.storage,kind,original.id,original);
+    deletedButton.dispatch('click');
+    assert.equal(deleted.get('note').value,'',kind+' Edit tap must not reveal a note from an already-deleted row');
+    assert.equal(deleted.get('cancel').hidden,true,kind+' deleted row cannot enter stale edit mode');
+    assert.equal(deleted.document.activeElement,deleted.get('records'),kind+' deleted Edit button must not strand keyboard focus');
+
+    const pending=screen(kind,{initialEntries:[[api.KEYS[kind],JSON.stringify({records:[original]})]]});
+    const pendingButton=pending.get('records').children[0].children[1].children[0];
+    const raw=pending.storage.getItem(api.KEYS[kind]);
+    pending.storage.setItem('kalori_restore_pending_v1','{"phase":"restoring"}');
+    pendingButton.dispatch('click');
+    assert.equal(pending.get('note').value,'',kind+' Edit tap during restore must not reveal pre-restore notes');
+    assert.equal(pending.get('records').children.length,0,kind+' restore-in-progress must hide transitional rows');
+    assert.equal(pending.storage.getItem(api.KEYS[kind]),raw,kind+' UI guard leaves source bytes unmodified');
+
+    const unchanged=screen(kind,{initialEntries:[[api.KEYS[kind],JSON.stringify({records:[original]})]]});
+    const validButton=unchanged.get('records').children[0].children[1].children[0];
+    const other=kind==='bp'
+      ?{id:'unrelated',day:'2026-11-29',time:'10:15',sys:125,dia:80,pulse:70,note:'İkinci satır'}
+      :{id:'unrelated',start:'2026-11-26',end:'2026-11-29',flow:'Hafif',note:'İkinci satır'};
+    api.createRow(unchanged.storage,kind,other);
+    validButton.dispatch('click');
+    assert.equal(unchanged.get('note').value,original.note,kind+' unrelated new row must not block legitimate Edit');
+    assert.equal(unchanged.get('cancel').hidden,false,kind+' unchanged row stays editable despite delayed event');
+  }
+}
 console.log('PASS: simulated health UI saves, stale edits, period overlaps and range filters, deletes and Android PDF bridge.');

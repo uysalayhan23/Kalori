@@ -11,7 +11,7 @@ public class Activity {
  public static final int RESULT_OK=-1;
  public static final int MODE_PRIVATE=0;
  protected void onCreate(Bundle b){} protected void onSaveInstanceState(Bundle b){} protected void onPause(){} protected void onResume(){} protected void onActivityResult(int req,int result,Intent data){} protected void onDestroy(){}
- public void onBackPressed(){} public void setContentView(Object v){} public void runOnUiThread(Runnable r){} public void startActivity(Intent i){} public void startActivityForResult(Intent i,int r){}
+ public void onBackPressed(){} public void finish(){} public void setContentView(Object v){} public void runOnUiThread(Runnable r){} public void startActivity(Intent i){} public void startActivityForResult(Intent i,int r){}
  public ContentResolver getContentResolver(){return null;}
  public Object getSystemService(String name){return null;}
  public android.content.SharedPreferences getSharedPreferences(String name,int mode){return null;}

@@ -23,15 +23,18 @@
     // invalid value must not certify a damaged file for a six-section restore.
     if(value===undefined)return true;
     if(typeof value!=='string'||value.length>40)return false;
-    const match=/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:Z|[+-](\d{2}):(\d{2}))$/.exec(value);
-    const offsetHours=match?.[5]===undefined?0:Number(match[5]);
-    const offsetMinutes=match?.[6]===undefined?0:Number(match[6]);
+    const match=/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:Z|([+-])(\d{2}):(\d{2}))$/.exec(value);
+    const offsetHours=match?.[6]===undefined?0:Number(match[6]);
+    const offsetMinutes=match?.[7]===undefined?0:Number(match[7]);
     // Date.parse accepts offsets such as +23:59, although an actual UTC
-    // time-zone offset cannot exceed 14:00. Do not certify source metadata
-    // from a purported full personal backup carrying an impossible zone.
+    // time-zone offset reaches at most +14:00 east or -12:00 west. Do not
+    // accept fictitious -13:00/-14:00 source metadata merely because the
+    // numeric magnitude is no greater than the eastern limit. A supplied
+    // source date with an impossible zone cannot certify a personal backup.
+    const limit=match?.[5]==='-'?12:14;
     return !!match&&day(match[1])&&Number(match[2])<=23&&Number(match[3])<=59&&
       Number(match[4])<=59&&offsetMinutes<=59&&
-      (offsetHours<14||(offsetHours===14&&offsetMinutes===0))&&
+      (offsetHours<limit||(offsetHours===limit&&offsetMinutes===0))&&
       Number.isFinite(Date.parse(value));
   }
   const boundedString=(v,max)=>v===undefined||(typeof v==='string'&&v.length<=max);

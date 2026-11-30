@@ -34,6 +34,25 @@
     catch(error){return false;}
   };
   const uncertainRestoreWrite=()=>feedback('Yedek geri yüklemesi sırasında kayıt işleminin sonucu belirsiz. Ana ekranı açıp kurtarmayı tamamla, sonra kayıtlarını kontrol et. Aynı işlemi hemen tekrarlama.',true);
+  function sameSourceRow(first,second){
+    // Imported health rows may include deeply nested source annotations.
+    // A shallow comparison rejects unchanged objects after localStorage
+    // JSON.parse, while recursive comparisons may overflow the call stack.
+    const pending=[[first,second]];
+    while(pending.length){
+      const [left,right]=pending.pop();
+      if(left===right)continue;
+      if(!left||!right||typeof left!=='object'||typeof right!=='object'||
+        Array.isArray(left)!==Array.isArray(right))return false;
+      const leftKeys=Object.keys(left).sort(),rightKeys=Object.keys(right).sort();
+      if(leftKeys.length!==rightKeys.length)return false;
+      for(let index=0;index<leftKeys.length;index++){
+        if(leftKeys[index]!==rightKeys[index])return false;
+        pending.push([left[leftKeys[index]],right[rightKeys[index]]]);
+      }
+    }
+    return true;
+  }
   function reload(){
     try{
       // The v3 restore marker can survive a crash while the six personal
@@ -91,6 +110,22 @@
     return el;
   }
   function edit(row){
+    // An already-rendered Edit button can be clicked before another tab's
+    // StorageEvent arrives. Re-read the durable source before copying any
+    // cached private note into an editable field; a restore can also start
+    // in this gap. Never re-open a replaced or deleted health snapshot.
+    reload();
+    const current=data.records.find(item=>item.id===row.id);
+    if(blocked||!current||!sameSourceRow(current,row)){
+      retireBrowserReports();
+      reset();
+      if(!blocked)feedback('Bu kayıt başka bir sekmede değiştirildi veya silindi. Güncel listeden yeniden seç.',true);
+      // reload replaced the button the user just activated. Keep keyboard
+      // and TalkBack focus on the refreshed history, not a detached control.
+      try{records.tabIndex=-1;records.focus();}catch(error){}
+      return;
+    }
+    row=current;
     editing=row.id;editBaseline={...row};
     const fields=isBP?['day','time','sys','dia','pulse','note']:['start','end','flow','note'];
     // Older valid cycle records may omit optional fields entirely. Native

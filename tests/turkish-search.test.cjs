@@ -118,3 +118,30 @@ assert.equal(foodSearch.search(official,'kivi suyu',1).length,0,
 assert.ok(foodSearch.displayLabel(kiwi).startsWith('Çiğ kivi ('),
   'verified Turkish kiwi name should be visible alongside original source');
 assert.ok(foodSearch.displayLabel(kiwi).includes(kiwi.name));
+
+// Turkish "dut" means mulberry, not the English prefix of "Dutch" meat,
+// cocoa or baby food. The unmodified SR Legacy raw fruit is already shipped.
+const mulberry=foodSearch.search(official,'dut',1)[0];
+assert.equal(mulberry?.id,'usda-169913',
+  'bare Turkish dut must select the real source mulberry, not Dutch brand loaf');
+assert.equal(mulberry.name,'Mulberries, raw');
+assert.equal(mulberry.source,'USDA SR Legacy 2018');
+assert.equal(mulberry.kcal,43);
+assert.deepEqual([mulberry.protein,mulberry.carbs,mulberry.fat],[1.44,9.8,0.39]);
+assert.deepEqual(mulberry.portions,[
+  {grams:140,label:'cup'},
+  {grams:15,label:'fruit'}
+]);
+assert.equal(foodSearch.search(official,'taze dut',1)[0]?.id,mulberry.id);
+assert.equal(foodSearch.search(official,'1 kase dut',1)[0]?.id,mulberry.id,
+  'a user-entered bowl amount must not invent a new sourced gram weight');
+assert.deepEqual(foodSearch.search(official,'dut',8).map(food=>food.id),[mulberry.id],
+  'English Dutch sausage/cocoa names must not pollute Turkish fruit results');
+assert.equal(foodSearch.search(official,'Dutch brand loaf',1)[0]?.id,'usda-173861',
+  'the original English source title remains searchable when explicitly requested');
+assert.notEqual(foodSearch.search(official,'kuru dut',1)[0]?.id,mulberry.id,
+  'dried mulberries must not inherit the raw fruit nutrition');
+assert.notEqual(foodSearch.search(official,'dut suyu',1)[0]?.id,mulberry.id,
+  'mulberry juice must not inherit the raw fruit nutrition');
+assert.ok(foodSearch.displayLabel(mulberry).startsWith('Çiğ dut ('));
+assert.ok(foodSearch.displayLabel(mulberry).includes(mulberry.name));
