@@ -6,6 +6,23 @@ Bu kayıt, kullanıcının **ara APK gönderme ve tekrar tekrar telefonda test y
 
 **Türkiye market/marka kabulü:** BİM, A101, ŞOK, Migros, Anpa Gross seçimleri; yalnız kaynakta bildirilen market bağlantıları; Türk markalarının `Eti`/`ETİ`, `Pınar`/`Pinar` yazım varyantları; stok garantisi olmayan şeffaf etiket; kaynak yoksa dürüst boş sonuç; ilk öğün ekranında kaynaklı Türk ürünleri; yalnız istenince Türkiye öncelikli OFF araması test edilmeli. 85 kayıt, tüm Türkiye market ürünleri tamamlandı demek değildir. Yeni besin kaydında kaynak/lisans/kcal/gram doğrulaması şart. [Veri politikası](TURKIYE_GIDA_VE_MARKET_STRATEJISI.md).
 
+**30 Kasım dördüncü devam turu yeni negatif kapıları:** `onCreate`
+SharedPreferences `complete` ve `capture_complete` bozuk türü ve prefs
+erişim hatası Java kaynak davranışında çökmeyip eski kökeni/kişisel
+veriyi değiştirmeden statik güvenli uyarı vermeli. V3 restore sonuna
+doğru başka sekmede değişen erken bölüm başarı sayılmamalı, marker
+silinmemeli. Yiyecek `setItem` sonrası farklı depolama değeri sahte
+"Kaydedildi" doğurmamalı; asenkron PDF iframe yüklemesinde değişen
+tansiyon/adet veya aktif restore eski hassas raporu yazdırmamalı.
+OFF API ve TSV ithalatı eski katalogdaki sahte kaynak/market bilgisi,
+`0 kcal` ile pozitif makro çelişkisi ve iddia edilen fakat kaynaksız
+`100 ml (verified)` temelini reddetmeli. Geçici 5xx statik sayfa
+önbelleğe düşmeli; gerçek 404/özel API kaydı gizlenmemeli/cache'lenmemeli.
+Çevrimdışı shell `v45`. 85 OFF + 13.224 USDA bozulmadan, resmî
+OFF 503 yüzünden yeni ürün **0**; cihaz/SAF/PDF/TalkBack/güç
+kesintisi son kabul kapıları **açık**. Tam yerel release, gerçek
+Gradle Java ve 28 asset doğrulaması teslim öncesi bağımsız zorunludur.
+
 **30 Kasım yeni negatif regresyon kapıları:** Bir sonraki OFF örnek sayfası
 aynı barkodlu eski kcal/marka/besin/market değerlerini silemez; küçük kaynak
 makroları yuvarlanmaz; yeni GTIN kontrol basamağı yanlışsa ürün alınmaz.

@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const api=require('../health-records.js');
 const code=fs.readFileSync(path.join(__dirname,'../health-ui.js'),'utf8');
 function screen(kind,options={}){
-  const values=new Map(),nodes=new Map(),printed=[];
+  const values=new Map(),nodes=new Map(),printed=[],browserPrinted=[],frames=[];
   const storage={getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
   function element(tag){
     return {tag,children:[],listeners:{},style:{},hidden:false,value:'',textContent:'',className:'',
@@ -13,20 +13,60 @@ function screen(kind,options={}){
       dispatch(event,extra={}){assert.ok(this.listeners[event],tag+' missing '+event);this.listeners[event]({preventDefault(){},...extra});},
       replaceChildren(...children){this.children=children;},
       append(...children){this.children.push(...children);},appendChild(child){this.children.push(child);},
-      setAttribute(){},scrollIntoView(){},focus(){},reset(){for(const node of nodes.values())if(node!==this&&node.value!==undefined)node.value='';}
+      setAttribute(){},scrollIntoView(){},focus(){},remove(){this.removed=true;},
+      contentWindow:{focus(){},print(){browserPrinted.push(tag);}},
+      reset(){for(const node of nodes.values())if(node!==this&&node.value!==undefined)node.value='';}
     };
   }
   for(const id of ['recordForm','records','status','day','time','sys','dia','pulse','note','start','end','flow','save','cancel','count','from','to','clearFilter','print','prevPage','nextPage','pageInfo'])nodes.set(id,element(id));
-  const document={body:{dataset:{kaloriKind:kind},appendChild(){}},getElementById:id=>nodes.get(id),createElement:element};
+  const document={body:{dataset:{kaloriKind:kind},appendChild(frame){frames.push(frame);}},getElementById:id=>nodes.get(id),createElement:element};
   const window={addEventListener(){}};
   const bridge={printReport:(html,title)=>printed.push({html,title})};
   const sourceApi=options.afterReport?{...api,reportHtml(...args){const html=api.reportHtml(...args);options.afterReport(storage);return html;}}:api;
-  const context={document,window,localStorage:storage,KaloriHealthRecords:sourceApi,KaloriAndroid:bridge,confirm:()=>true,
+  const context={document,window,localStorage:storage,KaloriHealthRecords:sourceApi,KaloriAndroid:options.browserPrint?undefined:bridge,confirm:()=>true,
     Date:options.Date||Date,Math:options.Math||Math,TextEncoder,setTimeout:()=>{},globalThis:null};
   context.globalThis=context;
   vm.runInNewContext(code,context,{timeout:1000});
-  return {nodes,printed,storage,click:id=>nodes.get(id).dispatch('click'),change:id=>nodes.get(id).dispatch('change'),
+  return {nodes,printed,browserPrinted,frames,storage,click:id=>nodes.get(id).dispatch('click'),change:id=>nodes.get(id).dispatch('change'),
     submit:()=>nodes.get('recordForm').dispatch('submit'),get:id=>nodes.get(id)};
+}
+{
+  const s=screen('period',{browserPrint:true});
+  s.get('start').value='2026-11-20';s.get('end').value='2026-11-23';s.submit();
+  s.click('print');
+  assert.equal(s.frames.length,1);
+  s.frames[0].onload();
+  assert.equal(s.browserPrinted.length,1,'unchanged valid browser PDF must still reach print dialog');
+}
+{
+  // Browser fallback loads srcdoc asynchronously. Another tab can edit a
+  // health measurement after the initial snapshot and before iframe.onload;
+  // printing the previously generated PDF would silently omit that edit.
+  const s=screen('bp',{browserPrint:true});
+  s.get('day').value='2026-11-29';s.get('time').value='11:00';
+  s.get('sys').value='120';s.get('dia').value='80';s.get('note').value='İlk değer';s.submit();
+  s.click('print');
+  assert.equal(s.frames.length,1,'browser PDF path must create the printable iframe');
+  const olderHtml=s.frames[0].srcdoc;
+  const previous=api.read(s.storage,'bp').records[0];
+  api.saveRow(s.storage,'bp',{...previous,sys:145,note:'Başka sekmede değişti'});
+  s.frames[0].onload();
+  assert.equal(s.browserPrinted.length,0,'async browser PDF must not print stale health values');
+  assert.equal(api.read(s.storage,'bp').records[0].sys,145,'new health value must be preserved');
+  assert.match(s.get('status').textContent,/değiş|yeniden|tekrar|güncel/i);
+  assert.doesNotMatch(olderHtml,/Başka sekmede değişti/,'the PDF iframe truly contains the older snapshot');
+}
+{
+  // A combined restore can start after PDF HTML was created, but before the
+  // browser fires iframe.onload and opens its print dialog.
+  const s=screen('period',{browserPrint:true});
+  s.get('start').value='2026-11-20';s.get('end').value='2026-11-23';s.submit();
+  s.click('print');
+  assert.equal(s.frames.length,1);
+  s.storage.setItem('kalori_restore_pending_v1','{"version":1}');
+  s.frames[0].onload();
+  assert.equal(s.browserPrinted.length,0,'async browser PDF must not print during a v3 restore');
+  assert.match(s.get('status').textContent,/geri yükleme|kurtarma|yedek/i);
 }
 {
   // Android's fallback ID generator can repeat when clock/randomness are

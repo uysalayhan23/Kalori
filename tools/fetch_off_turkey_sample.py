@@ -5,7 +5,7 @@ Requires internet, uses one search request (OFF rate limits apply).
 """
 import argparse,json,sys,urllib.parse,urllib.request,os,tempfile
 from pathlib import Path
-from import_openfoodfacts import row_to_product
+from import_openfoodfacts import row_to_product,valid_existing_product
 
 API="https://world.openfoodfacts.org/api/v2/search"
 FIELDS="code,product_name_tr,product_name,brands,stores,countries_tags,nutriments,quantity,last_modified_t"
@@ -74,8 +74,12 @@ def main():
             if not isinstance(previous,list):raise ValueError("catalog must be an array")
             historical_barcodes=set()
             for entry in previous:
-                if not isinstance(entry,dict) or not isinstance(entry.get("barcode"),str):
-                    raise ValueError("invalid existing product")
+                # Share the TSV importer's strict historic-provenance rules.
+                # An additive API page must never re-publish a damaged catalog
+                # with invented 0 kcal, OFF attribution, or retailer tags.
+                # The older shipped barcode checksum anomaly is preserved.
+                if not valid_existing_product(entry):
+                    raise ValueError("invalid existing product or source evidence")
                 if entry["barcode"] in historical_barcodes:
                     raise ValueError("duplicate historical barcode "+entry["barcode"])
                 historical_barcodes.add(entry["barcode"])

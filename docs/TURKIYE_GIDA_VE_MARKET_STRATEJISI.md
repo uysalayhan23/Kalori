@@ -66,6 +66,17 @@ temizleme seçeneği sunmalı; sonsuz kaydırma veya otomatik ağ çağrısı ol
 
 ## 30 Kasım 2026 kaynak taraması ve yeni ithalat güvenliği
 
+**Dördüncü devrin kanıt koruması:** OFF API tek sayfa örnekleyicisi de
+TSV ithalatçısının katı mevcut-katalog kimlik, kaynak URL, topluluk market
+bildirimi, gerçek sayısal kcal ve makro denetimini kullanır. Kaynakla
+doğrulanmamış `100 ml (verified)` gibi besin temeli ve `0 kcal` ile
+pozitif makro çelişkisi `valid_existing_product` tarafından fail-closed
+reddedilir; eski bozuk kayıtlar sessizce değiştirilmez. Resmî OFF ürün
+API'si yeniden HTTP 503 döndürdü; yeni paketli ürün eklenmedi. 85 OFF,
+13.224 USDA, şüpheli tarihsel `18921102` ve Anpa Gross için sıfır
+ham market bildirimi korunur. Gerçek ürün, etiket, lisans, barkod ve
+besin ilişkisi ayrı ayrı doğrulanmadan katalog büyütülmez.
+
 **Son bağımsız kaynak doğruluğu testleri:** OFF API `fetch_off_turkey_sample.py`
 aynı barkoda ait çelişen ürün satırlarını kabul etmez, eski kataloğun
 yinelenen GTIN'si ve başka yazarın katalog değişimi karşısında önceki

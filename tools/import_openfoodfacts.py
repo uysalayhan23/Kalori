@@ -69,6 +69,11 @@ def valid_existing_product(entry):
     if not measured(entry.get('kcal'),900):return False
     if any(value is not None and not measured(value,100) for value in
            (entry.get('protein'),entry.get('fat'),entry.get('carbs'))):return False
+    if entry['kcal']==0 and any(entry.get(key) is not None and entry[key]>0
+                                for key in ('protein','fat','carbs')):return False
+    # A historical community export with an unresolved g/ml basis must not
+    # acquire an invented verified serving unit during an additive reimport.
+    if entry.get('basis')!='100 g or 100 ml (verify product type/label)':return False
     if not isinstance(entry.get('reportedStores'),str):return False
     if not isinstance(entry.get('reportedMarketTags'),list) or not all(
             isinstance(tag,str) for tag in entry['reportedMarketTags']):return False

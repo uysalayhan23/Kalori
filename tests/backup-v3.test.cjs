@@ -326,6 +326,27 @@ assert.throws(()=>backup.restore(takeoverAfterLastWrite,saved),/concurrent|resto
   'a concurrent marker takeover after writes must not be reported as success');
 assert.equal(lateTakeover.getItem(backup.TRANSACTION_KEY),foreignMarker,
   'success-path marker cleanup must not delete the second tab\'s recovery marker');
+// A second tab can edit an ALREADY restored section after its write but
+// before the sixth section finishes. The pending marker is still ours, so a
+// marker-only success check would incorrectly report a complete six-section
+// restore and delete all crash-recovery evidence for the mixed snapshot.
+const lateSectionEdit=storage(second);
+const otherTabJournal=JSON.stringify({entries:[{id:'other-tab-late',day:'2026-11-30',
+  food:'Diğer sekmenin öğünü',kcal:120}],water:{}});
+const editedAfterEarlierWrite={
+  getItem:key=>lateSectionEdit.getItem(key),
+  setItem(key,value){
+    lateSectionEdit.setItem(key,value);
+    if(key===backup.KEYS.plans)lateSectionEdit.setItem(backup.KEYS.journal,otherTabJournal);
+  },
+  removeItem:key=>lateSectionEdit.removeItem(key)
+};
+assert.throws(()=>backup.restore(editedAfterEarlierWrite,saved),/changed|concurrent|rollback/i,
+  'a late edit to an earlier section must not be reported as a successful complete restore');
+assert.equal(lateSectionEdit.getItem(backup.KEYS.journal),otherTabJournal,
+  'a failed restore must never roll back another tab\'s newer meal record');
+assert.ok(lateSectionEdit.getItem(backup.TRANSACTION_KEY),
+  'conflicting restore must retain its write-ahead marker for investigation');
 // A recovery started against marker A must likewise not roll back personal
 // records using A and then delete a replacement marker B. Crash-recovery
 // ownership is checked again after reading the marker and before mutations.

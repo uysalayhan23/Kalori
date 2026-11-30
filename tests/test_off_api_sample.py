@@ -8,6 +8,38 @@ from fetch_off_turkey_sample import from_api,main
 from import_openfoodfacts import row_to_product
 
 class APISampleTests(unittest.TestCase):
+    def test_semantically_invalid_historical_catalog_refuses_api_merge(self):
+        """A source-mismatched or fabricated OFF record cannot be republished."""
+        barcode="8691234567890"
+        valid={"id":"off-"+barcode,"barcode":barcode,"name":"Özgün ürün",
+               "brand":"Özgün marka","store":"","kcal":200,"protein":4.8,
+               "fat":3.2,"carbs":29.1,"source":"Open Food Facts",
+               "verification":"community_reported",
+               "basis":"100 g or 100 ml (verify product type/label)",
+               "sourceReference":"https://world.openfoodfacts.org/product/"+barcode,
+               "reportedStores":"BİM","reportedMarketTags":["BİM"]}
+        response={"products":[{"code":"8691234567883","product_name_tr":"Yeni fixture",
+                  "countries_tags":["en:turkey"],"nutriments":{"energy-kcal_100g":100}}]}
+        corruptions={
+            "missing kcal": {"kcal":None},
+            "fabricated shop": {"reportedStores":"","reportedMarketTags":["BİM"]},
+            "personal store claimed as OFF": {"store":"BİM"},
+            "mismatched source barcode": {"sourceReference":"https://world.openfoodfacts.org/product/8691234567883"},
+            "mismatched identifier": {"id":"off-8691234567883"},
+        }
+        for reason,changes in corruptions.items():
+            with self.subTest(reason=reason),tempfile.TemporaryDirectory() as directory:
+                output=Path(directory)/"packaged-foods.js"
+                original={**valid,**changes}
+                sentinel="globalThis.KaloriPackagedFoods="+json.dumps([original],ensure_ascii=False)+";\n"
+                output.write_text(sentinel,encoding="utf-8")
+                stream=io.BytesIO(json.dumps(response).encode("utf-8"))
+                with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",return_value=stream),\
+                     mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(output)]):
+                    with self.assertRaises(SystemExit) as failed:main()
+                self.assertEqual(failed.exception.code,5)
+                self.assertEqual(output.read_text(encoding="utf-8"),sentinel)
+
     def test_bundled_85_off_records_survive_bounded_api_page_merge(self):
         """Every shipped product, including a legacy GTIN anomaly, survives."""
         prefix="globalThis.KaloriPackagedFoods="
@@ -95,6 +127,9 @@ class APISampleTests(unittest.TestCase):
         barcode="8691234567890"
         original={"id":"off-"+barcode,"barcode":barcode,"name":"Özgün ürün",
                   "brand":"Özgün marka","kcal":200,"protein":4.8,
+                  "fat":None,"carbs":None,"store":"","source":"Open Food Facts",
+                  "verification":"community_reported",
+                  "basis":"100 g or 100 ml (verify product type/label)",
                   "sourceReference":"https://world.openfoodfacts.org/product/"+barcode,
                   "reportedStores":"BİM","reportedMarketTags":["BİM"]}
         response={"products":[

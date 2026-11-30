@@ -152,6 +152,40 @@ get('search').value='bisküvi';get('search').input();
   corruptGet('export').click();
   assert.equal(downloads.length,1,'unreadable existing food records must not be exported as an apparently complete empty backup');
   assert.match(corruptGet('status').textContent,/okunamadı|eksik yedek/i,'corrupt food export must explain its fail-closed state');
+  // A second Android WebView window can commit a newer food library while
+  // this window's setItem completes. The UI must not tell the user a draft was
+  // safely saved when the final stored snapshot is already different.
+  const racedStore=new Map();
+  const otherTabFood={id:'user-other-tab-raced',name:'Başka sekme yoğurdu',category:'Süt ürünleri',kcal:75,source:'user'};
+  let raced=true;
+  const racedStorage={
+    getItem:key=>racedStore.get(key)??null,
+    setItem:(key,value)=>{
+      racedStore.set(key,value);
+      if(key===discovery.STORE_KEY&&raced){
+        raced=false;
+        racedStore.set(key,JSON.stringify([otherTabFood]));
+      }
+    }
+  };
+  const racedElements=new Map(),racedGet=id=>{if(!racedElements.has(id))racedElements.set(id,new El());return racedElements.get(id)};
+  const racedCtx={...ctx,document:{getElementById:racedGet,createElement:()=>new El()},localStorage:racedStorage,globalThis:null};
+  racedCtx.globalThis=racedCtx;
+  vm.runInNewContext(script,racedCtx,{timeout:2000});
+  racedGet('name').value='Kendi mercimek tarifim';
+  racedGet('cat').value='Ev yemekleri';
+  racedGet('kcal').value='88';
+  racedGet('editor').events.submit({preventDefault(){}});
+  assert.equal(JSON.parse(racedStorage.getItem(discovery.STORE_KEY)).some(food=>food.id===otherTabFood.id),true,
+    'a concurrently inserted food remains in storage');
+  assert.equal(JSON.parse(racedStorage.getItem(discovery.STORE_KEY)).some(food=>food.name==='Kendi mercimek tarifim'),false,
+    'the competing tab really displaced the proposed new food before the editor could acknowledge its save');
+  assert.doesNotMatch(racedGet('status').textContent,/^Kaydedildi\.$/,
+    'food editor must not confirm success if a newer storage snapshot superseded its setItem');
+  assert.match(racedGet('status').textContent,/başka sekmede|değişti|yeniden aç/i,
+    'the conflicted editor should ask the user to reopen current library data');
+  assert.equal(racedGet('name').value,'Kendi mercimek tarifim',
+    'a raced save must retain the unsaved edit draft for the user');
   // Editing a source food stores a personal override. Editing that personal
   // override a second time must retain which original USDA item it replaces:
   // otherwise the unwanted original suddenly returns to the search results.

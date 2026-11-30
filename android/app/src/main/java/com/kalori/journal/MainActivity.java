@@ -212,12 +212,37 @@ public class MainActivity extends Activity {
     }
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        migrationPrefs=getSharedPreferences(LEGACY_PREFS,MODE_PRIVATE);
+        final boolean migrationDone;
+        final boolean captureDone;
+        try {
+            migrationPrefs=getSharedPreferences(LEGACY_PREFS,MODE_PRIVATE);
+            migrationDone=migrationPrefs.getBoolean(LEGACY_DONE,false);
+            captureDone=!migrationDone && migrationPrefs.getBoolean(LEGACY_CAPTURE_DONE,false);
+        } catch(RuntimeException error){
+            // A wrong-typed/corrupt SharedPreferences entry may throw before
+            // any WebView is loaded. Do not guess which storage origin owns
+            // personal data or silently mark a migration as complete.
+            android.util.Log.e("Kalori","Legacy migration startup state unreadable",error);
+            view=new WebView(this);
+            view.getSettings().setJavaScriptEnabled(false);
+            view.getSettings().setAllowFileAccess(false);
+            view.getSettings().setAllowContentAccess(false);
+            view.getSettings().setBlockNetworkLoads(true);
+            setContentView(view);
+            view.loadDataWithBaseURL("about:blank",
+                "<!doctype html><html lang='tr'><head><meta name='viewport' content='width=device-width, initial-scale=1'></head>"+
+                "<body style='font:18px/1.5 sans-serif;max-width:36em;margin:32px auto;padding:0 20px'>"+
+                "<h1>Eski kayıtlar korunuyor</h1><p>Aktarım durumu okunamadığı için kayıtlar açılmadı. " +
+                "Verileriniz silinmedi veya değiştirilmedi.</p><p>Lütfen uygulamayı kapatıp yeniden açın.</p></body></html>",
+                "text/html","UTF-8",null);
+            Toast.makeText(this,"Eski kayıtların aktarım durumu okunamadı. Veriler korunuyor; yeniden deneyin.",Toast.LENGTH_LONG).show();
+            return;
+        }
         view = new WebView(this);
         view.getSettings().setJavaScriptEnabled(true);
         view.getSettings().setUserAgentString(WebSettings.getDefaultUserAgent(this)+" Kalori/0.3.0 (+https://github.com/uysalayhan23/Kalori)");
         view.getSettings().setDomStorageEnabled(true);
-        view.getSettings().setAllowFileAccess(!migrationPrefs.getBoolean(LEGACY_DONE,false) && !migrationPrefs.getBoolean(LEGACY_CAPTURE_DONE,false));
+        view.getSettings().setAllowFileAccess(!migrationDone && !captureDone);
         view.getSettings().setAllowContentAccess(true);
         view.getSettings().setAllowFileAccessFromFileURLs(false);
         view.getSettings().setAllowUniversalAccessFromFileURLs(false);
@@ -331,8 +356,8 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(view);
-        if(!migrationPrefs.getBoolean(LEGACY_DONE,false)){
-            view.loadUrl(migrationPrefs.getBoolean(LEGACY_CAPTURE_DONE,false)?ASSET_ORIGIN+"index.html":LEGACY_ORIGIN+LEGACY_PAGES[0]);
+        if(!migrationDone){
+            view.loadUrl(captureDone?ASSET_ORIGIN+"index.html":LEGACY_ORIGIN+LEGACY_PAGES[0]);
         } else {
             Bundle previous=savedInstanceState==null?null:savedInstanceState.getBundle(WEBVIEW_STATE);
             if(previous==null || view.restoreState(previous)==null){view.loadUrl(ASSET_ORIGIN+"index.html");}

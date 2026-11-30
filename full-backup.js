@@ -243,6 +243,16 @@
       }
       if(storage.getItem(TRANSACTION_KEY)!==markerRaw)
         throw Error('Concurrent restore took over the recovery marker');
+      // Earlier sections can change in another tab while later sections are
+      // still being written. Do not report a complete six-section restore or
+      // discard its recovery marker unless every applied value still matches.
+      // Web Storage does not offer an atomic cross-key compare-and-swap.
+      for(const name of keys){
+        if(storage.getItem(KEYS[name])!==serialized[name])
+          throw Error('Records changed after restore write');
+      }
+      if(storage.getItem(TRANSACTION_KEY)!==markerRaw)
+        throw Error('Concurrent restore took over the recovery marker');
       storage.removeItem(TRANSACTION_KEY);
     }catch(error){
       // In particular, the no-write catch path must not erase a *foreign*

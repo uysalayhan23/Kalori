@@ -1,5 +1,5 @@
 /* Offline app shell only: never cache API responses or private diary data. */
-const VERSION="kalori-static-v44";
+const VERSION="kalori-static-v45";
 const SHELL=["./","./index.html","./foods.html","./meal-builder.html","./profile.html","./barcode.html","./history.html","./tracking.html","./blood-pressure.html","./period-tracker.html","./health-records.js","./health-ui.js","./food-search.js","./food-discovery.js","./food-catalog.js","./packaged-foods.js","./usda-foods.js","./usda-nutrients.json","./food-nutrition-ui.js","./food-quality.js","./journal-data.js","./full-backup.js","./kalori-ui.css","./kalori-nav.js","./apple-touch-icon.png","./icon-192.png","./icon-512.png","./manifest.webmanifest"];
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(VERSION).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting()));
@@ -15,7 +15,14 @@ self.addEventListener("fetch",event=>{
   const allowed=SHELL.some(relative=>new URL(relative,self.registration.scope).href===url.href);
   if(!allowed)return;
   event.respondWith(
-    fetch(request).then(response=>{
+    fetch(request).then(async response=>{
+      // A temporary origin failure must not strand an offline-capable diary
+      // on an HTTP error page when its previously verified shell is cached.
+      // Keep real 4xx responses visible, and never cache unsuccessful responses.
+      if(response.status>=500&&response.status<600){
+        const cached=await caches.match(request);
+        if(cached)return cached;
+      }
       if(response.ok){const copy=response.clone();event.waitUntil(caches.open(VERSION).then(cache=>cache.put(request,copy)));}
       return response;
     }).catch(()=>caches.match(request).then(cached=>cached||Response.error()))

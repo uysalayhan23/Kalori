@@ -109,6 +109,8 @@ class ImportIntegrationTests(unittest.TestCase):
         """A parseable old array can still have invalid source and nutrient facts."""
         variants={
             "missing source kcal": lambda row:row.update(kcal=None),
+            "contradictory zero kcal": lambda row:row.update(kcal=0,protein=3.5),
+            "fabricated nutrient basis": lambda row:row.update(basis="100 ml (verified)"),
             "invented market sale": lambda row:row.update(store="BİM"),
             "unsourced market filter": lambda row:row.update(reportedStores="",reportedMarketTags=["BİM"]),
             "unrelated evidence URL": lambda row:row.update(sourceReference="https://example.invalid/product/96385074"),

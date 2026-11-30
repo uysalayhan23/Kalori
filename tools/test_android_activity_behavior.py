@@ -34,11 +34,13 @@ public final class ActivityBehaviorHarness {
    boolean throwCommit=false;
    boolean failReadPending=false;
    boolean failReadDone=false;
+   boolean failReadCaptureDone=false;
    boolean captureComplete=false,migrationComplete=false;
    boolean durableCaptureComplete=false,durableMigrationComplete=false;
    int commits=0,applies=0;
    public boolean getBoolean(String key,boolean defaultValue){
       if("complete".equals(key)&&failReadDone)throw new ClassCastException("corrupt migration completion type");
+      if("capture_complete".equals(key)&&failReadCaptureDone)throw new ClassCastException("corrupt capture completion type");
       return "capture_complete".equals(key)?captureComplete:"complete".equals(key)?migrationComplete:defaultValue;
    }
    public String getString(String key,String fallback){
@@ -101,8 +103,14 @@ public final class ActivityBehaviorHarness {
  static class CheckActivity extends MainActivity {
    int opened=0,closed=0;
    boolean failWrite=false,failClose=false;
+   boolean failPrefsLookup=false;
+   MigrationPrefs startupPrefs;
    ByteArrayOutputStream contents=new ByteArrayOutputStream();
    public void handle(int request,int result,Intent intent){onActivityResult(request,result,intent);}
+   @Override public SharedPreferences getSharedPreferences(String name,int mode){
+     if(failPrefsLookup)throw new IllegalStateException("migration preference file unreadable");
+     return startupPrefs;
+   }
    @Override public ContentResolver getContentResolver(){
       return new ContentResolver(){
          @Override public OutputStream openOutputStream(Uri uri,String mode){
@@ -158,6 +166,53 @@ public final class ActivityBehaviorHarness {
  }
  public static void main(String[] args)throws Exception{
    CheckActivity a=new CheckActivity();
+   // Android SharedPreferences.getBoolean throws ClassCastException when an
+   // older/corrupt preference holds a String. The initial Activity setup must
+   // not crash before its protected restoreLegacyStorage() path even starts.
+   for(String malformedKey:new String[]{"complete","capture_complete","preference_file"}){
+     MigrationPrefs broken=new MigrationPrefs();
+     broken.pending="{\"index.html\":{\"kalori_journal_v1\":\"precious records\"}}";
+     broken.durablePending=broken.pending;
+     broken.failReadDone="complete".equals(malformedKey);
+     broken.failReadCaptureDone="capture_complete".equals(malformedKey);
+     CheckActivity startup=new CheckActivity();
+     startup.startupPrefs=broken;
+     startup.failPrefsLookup="preference_file".equals(malformedKey);
+     WebView.loadedUrls.clear();WebView.lastDataHtml=null;
+     startup.onCreate(null);
+     check(WebView.loadedUrls.isEmpty(),"unreadable "+malformedKey+" must not select either migration origin");
+     check(WebView.lastDataHtml!=null && WebView.lastDataHtml.contains("Eski kayıt"),
+       "unreadable "+malformedKey+" should display an accessible, static Turkish recovery notice");
+     check(Boolean.FALSE.equals(android.webkit.WebSettings.javascriptEnabled) &&
+       Boolean.FALSE.equals(android.webkit.WebSettings.fileAccessEnabled) &&
+       Boolean.FALSE.equals(android.webkit.WebSettings.contentAccessEnabled) &&
+       Boolean.TRUE.equals(android.webkit.WebSettings.networkBlocked),
+       "unreadable "+malformedKey+" recovery notice must not access script, network or local files");
+     check(broken.commits==0&&broken.durablePending.equals(broken.pending),
+       "startup preference read error must not write, clear or certify old nutrition/health records");
+   }
+   for(int state=0;state<3;state++){
+     MigrationPrefs working=new MigrationPrefs();
+     working.captureComplete=state>=1;working.migrationComplete=state==2;
+     CheckActivity startup=new CheckActivity();startup.startupPrefs=working;
+     WebView.loadedUrls.clear();WebView.lastDataHtml=null;
+     startup.onCreate(null);
+     check(WebView.loadedUrls.size()==1,"valid migration state must open exactly one home page");
+     check(WebView.loadedUrls.get(0).equals(state==0?
+       "file:///android_asset/index.html":"https://appassets.androidplatform.net/assets/index.html"),
+       "normal unfinished/captured/completed migration origin must be unchanged");
+     check(working.commits==0&&WebView.lastDataHtml==null,
+       "valid startup must not rewrite preferences or display an error page");
+   }
+   MigrationPrefs completedWithOldCorruption=new MigrationPrefs();
+   completedWithOldCorruption.migrationComplete=true;
+   completedWithOldCorruption.failReadCaptureDone=true;
+   CheckActivity completedStartup=new CheckActivity();completedStartup.startupPrefs=completedWithOldCorruption;
+   WebView.loadedUrls.clear();WebView.lastDataHtml=null;
+   completedStartup.onCreate(null);
+   check(WebView.loadedUrls.size()==1 &&
+     "https://appassets.androidplatform.net/assets/index.html".equals(WebView.loadedUrls.get(0)),
+     "already-complete migration must not need obsolete capture flag to open current records");
    final int[] responses={0};
    ValueCallback<Uri[]> callback=value->{responses[0]++;check(value==null,"cancel should return null");};
    set(a,"uploadCallback",callback);
@@ -406,7 +461,7 @@ public final class ActivityBehaviorHarness {
    runMigration(wrongActivity,"restoreLegacyStorage",web[0]);
    check(wrongOrigin.commits==0 && web[0].reloads==0 && !wrongOrigin.migrationComplete,
      "a legacy file-origin page must never be allowed to report HTTPS migration completion");
-   System.out.println("PASS: picker cancel, backup cancel, successful write, write/close errors and recreation.");
+   System.out.println("PASS: corrupt migration-startup preferences, legacy retries, SAF picker/backup, write errors and recreation.");
  }
 }
 '''
@@ -424,6 +479,26 @@ def main():
                 # The migration capture callback uses a JSON-quoted string;
                 # the stub supplies a valid empty object for the harness.
                 body='package org.json;public class JSONArray {public JSONArray(String s){}public Object get(int i){return "{}";}}'
+            if name=="android/webkit/WebView.java":
+                # Track what the real Activity chooses to load at startup,
+                # without substituting a fake implementation of onCreate().
+                body=body.replace('public class WebView {',
+                    'public class WebView {public static final java.util.List<String> loadedUrls=new java.util.ArrayList<>();public static String lastDataHtml;')
+                body=body.replace('public void loadUrl(String u){}',
+                    'public void loadUrl(String u){loadedUrls.add(u);}')
+                body=body.replace('public void loadDataWithBaseURL(String base,String data,String mime,String encoding,String history){}',
+                    'public void loadDataWithBaseURL(String base,String data,String mime,String encoding,String history){lastDataHtml=data;}')
+            if name=="android/webkit/WebSettings.java":
+                body=body.replace('public class WebSettings {',
+                    'public class WebSettings {public static Boolean javascriptEnabled,fileAccessEnabled,contentAccessEnabled,networkBlocked;')
+                body=body.replace('public void setJavaScriptEnabled(boolean b){}',
+                    'public void setJavaScriptEnabled(boolean b){javascriptEnabled=b;}')
+                body=body.replace('public void setAllowFileAccess(boolean b){}',
+                    'public void setAllowFileAccess(boolean b){fileAccessEnabled=b;}')
+                body=body.replace('public void setAllowContentAccess(boolean b){}',
+                    'public void setAllowContentAccess(boolean b){contentAccessEnabled=b;}')
+                body=body.replace('public void setBlockNetworkLoads(boolean b){}',
+                    'public void setBlockNetworkLoads(boolean b){networkBlocked=b;}')
             dest=root/name
             dest.parent.mkdir(parents=True,exist_ok=True)
             dest.write_text(body,encoding="utf-8")

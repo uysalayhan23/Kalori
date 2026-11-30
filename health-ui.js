@@ -171,7 +171,22 @@
     const frame=document.createElement('iframe');
     frame.setAttribute('title','Yazdırılabilir kayıt raporu');
     frame.style.cssText='position:absolute;width:1px;height:1px;left:-9999px;border:0';
-    frame.onload=()=>{try{frame.contentWindow.focus();frame.contentWindow.print();}catch(error){feedback('Yazdırma ekranı açılamadı.',true);}
+    frame.onload=()=>{
+      try{
+        // srcdoc loads later than the initial click. A v3 restore or another
+        // tab's health edit may begin while the iframe is being prepared.
+        // Never print an out-of-date sensitive health snapshot.
+        if(localStorage.getItem('kalori_restore_pending_v1')!==null){
+          feedback('Yedek geri yüklemesi tamamlanmadı. Ana ekranı açıp kurtarmayı tamamla, ardından PDF çıktısını tekrar dene.',true);
+          frame.remove();return;
+        }
+        if(localStorage.getItem(api.KEYS[kind])!==reportRaw){
+          reload();
+          feedback('Kayıtlar PDF hazırlanırken başka sekmede değişti. Listeyi kontrol edip PDF çıktısını yeniden dene.',true);
+          frame.remove();return;
+        }
+        frame.contentWindow.focus();frame.contentWindow.print();
+      }catch(error){feedback('Yazdırma ekranı açılamadı. Kayıtlar korunuyor.',true);frame.remove();return;}
       setTimeout(()=>frame.remove(),60000);
     };
     document.body.appendChild(frame);frame.srcdoc=html;
