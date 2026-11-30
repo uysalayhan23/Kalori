@@ -222,8 +222,12 @@
         name==='period'?recoverableLegacyPeriod(value):
         name==='profile'?recoverableProfile(value):
         name==='foods'?validFoods(value):recoverablePlans(value);
+      // Transaction ownership also predates strict period-end validation:
+      // older open periods could store 0/false. Only a marker rollback may
+      // restore those exact bytes; new v3 bundles still reject them.
       return name==='journal'?recoverableLegacyJournal(value):
-        name==='bp'||name==='period'?health.validData(name,value):
+        name==='bp'?health.validData(name,value):
+        name==='period'?recoverableLegacyPeriod(value):
         name==='profile'?recoverableProfile(value):
         name==='foods'?validFoods(value):recoverablePlans(value);
     }catch{return false}

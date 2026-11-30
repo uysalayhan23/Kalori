@@ -94,3 +94,27 @@ assert.ok(foodSearch.displayLabel(passion).startsWith('Çiğ çarkıfelek meyves
   'show the sourced fruit with its Turkish identity');
 assert.ok(foodSearch.displayLabel(passion).includes(passion.name),
   'original English source name remains visible');
+
+// Actual FNDDS kiwi is a raw fruit with its own source portion weights.
+// "Kivi meyvesi" and "taze kivi" are unambiguous common Turkish names, but
+// must not inherit kiwi-strawberry juice drink or a guessed serving size.
+const kiwi=foodSearch.search(official,'kivi meyvesi',1)[0];
+assert.equal(kiwi?.id,'usda-2709239',
+  'Turkish kivi meyvesi must find the original measured USDA whole kiwi');
+assert.equal(kiwi.name,'Kiwi fruit, raw');
+assert.equal(kiwi.source,'USDA FNDDS 2021-2023');
+assert.equal(kiwi.kcal,64);
+assert.deepEqual([kiwi.protein,kiwi.carbs,kiwi.fat],[1.06,14,0.44]);
+assert.deepEqual(kiwi.portions,[
+  {grams:180,label:'1 cup'},
+  {grams:7,label:'1 slice'},
+  {grams:75,label:'1 fruit'},
+  {grams:75,label:'Quantity not specified'}
+]);
+assert.equal(foodSearch.search(official,'taze kivi',1)[0]?.id,kiwi.id);
+assert.equal(foodSearch.search(official,'1 adet kivi meyvesi',1)[0]?.id,kiwi.id);
+assert.equal(foodSearch.search(official,'kivi suyu',1).length,0,
+  'whole fruit nutrition must not be misattributed to an unsourced juice');
+assert.ok(foodSearch.displayLabel(kiwi).startsWith('Çiğ kivi ('),
+  'verified Turkish kiwi name should be visible alongside original source');
+assert.ok(foodSearch.displayLabel(kiwi).includes(kiwi.name));

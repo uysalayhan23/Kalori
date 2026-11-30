@@ -312,8 +312,18 @@ public class MainActivity extends Activity {
                     Toast.makeText(this,"Aktarımın tamamlandığı kaydedilemedi. Eski veriler korunuyor; yeniden deneyin.",Toast.LENGTH_LONG).show();
                     return;
                 }
-                browser.clearHistory();
-                browser.reload();
+                // The renderer can detach after the async restore reply and
+                // after the durable completion flag was committed. The
+                // initiating evaluateJavascript try/catch is no longer on
+                // the stack: late history cleanup/reload errors must not
+                // crash the Activity or roll back successfully restored data.
+                try{
+                    browser.clearHistory();
+                    browser.reload();
+                }catch(RuntimeException error){
+                    android.util.Log.e("Kalori","HTTPS migration view refresh failed",error);
+                    Toast.makeText(this,"Kayıt aktarımı tamamlandı, ancak ekran yenilenemedi. Uygulamayı yeniden açın.",Toast.LENGTH_LONG).show();
+                }
             } else {
                 Toast.makeText(this,"Kayıt aktarımı tamamlanamadı. Eski veriler silinmedi.",Toast.LENGTH_LONG).show();
             }

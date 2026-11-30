@@ -594,6 +594,48 @@ assert.deepEqual(bytes(ownedDamagedFractionStore),beforeDamagedOwned,
   'an invalid owned rollback marker must not overwrite any healthy personal section');
 assert.equal(ownedDamagedFractionStore.getItem(backup.TRANSACTION_KEY),damagedOwnedMarker,
   'invalid owned marker evidence must remain intact for safe inspection');
+// Transaction IDs existed before health validation started rejecting falsy
+// numeric/boolean period endings. An interrupted owned marker can therefore
+// be the last rollback evidence of a legitimate old open-ended period.
+// Recover the original bytes, but never admit that representation in a NEW
+// six-section import.
+for(const formerOpenEnd of [false,0]){
+  const oldPeriodRaw=JSON.stringify({records:[{id:'historical-period',start:'2026-11-20',
+    end:formerOpenEnd,flow:'Orta',note:'Özel tarihsel not'}]});
+  assert.equal(health.validData('period',JSON.parse(oldPeriodRaw)),false,
+    'new health validation must not admit a falsy numeric/boolean end date');
+  assert.equal(backup.validBundle({...saved,period:JSON.parse(oldPeriodRaw)}),false,
+    'new v3 imports must not accept an obsolete period-end representation');
+  const historical=storage(second);
+  for(const [key,value] of crashed.map)historical.map.set(key,value);
+  // The crash snapshot already rolled back its period section; emulate an
+  // interrupted pre-rollback state with this transaction's new period bytes.
+  historical.setItem(backup.KEYS.period,JSON.stringify(saved.period));
+  historical.setItem(backup.TRANSACTION_KEY,JSON.stringify({...pending,
+    before:{...pending.before,period:oldPeriodRaw}}));
+  assert.equal(backup.recoverPending(historical),true,
+    'an owned historical marker with a previously allowed open-ended period must recover');
+  assert.equal(historical.getItem(backup.KEYS.period),oldPeriodRaw,
+    'historical sensitive period bytes must be preserved exactly');
+  assert.equal(historical.getItem(backup.TRANSACTION_KEY),null,
+    'successful owned period recovery must retire its own marker');
+}
+for(const invalidOldPeriod of [
+  {records:[{id:'historical-period',start:'2026-11-20',end:true,flow:'Orta',note:''}]},
+  {records:[{id:'historical-period',start:'2026-11-20',end:false,flow:'Orta',note:{private:'broken'}}]}
+]){
+  const historical=storage(second);
+  for(const [key,value] of crashed.map)historical.map.set(key,value);
+  const marker=JSON.stringify({...pending,before:{...pending.before,period:JSON.stringify(invalidOldPeriod)}});
+  historical.setItem(backup.TRANSACTION_KEY,marker);
+  const before=bytes(historical);
+  assert.throws(()=>backup.recoverPending(historical),/invalid|protect/i,
+    'a damaged owned period marker must fail closed even with historical compatibility');
+  assert.deepEqual(bytes(historical),before,
+    'invalid historical period evidence cannot overwrite any live personal section');
+  assert.equal(historical.getItem(backup.TRANSACTION_KEY),marker,
+    'damaged recovery evidence must remain for diagnosis');
+}
 // Older versions used Number() for stored profile quantities and therefore
 // accepted non-decimal string notation. Recovery may retain those old bytes,
 // even though a NEW v3 restore must reject them for editable Android inputs.

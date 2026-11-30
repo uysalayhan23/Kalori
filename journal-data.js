@@ -262,12 +262,18 @@
       for(let entryIndex=0;entryIndex<data.entries.length;entryIndex++){
         const entry=data.entries[entryIndex];
         // Identical page-origin snapshots are duplicates. Distinct edits may
-        // reuse the same legacy ID; keeping only the first silently loses a
-        // user's historical meal. Preserve each revision with a safe new ID.
-        // Normalize nested source metadata too, without altering raw records.
+        // reuse the same legacy ID, so strict migration must keep the old
+        // stores unresolved; non-strict historical analysis preserves each
+        // revision with a safe new ID. Normalize nested source metadata too.
         const revision=revisions[entryIndex];
         const known=legacyRevisions.get(entry.id);
         if(known?.has(revision))continue;
+        // The ID denotes one meal, even when an older page origin still has
+        // its previous nutrition values. Different revisions sharing that ID
+        // may be an edit, not two meals. Strict migration cannot re-ID both
+        // and silently double the user's calorie history; leave the original
+        // file-origin snapshots available for explicit recovery instead.
+        if(strict&&known)throw Error('Legacy meal revision conflict between page origins');
         if(journal.entries.length>=100000){if(strict)throw Error('Legacy journal too large');continue;}
         if(known)known.add(revision);
         else legacyRevisions.set(entry.id,new Set([revision]));

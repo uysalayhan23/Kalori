@@ -331,6 +331,21 @@ const absentMealOrigins={...origins,
  'index.html':{[journal.KEY]:JSON.stringify({entries:[entry],water:{}})}};
 assert.equal(JSON.parse(journal.mergeLegacySnapshots(absentMealOrigins,{strict:true})[journal.KEY]).entries.length,1,
  'page origins lacking a journal key cannot be treated as deliberate meal deletions');
+// A meal ID is the identity of one saved entry. If two complete file-origin
+// histories carry that ID with different nutrition, one may be an edit of the
+// other; inventing a second ~legacy entry doubles the meal's calories. Keep
+// both original copies available for recovery until that ambiguity is solved.
+const editedMealEarlier={...entry,id:'meal-edited-in-history',kcal:250};
+const editedMealLater={...editedMealEarlier,kcal:310,food:'Düzeltilmiş sandviç'};
+const editedMealOrigins={...origins,
+ 'index.html':{[journal.KEY]:JSON.stringify({entries:[editedMealEarlier],water:{}})},
+ 'history.html':{[journal.KEY]:JSON.stringify({entries:[editedMealLater],water:{}})}};
+const originalEditedMealOrigins=JSON.stringify(editedMealOrigins);
+assert.throws(()=>journal.mergeLegacySnapshots(editedMealOrigins,{strict:true}),
+ /meal.*conflict|conflict.*meal/i,
+ 'strict migration must not turn one edited meal ID into two independent calorie entries');
+assert.equal(JSON.stringify(editedMealOrigins),originalEditedMealOrigins,
+ 'meal revision conflict must preserve both original file-origin snapshots');
 // During file:// -> HTTPS migration every legacy page has its own localStorage.
 // A valid but *different* profile or menu on an unpreferred origin previously
 // disappeared: the merger selected one snapshot and certified LEGACY_DONE.
@@ -540,8 +555,11 @@ const changedNestedSource={...reorderedNestedMeal,sourceReference:{
 const distinctNestedRevisions={...nestedSourceCopies,
  'foods.html':{[journal.KEY]:JSON.stringify({entries:[changedNestedSource],water:{}})}
 };
-assert.equal(JSON.parse(journal.mergeLegacySnapshots(distinctNestedRevisions,{strict:true})[journal.KEY]).entries.length,2,
- 'genuinely different nested meal revisions must still survive the Android migration');
+assert.throws(()=>journal.mergeLegacySnapshots(distinctNestedRevisions,{strict:true}),
+ /meal.*conflict|conflict.*meal/i,
+ 'two distinct revisions of the same meal ID may be an edit and cannot become two meals in strict migration');
+assert.equal(JSON.parse(journal.mergeLegacySnapshots(distinctNestedRevisions)[journal.KEY]).entries.length,2,
+ 'non-strict historical analysis still preserves both distinct nested source revisions');
 // Historical source metadata can be deeply nested but still valid JSON. The
 // Android file-origin migration must deduplicate such copies without blowing
 // the JavaScript call stack or losing the only reachable meal history.

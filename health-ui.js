@@ -74,6 +74,15 @@
     if(blocked||!current||!editBaseline||
       Object.keys({...current,...editBaseline}).some(key=>current[key]!==editBaseline[key]))reset();
   }
+  function refreshAfterPdfConflict(){
+    // A PDF's final raw-data comparison can discover a newer health row
+    // before its cross-tab StorageEvent arrives. Refreshing the list alone
+    // leaves the older private Edit note and previously printed srcdoc in
+    // this document; retire both on every observed report-source conflict.
+    retireBrowserReports();
+    reload();
+    retireSupersededEdit();
+  }
   function button(label,kindName,onClick,accessibleLabel){
     const el=document.createElement('button');
     el.type='button';el.textContent=label;el.className=kindName;
@@ -230,7 +239,7 @@
       // before handing its snapshot to the native PDF/print bridge.
       if(recoveryPending()){retryRecovery();return;}
       if(localStorage.getItem(api.KEYS[kind])!==reportRaw){
-        reload();
+        refreshAfterPdfConflict();
         feedback('Kayıtlar PDF hazırlanırken başka sekmede değişti. Listeyi kontrol edip PDF çıktısını yeniden dene.',true);
         return;
       }
@@ -262,7 +271,7 @@
           return;
         }
         if(localStorage.getItem(api.KEYS[kind])!==reportRaw){
-          reload();
+          refreshAfterPdfConflict();
           feedback('Kayıtlar PDF hazırlanırken başka sekmede değişti. Listeyi kontrol edip PDF çıktısını yeniden dene.',true);
           return;
         }
@@ -319,7 +328,7 @@
           frame.remove();return;
         }
         if(localStorage.getItem(api.KEYS[kind])!==reportRaw){
-          reload();
+          refreshAfterPdfConflict();
           feedback('Kayıtlar PDF hazırlanırken başka sekmede değişti. Listeyi kontrol edip PDF çıktısını yeniden dene.',true);
           frame.remove();return;
         }

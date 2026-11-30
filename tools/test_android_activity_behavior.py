@@ -80,6 +80,7 @@ public final class ActivityBehaviorHarness {
    boolean throwOnStopLoading=false,throwOnRemoveBridge=false,throwOnDestroy=false;
    boolean throwOnPause=false,throwOnResume=false;
    boolean throwOnCanGoBack=false,throwOnGoBack=false,hasHistory=false;
+   boolean throwOnClearHistory=false,throwOnReload=false;
    int backNavigations=0;
    String[] backHistory;
    int backCurrentIndex=0;
@@ -114,8 +115,14 @@ public final class ActivityBehaviorHarness {
      if(throwOnGetUrl)throw new IllegalStateException("renderer detached before asynchronous JS response");
      return lastUrl;
    }
-   @Override public void reload(){reloads++;}
-   @Override public void clearHistory(){clears++;}
+   @Override public void reload(){
+     if(throwOnReload)throw new IllegalStateException("renderer detached before HTTPS reload");
+     reloads++;
+   }
+   @Override public void clearHistory(){
+     if(throwOnClearHistory)throw new IllegalStateException("renderer detached before history cleanup");
+     clears++;
+   }
    @Override public void stopLoading(){
      if(throwOnStopLoading)throw new IllegalStateException("WebView renderer already detached");
    }
@@ -1159,6 +1166,34 @@ public final class ActivityBehaviorHarness {
    runMigration(completeActivity,"restoreLegacyStorage",web[0]);
    check(doneSaved.commits==1 && doneSaved.migrationComplete && web[0].reloads==1 && web[0].clears==1,
      "successful durable completion may reload and clear legacy navigation");
+   // A WebView renderer may detach after the HTTPS script succeeded and the
+   // final migration flag was durably committed, but before cleanup/reload.
+   // This late failure must not crash the Activity or undo the durable proof;
+   // a subsequent launch reopens the trusted HTTPS origin.
+   MigrationPrefs clearDetached=new MigrationPrefs();
+   CheckActivity clearDetachedActivity=capturedMigrationActivity(clearDetached,web);
+   web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
+   web[0].throwOnClearHistory=true;
+   web[0].delayJavascript=true;
+   runMigration(clearDetachedActivity,"restoreLegacyStorage",web[0]);
+   web[0].deliverJavascript(); // Actual WebView callbacks are asynchronous.
+   check(clearDetached.durableMigrationComplete && web[0].reloads==0 &&
+     !((Boolean)get(clearDetachedActivity,"migrationInProgress")),
+     "detached history cleanup after durable HTTPS restore must remain retriable on restart");
+   check(Toast.messages.get(Toast.messages.size()-1).contains("ekran yenilenemedi"),
+     "detached history cleanup must tell the user that the restored records need a safe restart");
+   MigrationPrefs reloadDetached=new MigrationPrefs();
+   CheckActivity reloadDetachedActivity=capturedMigrationActivity(reloadDetached,web);
+   web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
+   web[0].throwOnReload=true;
+   web[0].delayJavascript=true;
+   runMigration(reloadDetachedActivity,"restoreLegacyStorage",web[0]);
+   web[0].deliverJavascript();
+   check(reloadDetached.durableMigrationComplete && web[0].clears==1 &&
+     !((Boolean)get(reloadDetachedActivity,"migrationInProgress")),
+     "detached HTTPS reload after durable restore must not crash or roll back completion");
+   check(Toast.messages.get(Toast.messages.size()-1).contains("ekran yenilenemedi"),
+     "detached HTTPS reload must explain the successful migration and retry path");
    MigrationPrefs restoreMoved=new MigrationPrefs();
    CheckActivity movedActivity=capturedMigrationActivity(restoreMoved,web);
    web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";

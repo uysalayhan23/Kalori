@@ -336,6 +336,10 @@ class ImportIntegrationTests(unittest.TestCase):
             ("code", "\ufeffcode", "8691234567883"),
             ("code", "code\u200b", "8691234567883"),
             ("energy-kcal_100g", "energy-kcal_100g\u2060", "850"),
+            # C0/C1 control characters are invisible in source headings but
+            # not Unicode Cf; don't let a second GTIN/kcal claim hide here.
+            ("code", "code\x00", "8691234567883"),
+            ("energy-kcal_100g", "energy-kcal_100g\x81", "850"),
         ]:
             with self.subTest(alias=alias),tempfile.TemporaryDirectory() as tmp:
                 self.assertIn(original,columns)

@@ -218,10 +218,14 @@ function screen(kind,options={}){
   s.click('print');
   assert.equal(s.frames.length,1,'browser PDF path must create the printable iframe');
   const olderHtml=s.frames[0].srcdoc;
+  s.get('records').children[0].children[1].children[0].dispatch('click');
+  assert.equal(s.get('note').value,'İlk değer');
   const previous=api.read(s.storage,'bp').records[0];
   api.saveRow(s.storage,'bp',{...previous,sys:145,note:'Başka sekmede değişti'});
   s.frames[0].onload();
   assert.equal(s.browserPrinted.length,0,'async browser PDF must not print stale health values');
+  assert.equal(s.get('note').value,'',
+    'async browser PDF conflict must not expose an old private Edit note before StorageEvent');
   assert.equal(api.read(s.storage,'bp').records[0].sys,145,'new health value must be preserved');
   assert.match(s.get('status').textContent,/değiş|yeniden|tekrar|güncel/i);
   assert.doesNotMatch(olderHtml,/Başka sekmede değişti/,'the PDF iframe truly contains the older snapshot');
@@ -507,6 +511,65 @@ function screen(kind,options={}){
     'PDF collision requires a clear refresh/retry message');
 }
 {
+  // A cross-tab edit can occur *during* reportHtml, after the 27th round's
+  // initial fresh read but before the PDF's final raw-snapshot check. The
+  // click detects that conflict without any StorageEvent yet. It must also
+  // retire the superseded sensitive Edit note and any earlier printed srcdoc
+  // still attached for 60s, not merely refresh the visible history list.
+  for(const kind of ['bp','period']){
+    let changeDuringReport=false;
+    const s=screen(kind,{browserPrint:true,afterReport:storage=>{
+      if(!changeDuringReport)return;
+      const current=api.read(storage,kind).records[0];
+      const next=kind==='bp'?{...current,sys:143,note:'Güncel özel not'}:
+        {...current,flow:'Yoğun',note:'Güncel özel not'};
+      api.saveRow(storage,kind,next);
+    }});
+    if(kind==='bp'){
+      s.get('day').value='2026-11-30';s.get('time').value='10:40';
+      s.get('sys').value='122';s.get('dia').value='82';
+    }else{
+      s.get('start').value='2026-11-20';s.get('end').value='2026-11-24';
+      s.get('flow').value='Orta';
+    }
+    s.get('note').value='Eski gizli not';s.submit();
+    s.click('print');const previousFrame=s.frames[0];previousFrame.onload();
+    assert.equal(s.browserPrinted.length,1,'fixture must leave one completed browser PDF frame');
+    s.get('records').children[0].children[1].children[0].dispatch('click');
+    assert.equal(s.get('note').value,'Eski gizli not');
+    changeDuringReport=true;
+    s.click('print'); // external write happens during HTML formatting; no StorageEvent
+    assert.equal(s.browserPrinted.length,1,'source conflict must not print superseded data');
+    assert.equal(s.get('note').value,'',kind+' PDF conflict must retire the stale private edit note immediately');
+    assert.equal(s.get('cancel').hidden,true,kind+' must end the superseded edit session');
+    assert.equal(previousFrame.removed,true,kind+' must retire the previously printed private iframe');
+    assert.equal(api.read(s.storage,kind).records[0].note,'Güncel özel not',
+      'UI privacy cleanup cannot change the other tab\'s durable health record');
+  }
+}
+{
+  // A new unrelated row also invalidates a PDF snapshot, but does not make
+  // the user's unsaved draft for an unchanged *different* row stale. Keep
+  // that draft while retiring the previously printed browser report.
+  let addUnrelated=false;
+  const s=screen('bp',{browserPrint:true,afterReport:storage=>{
+    if(addUnrelated)api.createRow(storage,'bp',{
+      id:'external-unrelated',day:'2026-11-30',time:'16:10',sys:137,dia:87,pulse:null,note:'Ayrı kayıt'
+    });
+  }});
+  s.get('day').value='2026-11-29';s.get('time').value='09:00';
+  s.get('sys').value='122';s.get('dia').value='82';s.get('note').value='İlk kayıt';s.submit();
+  s.click('print');const oldFrame=s.frames[0];oldFrame.onload();
+  s.get('records').children[0].children[1].children[0].dispatch('click');
+  s.get('note').value='Kaydedilmemiş geçerli taslak';
+  addUnrelated=true;s.click('print');
+  assert.equal(s.get('note').value,'Kaydedilmemiş geçerli taslak',
+    'an unrelated row addition must not discard an unsaved edit of an unchanged record');
+  assert.equal(s.get('cancel').hidden,false,'the unchanged record must remain editable');
+  assert.equal(oldFrame.removed,true,'even an unrelated source change invalidates the old printed PDF');
+  assert.equal(api.read(s.storage,'bp').records.length,2,'neither existing nor other-tab rows may be modified by refresh');
+}
+{
   // Android rejects HTML larger than 3 MB at MainActivity.printReport.
   // The page must not announce a successful print when a valid long history
   // cannot be accepted by its native bridge. UTF-8, not JS char length, counts.
@@ -543,9 +606,13 @@ function screen(kind,options={}){
   const s=currentScreen;
   s.get('day').value='2026-11-29';s.get('time').value='15:00';
   s.get('sys').value='120';s.get('dia').value='80';s.get('note').value='Eski ölçüm';s.submit();
+  s.get('records').children[0].children[1].children[0].dispatch('click');
+  assert.equal(s.get('note').value,'Eski ölçüm');
   s.click('print');
   assert.equal(intervened,true,'the injected edit must run during Android PDF UTF-8 size checking');
   assert.equal(s.printed.length,0,'native Android bridge must not receive a stale BP report');
+  assert.equal(s.get('note').value,'',
+    'native PDF encode race must retire a superseded private edit note without waiting for StorageEvent');
   assert.equal(api.read(s.storage,'bp').records[0].sys,148,'fresh BP value must remain stored');
   assert.match(s.get('status').textContent,/değiş|yeniden|tekrar|güncel/i);
 }

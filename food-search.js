@@ -41,6 +41,7 @@
     'Blueberries, raw':'Çiğ yaban mersini',
     'Lime, raw':'Çiğ misket limonu',
     'Passion fruit, raw':'Çiğ çarkıfelek meyvesi (marakuya)',
+    'Kiwi fruit, raw':'Çiğ kivi',
     'Fish, salmon, NFS':'Somon (hazırlama türü belirtilmemiş)',
     'Grapes, raw':'Çiğ üzüm',
     'Eggplant, raw':'Çiğ patlıcan',
@@ -284,6 +285,10 @@
     'carkifelek meyvesi':'passion fruit raw',
     marakuya:'passion fruit raw',
     'marakuya meyvesi':'passion fruit raw',
+    // The original FNDDS raw kiwi has sourced portions. "Kivi meyvesi" and
+    // "taze kivi" must not be misread as a juice or a guessed fruit weight.
+    'kivi meyvesi':'kiwi fruit raw',
+    'taze kivi':'kiwi fruit raw',
     kiraz:'cherries raw',visne:'cherries sour red raw',
     'kuru kiraz':'cherries dried',
     'hindistan cevizi':'coconut fresh',
