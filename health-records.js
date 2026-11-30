@@ -30,17 +30,22 @@
     }
     return true;
   }
-  function read(storage,type){
+  function loaded(storage,type){
     if(!own(KEYS,type))throw TypeError('Unknown record type');
     const raw=storage.getItem(KEYS[type]);
-    if(raw===null)return {records:[]};
+    if(raw===null)return {raw,data:{records:[]}};
     const data=JSON.parse(raw);
     if(!validData(type,data))throw Error('Health records invalid');
-    return data;
+    return {raw,data};
   }
-  function write(storage,type,data){
+  function read(storage,type){return loaded(storage,type).data;}
+  function write(storage,type,data,expectedRaw){
     if(!validData(type,data))throw Error('Health records invalid');
     if(storage.getItem('kalori_restore_pending_v1')!=null)throw Error('Combined restore pending; open the home screen to recover before writing');
+    // Another tab can update records after saveRow/removeRow read them.
+    // Never replace a changed snapshot with a stale copy of the journal.
+    if(expectedRaw!==undefined&&storage.getItem(KEYS[type])!==expectedRaw)
+      throw recordError('Health records changed during save','STALE_EDIT');
     storage.setItem(KEYS[type],JSON.stringify(data));
     return data;
   }
@@ -58,7 +63,7 @@
   }
   function saveRow(storage,type,record,editBaseline){
     if(!validRecord(type,record))throw Error('Record invalid');
-    const original=read(storage,type);
+    const state=loaded(storage,type),original=state.data;
     if(editBaseline!==undefined){
       if(!validRecord(type,editBaseline)||editBaseline.id!==record.id||
         !sameRecord(original.records.find(row=>row.id===record.id),editBaseline)){
@@ -69,17 +74,17 @@
       throw recordError('Period dates overlap another entry','PERIOD_OVERLAP');
     }
     const exists=original.records.some(row=>row.id===record.id);
-    return write(storage,type,{records:exists?original.records.map(row=>row.id===record.id?record:row):[...original.records,record]});
+    return write(storage,type,{records:exists?original.records.map(row=>row.id===record.id?record:row):[...original.records,record]},state.raw);
   }
   function removeRow(storage,type,id,editBaseline){
-    const original=read(storage,type);
+    const state=loaded(storage,type),original=state.data;
     if(editBaseline!==undefined){
       if(!validRecord(type,editBaseline)||editBaseline.id!==id||
         !sameRecord(original.records.find(row=>row.id===id),editBaseline)){
         throw recordError('Record was updated or deleted elsewhere','STALE_EDIT');
       }
     }
-    return write(storage,type,{records:original.records.filter(row=>row.id!==id)});
+    return write(storage,type,{records:original.records.filter(row=>row.id!==id)},state.raw);
   }
   function periodDays(start,end){
     if(!dateOk(start)||!dateOk(end)||end<start)return null;

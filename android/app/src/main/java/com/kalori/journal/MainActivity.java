@@ -67,12 +67,22 @@ public class MainActivity extends Activity {
         return false;
     }
     private void readLegacyStorage(WebView browser){
+        final int capturedPage=legacyPageIndex;
+        final String expectedUrl=LEGACY_ORIGIN+LEGACY_PAGES[capturedPage];
         String script="(function(){var data={},failed=false;var keys=['kalori_journal_v1','kalori_food_library_v1','kalori_profile_v1','kalori_daily_plans_v1'];"+
                 "for(var i=0;i<keys.length;i++){try{var value=localStorage.getItem(keys[i]);if(value!==null)data[keys[i]]=value;}catch(error){failed=true;}}"+
                 "if(failed)return JSON.stringify({__kaloriMigrationError:true});"+
                 "return JSON.stringify(data);})()";
         browser.evaluateJavascript(script,result->{
             if(browser!=view || migrationPrefs==null)return;
+            // The WebView may navigate via Back or a link while the JS
+            // callback is pending. Never label a different origin's data as
+            // the page captured at invocation time.
+            if(capturedPage!=legacyPageIndex || !expectedUrl.equals(browser.getUrl())){
+                legacyCaptureBusy=false;
+                Toast.makeText(this,"Eski kayıtlar okunurken sayfa değişti. Veriler korunuyor; yeniden açıp aktarımı tekrar deneyin.",Toast.LENGTH_LONG).show();
+                return;
+            }
             String payload;
             try {
                 Object decoded=new JSONArray("["+result+"]").get(0);
@@ -93,7 +103,7 @@ public class MainActivity extends Activity {
             }
             try {
                 JSONObject copies=new JSONObject(migrationPrefs.getString(LEGACY_PENDING,"{}"));
-                copies.put(LEGACY_PAGES[legacyPageIndex],new JSONObject(payload));
+                copies.put(LEGACY_PAGES[capturedPage],new JSONObject(payload));
                 // Do not leave this file origin before the captured copy is
                 // durably saved; apply() cannot report a disk-write failure.
                 if(!migrationPrefs.edit().putString(LEGACY_PENDING,copies.toString()).commit())

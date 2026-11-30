@@ -119,10 +119,14 @@
   }
   function capture(storage){
     recoverPending(storage);
+    // Six separate localStorage reads are not one atomic snapshot. Abort if
+    // another tab edits any section while the export is being assembled.
+    const before=snapshot(storage);
     const data={format:FORMAT,version:VERSION,exportedAt:new Date().toISOString(),
       journal:journal.read(storage),bp:health.read(storage,'bp'),period:health.read(storage,'period'),
       profile:readPersonal(storage,'profile',()=>({nickname:'',mode:'all',diet:'mixed',avoid:'',height:'',weight:'',measurements:[]}),validProfile),
       foods:readPersonal(storage,'foods',()=>[],validFoods),plans:readPersonal(storage,'plans',()=>({}),validPlans)};
+    if(!same(before,snapshot(storage),Object.keys(KEYS)))throw Error('Records changed during backup export');
     if(!validBundle(data))throw Error('Backup verification failed');
     return data;
   }

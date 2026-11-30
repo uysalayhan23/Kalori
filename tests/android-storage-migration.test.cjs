@@ -31,8 +31,10 @@ assert.match(java,/browser\.reload\(\)/);
 assert.match(java,/browser\.clearHistory\(\)/,'migration must not leave legacy pages on the Android back stack');
 // Exercise the exact JavaScript string embedded in MainActivity instead of
 // independently reimplementing the legacy capture logic in this test.
-const capture=java.match(/private void readLegacyStorage\(WebView browser\)\{\s*String script=([\s\S]*?);\s*browser\.evaluateJavascript\(script,result->/);
+const capture=java.match(/private void readLegacyStorage\(WebView browser\)\{[\s\S]*?String script=([\s\S]*?);\s*browser\.evaluateJavascript\(script,result->/);
 assert.ok(capture,'legacy capture script must be present');
+assert.match(java,/capturedPage!=legacyPageIndex \|\| !expectedUrl\.equals\(browser\.getUrl\(\)\)/,
+  'delayed legacy capture must abort if the WebView navigated before the callback');
 const parts=[...capture[1].matchAll(/"((?:\\.|[^"\\])*)"/g)];
 assert.ok(parts.length>=2,'legacy capture script must include complete expression');
 const capturedScript=parts.map(part=>JSON.parse('"'+part[1]+'"')).join('');

@@ -118,10 +118,20 @@
   $('prevPage').addEventListener('click',()=>{if(page>0){page--;render();}});
   $('nextPage').addEventListener('click',()=>{page++;render();});
   $('print').addEventListener('click',()=>{
-    if(blocked||!data.records.length)return;
-    let html;
-    try{html=api.reportHtml(kind,data.records);}
-    catch(error){feedback('PDF raporu hazırlanamadı.',true);return;}
+    if(blocked)return;
+    let fresh,html;
+    try{
+      // The storage event from another tab may not have arrived yet. Export
+      // the latest validated records, never a stale on-screen snapshot.
+      fresh=api.read(localStorage,kind);
+      if(fresh.records.length)html=api.reportHtml(kind,fresh.records);
+    }catch(error){
+      blocked=true;render();
+      feedback('PDF için kayıtlar okunamadı. Eski rapor hazırlanmadı; depolamayı kontrol et.',true);
+      return;
+    }
+    data=fresh;render();
+    if(!fresh.records.length){feedback('PDF için kaydedilmiş kayıt bulunamadı.',true);return;}
     if(typeof globalThis.KaloriAndroid?.printReport==='function'){
       globalThis.KaloriAndroid.printReport(html,isBP?'Kalori-Tansiyon':'Kalori-Adet-Takvimi');
       feedback('Yazdırma ekranında “PDF olarak kaydet” seçeneğini seç.');return;

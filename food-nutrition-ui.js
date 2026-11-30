@@ -75,7 +75,12 @@
       }
       if(typeof f.sourceReference==='string'&&/^https:\/\/[a-z0-9.-]+(?:\/|$)/i.test(f.sourceReference)){const link=document.createElement('a');link.href=f.sourceReference;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Kaynak kaydını aç: '+(f.source||'Bilinmiyor');content.append(link)}
       else{const source=document.createElement('p');source.className='muted';source.textContent='Kaynak: '+(f.source||'Kullanıcı kaydı');content.append(source)}
-      if(!f.fdcId){const note=document.createElement('p');note.className='muted';note.textContent='Bu kaynağın sunduğu besin alanları: '+(describe(f)||'enerji')+'. Diğer besin değerleri bilinmiyor.';content.append(note);loaded=true;return;}
+      // A user's personal food/old imported record can contain arbitrary
+      // additional fields, including fdcId. Never attach a different USDA
+      // record's nutrient panel without matching source AND identity.
+      const sourcedUSDA=Number.isSafeInteger(f.fdcId)&&f.fdcId>0&&
+        f.id==='usda-'+f.fdcId&&/^USDA (?:FNDDS|SR Legacy) /.test(String(f.source||''));
+      if(!sourcedUSDA){const note=document.createElement('p');note.className='muted';note.textContent='Bu kaynağın sunduğu besin alanları: '+(describe(f)||'enerji')+'. Diğer besin değerleri bilinmiyor.';content.append(note);loaded=true;return;}
       status=document.createElement('p');status.className='muted';content.append(status);
       }
       loading=true;status.textContent='Tüm besin değerleri yükleniyor…';

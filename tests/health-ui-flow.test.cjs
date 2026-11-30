@@ -76,4 +76,21 @@ function screen(kind){
   assert.equal(s.get('count').textContent,'1 / 2 kayıt','a period spanning the filter window must be visible');
   s.click('clearFilter');
 }
+{
+  const s=screen('bp');
+  s.get('day').value='2026-11-29';s.get('time').value='08:40';
+  s.get('sys').value='120';s.get('dia').value='80';s.get('pulse').value='70';s.get('note').value='İlk ölçüm';
+  s.submit();
+  api.saveRow(s.storage,'bp',{id:'external-new',day:'2026-11-30',time:'14:00',sys:135,dia:85,pulse:68,note:'Başka sekme ölçümü'});
+  // A storage event can be delayed. Printing must read the CURRENT durable
+  // journal, not a cached screen snapshot from before the other tab's save.
+  s.click('print');
+  assert.equal(s.printed.length,1);
+  assert.match(s.printed[0].html,/Toplam 2 kayıt/,'PDF must include the latest BP entries');
+  assert.match(s.printed[0].html,/Başka sekme ölçümü/,'PDF cannot omit an external-tab measurement');
+  s.storage.setItem(api.KEYS.bp,'{broken');
+  s.click('print');
+  assert.equal(s.printed.length,1,'unreadable health storage must not print a stale personal report');
+  assert.match(s.get('status').textContent,/okunamadı|açılamadı|kontrol/i);
+}
 console.log('PASS: simulated health UI saves, stale edits, period overlaps and range filters, deletes and Android PDF bridge.');

@@ -63,12 +63,17 @@ public final class ActivityBehaviorHarness {
  }
  static class ProbeWebView extends WebView {
    int navigations=0,reloads=0,clears=0;
-   String lastUrl;
+   String lastUrl,divertDuringCapture;
+   Runnable beforeCaptureCallback;
    ProbeWebView(android.app.Activity a){super(a);}
    @Override public void evaluateJavascript(String script,ValueCallback<String> callback){
+     if(divertDuringCapture!=null && script.contains("JSON.stringify(data)"))
+       lastUrl=divertDuringCapture; // Main-frame navigation races the delayed JS callback.
+     if(beforeCaptureCallback!=null && script.contains("JSON.stringify(data)"))beforeCaptureCallback.run();
      callback.onReceiveValue(script.contains("JSON.stringify(data)")?"\"{}\"":"true");
    }
    @Override public void loadUrl(String url){navigations++;lastUrl=url;}
+   @Override public String getUrl(){return lastUrl;}
    @Override public void reload(){reloads++;}
    @Override public void clearHistory(){clears++;}
  }
@@ -78,6 +83,7 @@ public final class ActivityBehaviorHarness {
  }
  static CheckActivity migrationActivity(MigrationPrefs prefs,ProbeWebView[] web)throws Exception{
    CheckActivity a=new CheckActivity();web[0]=new ProbeWebView(a);
+   web[0].lastUrl="file:///android_asset/index.html";
    set(a,"view",web[0]);set(a,"migrationPrefs",prefs);return a;
  }
  static class CheckActivity extends MainActivity {
@@ -177,15 +183,34 @@ public final class ActivityBehaviorHarness {
    runMigration(savedActivity,"readLegacyStorage",web[0]);
    check(pendingSaved.commits==1 && web[0].navigations==1,
      "successful durable snapshot must allow the next legacy page");
+   MigrationPrefs switched=new MigrationPrefs();
+   CheckActivity switchedActivity=migrationActivity(switched,web);
+   web[0].divertDuringCapture="file:///android_asset/foods.html";
+   runMigration(switchedActivity,"readLegacyStorage",web[0]);
+   check(switched.commits==0 && web[0].navigations==0 && ((Integer)get(switchedActivity,"legacyPageIndex"))==0,
+     "navigating away while a capture callback is pending must not store a snapshot under the wrong origin");
+   check(switched.durablePending.equals("{}"),
+     "a moved WebView must preserve prior captured copies instead of certifying a different page as index");
+   MigrationPrefs indexChanged=new MigrationPrefs();
+   CheckActivity indexActivity=migrationActivity(indexChanged,web);
+   web[0].beforeCaptureCallback=()->{
+     try{set(indexActivity,"legacyPageIndex",1);}
+     catch(Exception error){throw new RuntimeException(error);}
+   };
+   runMigration(indexActivity,"readLegacyStorage",web[0]);
+   check(indexChanged.commits==0 && web[0].navigations==0 && indexChanged.durablePending.equals("{}"),
+     "a stale captured index must not be relabeled as another page during its delayed callback");
    MigrationPrefs captureFailed=new MigrationPrefs();captureFailed.failKey="capture_complete";
    CheckActivity captureActivity=migrationActivity(captureFailed,web);
    set(captureActivity,"legacyPageIndex",5);
+   web[0].lastUrl="file:///android_asset/barcode.html";
    runMigration(captureActivity,"readLegacyStorage",web[0]);
    check(web[0].navigations==0 && !captureFailed.captureComplete && !captureFailed.durableCaptureComplete,
      "failed capture-complete commit must not switch to HTTPS origin");
    MigrationPrefs captureThrown=new MigrationPrefs();captureThrown.failKey="capture_complete";captureThrown.throwCommit=true;
    CheckActivity thrownCaptureActivity=migrationActivity(captureThrown,web);
    set(thrownCaptureActivity,"legacyPageIndex",5);
+   web[0].lastUrl="file:///android_asset/barcode.html";
    runMigration(thrownCaptureActivity,"readLegacyStorage",web[0]);
    check(web[0].navigations==0 && !captureThrown.captureComplete,
      "exception during capture-complete commit must fail closed without crashing");

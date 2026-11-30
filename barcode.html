@@ -68,13 +68,23 @@
         const energy=numeric(nutrients['energy-kcal_100g'],900);
         const name=String(product.product_name_tr||product.product_name||'').trim();
         if(!name||energy===null){msg('Ürün adı veya 100 g kalori bilgisi eksik. Ürün eklenmedi.');return;}
+        const protein=numeric(nutrients.proteins_100g,100),fat=numeric(nutrients.fat_100g,100),carbs=numeric(nutrients.carbohydrates_100g,100);
+        // Match the regular OFF search safety gate: an apparent zero-kcal
+        // chocolate/biscuit or positive macro nutrients cannot be labelled
+        // calorie-free merely because the community API reported zero.
+        if(energy===0&&(
+          ['gofret','çikolata','bisküvi','cips','kraker','kek','wafer','chocolate','biscuit','chips']
+            .some(word=>name.toLocaleLowerCase('tr').includes(word))||
+          [protein,fat,carbs].some(value=>value!==null&&value>0))){
+          msg('Ürünün 0 kcal bilgisi içerikle tutarsız görünüyor. Ambalajdaki değerleri doğrulamadan eklenmedi.');
+          return;
+        }
         pending={
           id:'user-off-'+code,barcode:code,name:name.slice(0,120),
           brand:String(product.brands||'').split(',')[0].trim().slice(0,80),store:'',
           reportedStores:String(product.stores||'').slice(0,180),
           category:'Paketli market ürünleri',kcal:energy,
-          protein:numeric(nutrients.proteins_100g,100),fat:numeric(nutrients.fat_100g,100),
-          carbs:numeric(nutrients.carbohydrates_100g,100),source:'Open Food Facts',
+          protein,fat,carbs,source:'Open Food Facts',
           verification:'community_reported',
           sourceReference:'https://world.openfoodfacts.org/product/'+code,
           notes:'Open Food Facts topluluk etiketi; ambalajla karşılaştırın.'

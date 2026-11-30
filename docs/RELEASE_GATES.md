@@ -18,6 +18,8 @@ Bu kayıt, kullanıcının **ara APK gönderme ve tekrar tekrar telefonda test y
 
 Çok ajanlı son onarımda Android eski/yeni köken **farklı içerik çakışması**, strict profil/menü doğrulaması, v3 geri alma sırasında eşzamanlı günlük güncellemesi, barkod/çevrimiçi kayıtta kişisel yiyecek silinmesi, başka sekmeden öğün geçmişi yenileme ve eksik Node/Java araçlarıyla yanlış yeşil release kapısı test-first ele alındı. Offline kabuk v34 oldu. Bu kod regresyonları **gerçek Android cihaz kabulü yerine geçmez**; hâlen açık olan cihaz/test kutularını kapalı gösterme.
 
+Son paralel test-first onarım turunda Android `evaluateJavascript` gecikmiş sayfa yanıtı güvenliği, altı bölümlü v3 export sırasında başka sekme değişikliği, sağlık kaydı ekleme/silmede beklenen ham snapshot kontrolü, PDF öncesi güncel sağlık verisi, USDA `fdcId`/kimlik/kaynak eşleşmesi, çelişkili `0 kcal` barkod reddi ve beş sekmeli footer/alt menü kontrastı düzeltildi. Gerçek CSS 3,13:1 kontrast kusuru WCAG metin kontrastı testiyle kapanmıştır; offline shell v35. Bunların kaynak/DOM/JVM regresyonları **gerçek cihaz/emülatör, güç kesintisi, SAF belge sağlayıcısı, Android PDF veya TalkBack kabulü değildir**; bu kapılar açık kalır.
+
 ## Tek son teslim kuralı
 
 1. Yukarıdaki maddelerden kullanılabilir otomasyonla doğrulanabilenleri yeşile çevir. İnceleme bulgusunu testle yeniden üret, düzelt, tekrar test et; yalnız kontrol listesi yazıp bırakma.

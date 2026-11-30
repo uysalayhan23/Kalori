@@ -48,11 +48,11 @@ a{color:#2866df}
 .kh-overview h2::before{content:"◉";color:#3569e8;display:inline-block;margin-right:10px;font-size:.95em}
 .kh-primary-action{margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.kh-primary-action a{display:inline-flex;align-items:center;gap:6px;text-decoration:none;background:#3569e8;color:#fff;padding:10px 17px;border-radius:999px;font-size:.87rem;font-weight:750}
 .kh-tabbar{position:fixed;bottom:0;left:0;right:0;z-index:50;display:flex;align-items:stretch;justify-content:space-around;gap:2px;padding:8px max(12px,calc((100vw - 520px)/2)) calc(9px + env(safe-area-inset-bottom,0px));background:rgba(255,255,255,.96);border-top:1px solid #e5eaf2;backdrop-filter:blur(18px)}
-.kh-tabbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:1;min-width:0;max-width:130px;min-height:51px;color:#8992a3;text-decoration:none;font-size:.68rem;font-weight:700;white-space:nowrap}
+.kh-tabbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:1;min-width:0;max-width:130px;min-height:51px;color:#526174;text-decoration:none;font-size:.68rem;font-weight:700;white-space:nowrap}
 .kh-tabbar svg{display:block;width:23px;height:23px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .kh-tabbar a[aria-current="page"]{color:#3168ef}
 .kh-tabbar a[aria-current="page"] svg{stroke-width:2.3}
-footer{background:transparent!important;color:#8992a3!important;padding:6px 18px 14px!important;font-size:.76rem}
+footer{background:transparent!important;color:#526174!important;padding:6px 18px 14px!important;font-size:.76rem}
 @media(max-width:700px){.grid{grid-template-columns:1fr!important}.full{grid-column:auto!important}.stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}.meals{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media(max-width:380px){.kh-shortcut{min-height:84px;font-size:.69rem;padding:10px 2px}.kh-shortcut-icon{width:35px;height:35px}.stat{padding:12px!important}.value{font-size:1.23rem!important}.meals{grid-template-columns:1fr!important}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

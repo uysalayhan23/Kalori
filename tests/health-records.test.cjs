@@ -68,6 +68,37 @@ assert.equal(api.read(store,'bp').records.some(r=>r.id==='edit'),false);
 api.removeRow(store,'bp','a');
 assert.deepEqual(api.read(store,'bp').records.map(x=>x.id),['b']);
 
+// A second Android/PWA tab can write between our first read and the final
+// localStorage.setItem. The write must not erase that newer, distinct entry
+// or skip its period-overlap validation just because the first read was old.
+const race=(kind,oldRows,newRows)=>{
+  let raw=JSON.stringify({records:oldRows}),injected=false,writes=0;
+  const newRaw=JSON.stringify({records:newRows});
+  return {
+    getItem(key){
+      if(key==='kalori_restore_pending_v1'&&!injected){injected=true;raw=newRaw;return null;}
+      return key===api.KEYS[kind]?raw:null;
+    },
+    setItem(key,value){assert.equal(key,api.KEYS[kind]);writes++;raw=value;},
+    snapshot:()=>raw,writes:()=>writes,expected:newRaw
+  };
+};
+const newBp=bp('other-tab',{sys:130});
+const racedAdd=race('bp',[bp('existing')],[bp('existing'),newBp]);
+assert.throws(()=>api.saveRow(racedAdd,'bp',bp('my-new-row')),
+  error=>error.code==='STALE_EDIT','new BP entry must not overwrite another tab added after the initial read');
+assert.equal(racedAdd.snapshot(),racedAdd.expected,'newer BP record must survive byte-for-byte');
+assert.equal(racedAdd.writes(),0,'a stale BP write must not call setItem');
+const racedDelete=race('bp',[bp('existing')],[bp('existing'),newBp]);
+assert.throws(()=>api.removeRow(racedDelete,'bp','existing',bp('existing')),
+  error=>error.code==='STALE_EDIT','a BP delete must not erase a concurrent BP addition');
+assert.equal(racedDelete.snapshot(),racedDelete.expected,'concurrent BP rows must survive failed deletion');
+const oldPeriod=[period('existing')],newPeriod=[...oldPeriod,period('other-tab',{start:'2026-12-02',end:'2026-12-05'})];
+const racedPeriod=race('period',oldPeriod,newPeriod);
+assert.throws(()=>api.saveRow(racedPeriod,'period',period('my-overlap',{start:'2026-12-03',end:'2026-12-06'})),
+  error=>error.code==='STALE_EDIT','new period must not replace another tab cycle added after overlap validation');
+assert.equal(racedPeriod.snapshot(),racedPeriod.expected,'concurrent menstrual periods remain exact');
+
 const badStorage=mem();
 badStorage.setItem(api.KEYS.bp,'{"records":[{"id":"damaged"}]}');
 assert.throws(()=>api.read(badStorage,'bp'),/invalid/i);

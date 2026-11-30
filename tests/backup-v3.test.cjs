@@ -30,6 +30,31 @@ assert.equal(saved.format,'kalori_backup_v3');
 assert.equal(saved.version,3);
 for(const name of Object.keys(first))assert.deepEqual(saved[name],first[name],name+' included in one export');
 assert.equal(backup.validBundle(saved),true);
+// An export reads six independent storage keys. If another tab updates a
+// section while those reads are in progress, the exported file must not mix
+// records from two different points in time and claim a successful snapshot.
+const changingSource=storage(first);
+let journalWasRead=false,changedMidExport=false;
+const newerJournal=JSON.stringify(second.journal);
+const changingStore={
+  getItem(key){
+    const result=changingSource.getItem(key);
+    if(key===journal.KEY)journalWasRead=true;
+    if(key===health.KEYS.bp&&journalWasRead&&!changedMidExport){
+      changedMidExport=true;
+      changingSource.setItem(journal.KEY,newerJournal);
+    }
+    return result;
+  },
+  setItem:(key,value)=>changingSource.setItem(key,value),
+  removeItem:key=>changingSource.removeItem(key)
+};
+assert.throws(()=>backup.capture(changingStore),/changed during backup export/i,
+  'cross-tab writes during a six-section export must fail instead of creating a torn personal backup');
+assert.equal(changingSource.getItem(journal.KEY),newerJournal,
+  'a failed export must not undo or overwrite the other tab’s new meal records');
+assert.equal(changingSource.getItem(backup.TRANSACTION_KEY),null,
+  'a read-only backup must not leave a restore marker');
 const destination=storage(second);
 const restored=backup.restore(destination,JSON.parse(JSON.stringify(saved)),backup.snapshot(destination));
 assert.equal(restored.kind,'combined');

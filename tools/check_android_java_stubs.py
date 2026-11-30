@@ -67,7 +67,7 @@ public interface WebResourceRequest {Uri getUrl();boolean isForMainFrame();}""",
 public class WebView {public WebView(Activity a){}public WebSettings getSettings(){return new WebSettings();}
  public void addJavascriptInterface(Object obj,String name){}public void removeJavascriptInterface(String name){}
  public void setWebChromeClient(WebChromeClient c){}public void setWebViewClient(WebViewClient c){}
- public void loadUrl(String u){}public void reload(){}public void clearHistory(){}public void evaluateJavascript(String script,ValueCallback<String> callback){}
+ public void loadUrl(String u){}public String getUrl(){return null;}public void reload(){}public void clearHistory(){}public void evaluateJavascript(String script,ValueCallback<String> callback){}
  public void loadDataWithBaseURL(String base,String data,String mime,String encoding,String history){}public android.print.PrintDocumentAdapter createPrintDocumentAdapter(String name){return null;}
  public Object restoreState(Bundle b){return null;}public Object saveState(Bundle b){return null;}
  public void onPause(){}public void onResume(){}public boolean canGoBack(){return false;}public void goBack(){}

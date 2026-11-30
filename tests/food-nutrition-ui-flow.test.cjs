@@ -81,6 +81,19 @@ const walk=(element,tag)=>[...(element.tagName===tag?[element]:[]),...element.ch
   await unsafe.toggle(true);
   assert.equal(walk(unsafe,'a').length,0,'untrusted URL cannot become a clickable link');
   assert.ok(walk(unsafe,'p').some(p=>p.textContent.includes('bilinmiyor')));
+  // Personal v3 foods can retain arbitrary legacy metadata, including a
+  // copied fdcId. It must not turn homemade food into a different USDA food's
+  // nutrient table simply because an ID happens to be present.
+  const copiedUSDAId={id:'user-homemade',name:'Ev yemeğim',source:'Kişisel tarif',fdcId:2705385,kcal:320,protein:14,portions:[]};
+  const personalCard=nutrition.details(copiedUSDAId);await personalCard.toggle(true);
+  assert.equal(walk(personalCard,'tr').length,0,
+    'personal recipes must never display another source record’s detailed USDA nutrients');
+  assert.ok(walk(personalCard,'p').some(p=>p.textContent.includes('Bu kaynağın sunduğu besin alanları')),
+    'personal recipe should show only its own known values, without inferred micronutrients');
+  const mismatchedOfficial=nutrition.details({...row,id:'usda-2705384'});
+  await mismatchedOfficial.toggle(true);
+  assert.equal(walk(mismatchedOfficial,'tr').length,0,
+    'mismatched USDA identity and fdcId must never borrow a different official nutrient table');
   const zeroLiquid=nutrition.details({id:'off-water',name:'Su',source:'Open Food Facts',quantity:'500 ml',kcal:0,protein:0,carbs:0,fat:0,portions:[]});
   await zeroLiquid.toggle(true);
   assert.ok(walk(zeroLiquid,'p').some(p=>p.textContent.includes('100 g / 100 ml')),'liquid basis must never be mislabeled as 100 grams');
