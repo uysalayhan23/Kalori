@@ -75,6 +75,8 @@ public final class ActivityBehaviorHarness {
  static class ProbeWebView extends WebView {
    int navigations=0,reloads=0,clears=0;
    boolean throwOnEvaluate=false;
+   boolean throwOnStopLoading=false,throwOnRemoveBridge=false,throwOnDestroy=false;
+   int removeBridgeCalls=0,destroyCalls=0;
    String lastUrl,divertDuringCapture,divertDuringRestore;
    Runnable beforeCaptureCallback;
    ProbeWebView(android.app.Activity a){super(a);}
@@ -91,6 +93,17 @@ public final class ActivityBehaviorHarness {
    @Override public String getUrl(){return lastUrl;}
    @Override public void reload(){reloads++;}
    @Override public void clearHistory(){clears++;}
+   @Override public void stopLoading(){
+     if(throwOnStopLoading)throw new IllegalStateException("WebView renderer already detached");
+   }
+   @Override public void removeJavascriptInterface(String name){
+     removeBridgeCalls++;
+     if(throwOnRemoveBridge)throw new IllegalStateException("WebView bridge renderer dead");
+   }
+   @Override public void destroy(){
+     destroyCalls++;
+     if(throwOnDestroy)throw new IllegalStateException("WebView teardown failed");
+   }
  }
  static void runMigration(MainActivity activity,String method,ProbeWebView browser)throws Exception{
    Method m=MainActivity.class.getDeclaredMethod(method,WebView.class);
@@ -609,6 +622,20 @@ public final class ActivityBehaviorHarness {
    check(staleCancelResponses[0]==1,"destroy must attempt cancelling a stale file chooser once");
    check(get(staleDestroy,"uploadCallback")==null&&get(staleDestroy,"pendingBackup")==null,
      "destroy must release privacy-sensitive pending state even when callback throws");
+
+   // Android can detach a WebView renderer before Activity teardown. A
+   // failing stopLoading/removeJavascriptInterface/destroy must not stop
+   // cleanup of the other PDF renderer or crash Activity destruction.
+   CheckActivity brokenTeardown=new CheckActivity();
+   ProbeWebView deadMain=new ProbeWebView(brokenTeardown),privatePdf=new ProbeWebView(brokenTeardown);
+   deadMain.throwOnStopLoading=true;
+   deadMain.throwOnRemoveBridge=true;
+   privatePdf.throwOnDestroy=true;
+   set(brokenTeardown,"view",deadMain);set(brokenTeardown,"printView",privatePdf);
+   brokenTeardown.onDestroy();
+   check(deadMain.removeBridgeCalls==1 && deadMain.destroyCalls==1 && privatePdf.destroyCalls==1 &&
+     get(brokenTeardown,"view")==null && get(brokenTeardown,"printView")==null,
+     "broken main renderer must not prevent private PDF renderer cleanup or retain WebView references");
 
    CheckActivity recreated=new CheckActivity();
    recreated.handle(302,-1,document());

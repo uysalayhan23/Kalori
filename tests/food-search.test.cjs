@@ -202,6 +202,43 @@ for(const [query,id] of [
   ['2 dilim zencefil','usda-169231']
 ])assert.equal(api.search(official,query,1)[0]?.id,id,
   `${query}: search wording/quantity is not an invented household gram conversion`);
+// Genuine fruit and grain records are also shipped offline but invisible to
+// everyday Turkish queries. A fresh sweet cherry must not stand in for a sour
+// cherry, a dry cherry, coconut milk, or an uncooked quinoa grain. All ID,
+// kcal and source grams below are read from the ORIGINAL USDA source file.
+for(const [query,id,name,kcal] of [
+  ['ayva','usda-168163','Quinces, raw',57],
+  ['böğürtlen','usda-2709273','Blackberries, raw',43],
+  ['ahududu','usda-2709281','Raspberries, raw',57],
+  ['kiraz','usda-2709231','Cherries, raw',71],
+  ['vişne','usda-173954','Cherries, sour, red, raw',50],
+  ['kuru kiraz','usda-2709199','Cherries, dried',333],
+  ['hindistan cevizi','usda-2707500','Coconut, fresh',354],
+  ['pişmiş kinoa','usda-168917','Quinoa, cooked',120],
+  ['kuru kinoa','usda-168874','Quinoa, uncooked',368]
+]){
+  const result=api.search(official,query,1)[0];
+  assert.equal(result?.id,id,`${query}: genuine source fruit/grain must be first`);
+  assert.equal(result.name,name,`${query}: original source identity unchanged`);
+  assert.equal(result.kcal,kcal,`${query}: exact kcal/100g from source, not guessed`);
+  assert.match(result.source,/^USDA (FNDDS|SR Legacy) /);
+  assert.ok(result.portions.some(p=>p.grams>0&&p.label!=='Quantity not specified'),
+    `${query}: use labelled source portion gram weights only`);
+  assert.ok(api.displayLabel(result).includes(name),`${query}: keep original English name visible`);
+}
+for(const [query,id] of [
+  ['1 adet ayva','usda-168163'],
+  ['2 avuç böğürtlen','usda-2709273'],
+  ['100 g vişne','usda-173954'],
+  ['1 kase pişmiş kinoa','usda-168917']
+])assert.equal(api.search(official,query,1)[0]?.id,id,
+  `${query}: quantities only filter food names, never infer a serving weight`);
+for(const [query,id] of [
+  ['Coconut milk','usda-2705413'],
+  ['Cherries, sour, red, canned, light syrup pack, solids and liquids','usda-173956'],
+  ['Quinoa, fat added','usda-2708401']
+])assert.equal(api.search(official,query,1)[0]?.id,id,
+  `${query}: source preparation and variant remain independently reachable`);
 for(const [query,id] of [
   ['Celery juice','usda-2709811'],['Onions, green, cooked','usda-2709953'],
   ['Spices, basil, dried','usda-171317'],['Ginger root, pickled','usda-2710082']

@@ -344,6 +344,7 @@
       }
       throw error;
     }
+    let markerCleanupStarted=false;
     try{
       for(const name of keys){
         // A second tab can replace our marker after the initial check. Never
@@ -366,6 +367,7 @@
       }
       if(storage.getItem(TRANSACTION_KEY)!==markerRaw)
         throw Error('Concurrent restore took over the recovery marker');
+      markerCleanupStarted=true;
       storage.removeItem(TRANSACTION_KEY);
       // A no-op marker removal would otherwise return a false success while
       // every later write is blocked by the still-pending restore.
@@ -376,11 +378,22 @@
       // can have persisted bytes before an adapter reports a write error;
       // treating a thrown call as "no writes applied" would discard the
       // marker and silently leave a mixed six-section restore behind.
-      if(storage.getItem(TRANSACTION_KEY)!==markerRaw)
-        throw Error('Concurrent restore marker changed; foreign recovery protected: '+error.message);
-      try{recoverPending(storage)}
-      catch(rollback){throw Error('Restore failed and automatic rollback is pending: '+rollback.message)}
-      throw error;
+      const currentMarker=storage.getItem(TRANSACTION_KEY);
+      if(currentMarker!==markerRaw){
+        // removeItem can DELETE our fully written marker and only then throw.
+        // The operation is already committed, and a false failure would
+        // invite users to restore again over newer records. Accept this very
+        // narrow case only after exact six-section readback; the normal
+        // post-cleanup checks below still guard concurrent writes/markers.
+        if(!markerCleanupStarted||currentMarker!==null)
+          throw Error('Concurrent restore marker changed; foreign recovery protected: '+error.message);
+        for(const name of keys)if(storage.getItem(KEYS[name])!==serialized[name])
+          throw Error('Records changed during restore marker cleanup; newer records protected');
+      }else{
+        try{recoverPending(storage)}
+        catch(rollback){throw Error('Restore failed and automatic rollback is pending: '+rollback.message)}
+        throw error;
+      }
     }
     // Removing our marker does not lock out another WebView tab. Verify the
     // post-cleanup state before claiming all six sections were restored. At

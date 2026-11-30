@@ -179,6 +179,7 @@
     const journal={entries:[],water:{}};
     const seenIds=new Set();
     const legacyRevisions=new Map();
+    const legacyGlassCounts=new Map();
     let migrationSuffix=0;
     let journalMetadata=null;
     for(const source of originals){
@@ -230,6 +231,14 @@
         seenIds.add(stored.id);journal.entries.push(stored);
       }
       for(const [day,count] of Object.entries(data.water)){
+        // Historical unknown-volume glasses are mutable aggregates: a user
+        // can undo a glass. Unlike append-only measured-water logs, differing
+        // counts for the same date have no safe max/prefix reconciliation.
+        // In strict Android migration, preserve both old origins for review
+        // instead of silently resurrecting a glass the user may have deleted.
+        if(strict&&legacyGlassCounts.has(day)&&legacyGlassCounts.get(day)!==count)
+          throw Error('Legacy unknown-volume water conflict: '+day);
+        legacyGlassCounts.set(day,count);
         journal.water[day]=Math.max(journal.water[day]||0,count);
       }
       // Copies of the same legacy origin may duplicate the same serving log.

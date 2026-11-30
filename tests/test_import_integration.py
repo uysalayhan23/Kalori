@@ -338,6 +338,36 @@ class ImportIntegrationTests(unittest.TestCase):
                 self.assertEqual(output.read_bytes(),original,
                     "never rewrite damaged historic data to normalize it: "+reason)
 
+    def test_reimport_refuses_forged_historical_category_or_malformed_source_labels(self):
+        """An additive import must not ratify unsourced sales or serving claims.
+
+        All generated OFF records have a fixed category and bounded, plain
+        source-text brand/quantity/modified fields. Corrupt historical JSON
+        can otherwise say that a product is in stock at Anpa Gross or carry
+        a machine object as its package quantity while passing every numeric
+        and reportedStores check. The original bytes must remain for review.
+        """
+        damage_cases={
+            "invented current-sale category":lambda p:p.update(category="Anpa Gross: güncel stokta"),
+            "non-string brand":lambda p:p.update(brand={"name":"Sahte marka"}),
+            "non-string package quantity":lambda p:p.update(quantity={"grams":500}),
+            "unbounded source quantity":lambda p:p.update(quantity="500 g "+"x"*800),
+            "non-string source timestamp":lambda p:p.update(lastModified={"value":"now"}),
+        }
+        for reason,damage in damage_cases.items():
+            with self.subTest(reason=reason),tempfile.TemporaryDirectory() as tmp:
+                target=Path(tmp)/"packaged-foods.js"
+                old=historic_product("96385074","Kaynaklı eski sentetik kayıt",210)
+                damage(old)
+                existing_catalog(target,[old])
+                before=target.read_bytes()
+                proc=subprocess.run([sys.executable,str(IMPORT),"--input",str(FIXTURE),
+                                     "--output",str(target)],capture_output=True,text=True)
+                self.assertNotEqual(proc.returncode,0,
+                    "invalid OFF historical category/label accepted: "+reason)
+                self.assertEqual(target.read_bytes(),before,
+                    "failed source review must preserve historical bytes: "+reason)
+
     def test_reimport_size_budget_failure_preserves_existing_catalog_atomically(self):
         with tempfile.TemporaryDirectory() as tmp:
             output=Path(tmp)/"packaged-foods.js"

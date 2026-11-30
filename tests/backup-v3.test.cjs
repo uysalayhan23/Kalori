@@ -139,6 +139,50 @@ assert.equal(restored.restoredKeys.length,6);
 assert.deepEqual(bytes(destination),bytes(source),'all records, edits and deletion markers restored');
 assert.equal(destination.getItem(backup.TRANSACTION_KEY),null);
 
+// An adapter can really delete the completed marker and then throw while
+// notifying the caller. All six restored sections are already committed and
+// its own marker is gone. Calling this a failed restore sends users into a
+// misleading retry that may overwrite a newer meal saved after the first
+// successful restore. Exact post-delete readback must identify this case.
+const markerDeletedThenThrew=storage(second);
+let deleteThenThrowOnce=true;
+const removedThenFailedAdapter={
+  getItem:key=>markerDeletedThenThrew.getItem(key),
+  setItem:(key,value)=>markerDeletedThenThrew.setItem(key,value),
+  removeItem(key){
+    markerDeletedThenThrew.removeItem(key);
+    if(key===backup.TRANSACTION_KEY&&deleteThenThrowOnce){
+      deleteThenThrowOnce=false;
+      throw Error('storage reported failure after deleting marker');
+    }
+  }
+};
+assert.deepEqual(backup.restore(removedThenFailedAdapter,saved).restoredKeys,Object.keys(backup.KEYS),
+  'a complete six-section restore with a verified deleted own marker must not falsely report failure');
+assert.equal(deleteThenThrowOnce,false,'the cleanup adapter must really throw after persistence');
+assert.deepEqual(bytes(markerDeletedThenThrew),bytes(source),
+  'a committed-then-throw marker cleanup must preserve all restored section bytes');
+assert.equal(markerDeletedThenThrew.getItem(backup.TRANSACTION_KEY),null);
+// If a second tab writes a newer meal at that same cleanup boundary, success
+// is forbidden and no unsafe rollback may erase the competing record.
+const markerDeletedThenChanged=storage(second);
+const newerAfterCleanup=JSON.stringify({entries:[{id:'new-after-cleanup',day:'2026-11-30',food:'Yeni öğün',kcal:85}],water:{}});
+const changedOnDeleteAdapter={
+  getItem:key=>markerDeletedThenChanged.getItem(key),
+  setItem:(key,value)=>markerDeletedThenChanged.setItem(key,value),
+  removeItem(key){
+    markerDeletedThenChanged.removeItem(key);
+    if(key===backup.TRANSACTION_KEY){
+      markerDeletedThenChanged.setItem(journal.KEY,newerAfterCleanup);
+      throw Error('storage reported failure after competing meal');
+    }
+  }
+};
+assert.throws(()=>backup.restore(changedOnDeleteAdapter,saved),/changed|concurrent|recovery/i,
+  'marker deletion with a competing newer meal must never be treated as a successful restore');
+assert.equal(markerDeletedThenChanged.getItem(journal.KEY),newerAfterCleanup,
+  'a newer meal written after cleanup must survive without rollback');
+
 // A storage bridge may acknowledge removeItem() but fail to persist deletion
 // of the write-ahead marker. Reporting a successful restore here strands all
 // subsequent journal writes behind an invisible "restore pending" marker.

@@ -534,8 +534,25 @@ public class MainActivity extends Activity {
         activityDestroyed=true;
         pendingBackup=null;
         if(uploadCallback!=null)finishFileChooser(null);
-        if(view != null){view.stopLoading();view.removeJavascriptInterface("KaloriAndroid");view.destroy();view=null;}
-        if(printView!=null){printView.destroy();printView=null;}
+        // A renderer can detach just before Activity destruction: any one
+        // WebView shutdown operation may throw. Retire both references first
+        // so a stale callback cannot restart sensitive work, then try every
+        // cleanup independently. An invalid main renderer must not leave a
+        // separate private health PDF renderer alive or abort onDestroy().
+        WebView view=this.view,printing=printView;
+        this.view=null;printView=null;
+        if(view!=null){
+            try{view.stopLoading();}
+            catch(RuntimeException error){android.util.Log.e("Kalori","WebView stop failed during teardown",error);}
+            try{view.removeJavascriptInterface("KaloriAndroid");}
+            catch(RuntimeException error){android.util.Log.e("Kalori","WebView bridge removal failed",error);}
+            try{view.destroy();}
+            catch(RuntimeException error){android.util.Log.e("Kalori","WebView destroy failed",error);}
+        }
+        if(printing!=null){
+            try{printing.destroy();}
+            catch(RuntimeException error){android.util.Log.e("Kalori","Private PDF renderer destroy failed",error);}
+        }
         super.onDestroy();
     }
 }

@@ -1,14 +1,26 @@
 /* Offline app shell only: never cache API responses or private diary data. */
-const VERSION="kalori-static-v58";
+const VERSION="kalori-static-v59";
 const SHELL=["./","./index.html","./foods.html","./meal-builder.html","./profile.html","./barcode.html","./history.html","./tracking.html","./blood-pressure.html","./period-tracker.html","./health-records.js","./health-ui.js","./food-search.js","./food-discovery.js","./food-catalog.js","./packaged-foods.js","./usda-foods.js","./usda-nutrients.json","./food-nutrition-ui.js","./food-quality.js","./journal-data.js","./full-backup.js","./kalori-ui.css","./kalori-nav.js","./apple-touch-icon.png","./icon-192.png","./icon-512.png","./manifest.webmanifest"];
+function trustedShellMime(url,response){
+  // A 200 login/error document can be served at the exact same URL as a JS,
+  // CSS or JSON asset. Neither a matching URL nor HTTP 200 proves its type.
+  // Never commit such an HTML body as offline executable app code/data.
+  const mime=response?.headers?.get?.("content-type")?.split(";",1)[0].trim().toLowerCase()||"";
+  const file=url.pathname.toLowerCase();
+  if(file.endsWith(".js"))return /^(?:text|application)\/(?:javascript|ecmascript|x-javascript)$/.test(mime);
+  if(file.endsWith(".css"))return mime==="text/css";
+  if(file.endsWith(".json"))return mime==="application/json";
+  if(file.endsWith(".html")||file.endsWith("/"))return mime==="text/html";
+  return true;
+}
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(VERSION).then(async cache=>{
     await cache.addAll(SHELL);
     for(const relative of SHELL){
       const expected=new URL(relative,self.registration.scope).href;
       const response=await cache.match(expected);
-      if(!response||!response.ok||response.url!==expected)
-        throw new Error("Untrusted app shell redirect during install");
+      if(!response||!response.ok||response.url!==expected||!trustedShellMime(new URL(expected),response))
+        throw new Error("Untrusted app shell redirect or content-type during install");
     }
   }).catch(async error=>{
     await caches.delete(VERSION);
@@ -40,7 +52,7 @@ self.addEventListener("fetch",event=>{
     try{
       const cached=await caches.open(VERSION).then(cache=>cache.match(request));
       // Defend against mis-keyed/redirected entries even inside this cache.
-      return cached&&cached.ok&&cached.url===url.href?cached:null;
+      return cached&&cached.ok&&cached.url===url.href&&trustedShellMime(url,cached)?cached:null;
     }catch{
       // Storage access may be revoked even while HTTP fetch still works.
       // Preserve the actual HTTP response (or an offline error) in that case.
@@ -59,7 +71,7 @@ self.addEventListener("fetch",event=>{
       // A server may redirect an allowed app-shell URL to an unrelated page
       // (including a CORS-enabled external login). Never persist that body
       // under a trusted offline diary URL, even when HTTP status is 200.
-      if(response.ok&&response.url===url.href){
+      if(response.ok&&response.url===url.href&&trustedShellMime(url,response)){
         const copy=response.clone();event.waitUntil(caches.open(VERSION).then(cache=>cache.put(request,copy)));
       }
       return response;

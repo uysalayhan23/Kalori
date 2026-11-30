@@ -78,6 +78,20 @@ def valid_existing_product(entry):
     if entry.get('sourceReference')!='https://world.openfoodfacts.org/product/'+barcode:return False
     if entry.get('verification')!='community_reported' or entry.get('store')!='':return False
     if not isinstance(entry.get('name'),str) or not entry['name'].strip():return False
+    # OFF category is a fixed, neutral UI grouping, not evidence of current
+    # retailer availability. A damaged historical entry must not smuggle in
+    # labels such as "Anpa Gross: in stock" and have an additive reimport
+    # publish that forged sales claim as if it were sourced. The remaining
+    # source-text labels also retain the original importer's type/size bounds
+    # rather than normalizing arbitrary JSON objects into misleading strings.
+    # Some older offline/API exports predate the optional display fields;
+    # absence must remain backward compatible, but a claimed value cannot
+    # contradict the only neutral category emitted by our importer.
+    if 'category' in entry and entry['category']!='Paketli market ürünleri':return False
+    for field,maximum in (('brand',90),('quantity',80),('lastModified',30)):
+        if field in entry:
+            value=entry[field]
+            if not isinstance(value,str) or len(value)>maximum:return False
     def measured(value,maximum):
         return type(value) in (int,float) and math.isfinite(value) and 0<=value<=maximum
     if not measured(entry.get('kcal'),900):return False

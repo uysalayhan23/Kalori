@@ -80,6 +80,15 @@
     'Basil, raw':'Çiğ fesleğen',
     'Spices, basil, dried':'Kurutulmuş fesleğen',
     'Ginger root, raw':'Çiğ zencefil kökü',
+    'Quinces, raw':'Çiğ ayva',
+    'Blackberries, raw':'Çiğ böğürtlen',
+    'Raspberries, raw':'Çiğ ahududu',
+    'Cherries, raw':'Çiğ kiraz',
+    'Cherries, sour, red, raw':'Çiğ vişne (kırmızı ekşi kiraz)',
+    'Cherries, dried':'Kurutulmuş kiraz',
+    'Coconut, fresh':'Taze Hindistan cevizi',
+    'Quinoa, cooked':'Pişmiş kinoa',
+    'Quinoa, uncooked':'Pişirilmemiş kinoa',
     'Spices, parsley, dried':'Kurutulmuş maydanoz',
     'Spices, dill weed, dried':'Kurutulmuş dereotu',
     Hazelnuts:'Fındık',
@@ -201,6 +210,15 @@
     'yesil sogan':'onions green raw','taze sogan':'onions green raw',
     feslegen:'basil raw','kuru feslegen':'spices basil dried',
     zencefil:'ginger root raw',
+    // These exact fruits and cooking states exist in the shipped USDA data.
+    // Do not make sour/sweet cherries, dried/fresh fruit, coconut milk and
+    // cooked/uncooked quinoa nutritionally interchangeable. The Turkish
+    // phrases only select source records; grams are NEVER inferred here.
+    ayva:'quinces raw',bogurtlen:'blackberries raw',ahududu:'raspberries raw',
+    kiraz:'cherries raw',visne:'cherries sour red raw',
+    'kuru kiraz':'cherries dried',
+    'hindistan cevizi':'coconut fresh',
+    'pismis kinoa':'quinoa cooked','kuru kinoa':'quinoa uncooked',
     'kuru maydanoz':'spices parsley dried',
     'kuru dereotu':'spices dill weed dried',
     'misir yagi':'corn oil',

@@ -235,6 +235,33 @@ assert.throws(()=>journal.mergeLegacySnapshots(conflictingWaterSnapshots,{strict
  'divergent measured-water logs must fail closed instead of discarding an origin');
 assert.equal(JSON.stringify(conflictingWaterSnapshots),unchangedWaterSources,
  'migration failure must not rewrite or discard any legacy origin snapshot');
+// Unknown-volume historical glasses are editable counts, not append-only
+// events: a lower count on a second file:// page may reflect an intentional
+// deletion. Strict migration must not silently resurrect removed glasses by
+// choosing the numeric maximum, and must not convert counts into guessed ml.
+const oldGlasses=count=>JSON.stringify({entries:[],water:{[day]:count}});
+const differingGlassCopies={...origins,
+ 'index.html':{[journal.KEY]:oldGlasses(3)},
+ 'history.html':{[journal.KEY]:oldGlasses(2)}};
+const unmodifiedGlassSources=JSON.stringify(differingGlassCopies);
+assert.throws(()=>journal.mergeLegacySnapshots(differingGlassCopies,{strict:true}),
+ /legacy.*water.*conflict|water.*conflict/i,
+ 'strict legacy migration must not resurrect deleted unknown-volume glasses by max count');
+assert.equal(JSON.stringify(differingGlassCopies),unmodifiedGlassSources,
+ 'conflicting historical glass copies must remain intact for manual recovery');
+const matchingGlassCopies={...origins,
+ 'index.html':{[journal.KEY]:oldGlasses(3)},
+ 'history.html':{[journal.KEY]:oldGlasses(3)}};
+const matchedGlasses=JSON.parse(journal.mergeLegacySnapshots(matchingGlassCopies,{strict:true})[journal.KEY]);
+assert.equal(matchedGlasses.water[day],3,'identical unknown-volume glass copies deduplicate');
+assert.equal(matchedGlasses.waterServings?.[day],undefined,
+ 'unknown legacy glass volume must never become an inferred ml serving');
+const distinctGlassDays={...origins,
+ 'index.html':{[journal.KEY]:oldGlasses(3)},
+ 'history.html':{[journal.KEY]:JSON.stringify({entries:[],water:{'2026-10-13':1}})}};
+const acrossDays=JSON.parse(journal.mergeLegacySnapshots(distinctGlassDays,{strict:true})[journal.KEY]);
+assert.equal(acrossDays.water[day],3,'strict merge preserves original unknown glass day');
+assert.equal(acrossDays.water['2026-10-13'],1,'disjoint-day legacy counts remain separate');
 // Two Android file:// origins can serialize the same meal's nested source
 // details in a different property order. That is one historical meal, not two
 // servings: double-importing it doubles the user's reported kcal/macros.

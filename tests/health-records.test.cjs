@@ -175,6 +175,30 @@ assert.deepEqual(adjustedPeriod.records[0].importDetails,{source:'personal-calen
 assert.equal(adjustedPeriod.sourceLabel,'Personal calendar export',
   'period journal-level annotations must survive an edit');
 
+// A historical JSON record can legitimately contain an own "__proto__"
+// source annotation. The UI edits only core fields, while JS assignment to
+// result['__proto__'] invokes the inherited setter instead of storing that
+// older field. No health edit may silently discard it or mutate a prototype.
+for(const [kind,oldRow,newRow] of [
+  ['bp',JSON.parse('{"id":"special-bp","day":"2026-11-29","time":"08:40","sys":120,"dia":80,"pulse":70,"note":"old","__proto__":{"device":"old-cuff"}}'),bp('special-bp',{sys:127})],
+  ['period',JSON.parse('{"id":"special-period","start":"2026-11-24","end":"2026-11-28","flow":"Orta","note":"old","__proto__":{"calendar":"old-phone"}}'),period('special-period',{flow:'Hafif'})]
+]){
+  const special=mem();
+  const original=JSON.stringify({records:[oldRow]});
+  special.setItem(api.KEYS[kind],original);
+  assert.equal(api.validRecord(kind,oldRow),true,'historical metadata must be valid for '+kind);
+  const baseline=api.read(special,kind).records[0];
+  api.saveRow(special,kind,newRow,baseline);
+  const updated=api.read(special,kind).records[0];
+  assert.equal(Object.hasOwn(updated,'__proto__'),true,
+    'editing '+kind+' must preserve own historical __proto__ JSON metadata');
+  assert.deepEqual(Object.getOwnPropertyDescriptor(updated,'__proto__').value,
+    Object.getOwnPropertyDescriptor(oldRow,'__proto__').value,
+    'editing '+kind+' must retain the original special-name source metadata');
+  assert.equal(Object.getPrototypeOf(updated),Object.prototype,
+    'special-name source metadata must not change a parsed health record prototype');
+}
+
 // A legacy health export may carry deeply nested source provenance. The
 // stored JSON and the v3 validator accept it, so editing an unrelated blood
 // pressure value must not crash while comparing the unchanged annotation.

@@ -102,7 +102,13 @@
     // period's end) can be the user's intentional edit and must stay missing.
     const result={...replacement};
     for(const key of Object.keys(original)){
-      if(!CORE_FIELDS[type].has(key)&&!own(result,key))result[key]=original[key];
+      if(!CORE_FIELDS[type].has(key)&&!own(result,key)){
+        // An imported JSON object may have an own "__proto__" key. Bracket
+        // assignment would invoke Object.prototype's setter and silently
+        // DROP the historical source annotation instead of retaining it.
+        // Define an own data property without altering the result prototype.
+        Object.defineProperty(result,key,{value:original[key],writable:true,enumerable:true,configurable:true});
+      }
     }
     return result;
   }
