@@ -9,6 +9,8 @@
   const KEYS=Object.freeze({journal:journal.KEY,bp:health.KEYS.bp,period:health.KEYS.period,
     profile:'kalori_profile_v1',foods:'kalori_food_library_v1',plans:'kalori_daily_plans_v1'});
   const entries=Object.entries(KEYS);
+  const V2_FIELDS=new Set(['format','version','exportedAt','journal','bp','period']);
+  const V3_FIELDS=new Set(['format','version','exportedAt',...Object.keys(KEYS)]);
   const own=(obj,key)=>Object.prototype.hasOwnProperty.call(obj,key);
   const record=v=>v&&typeof v==='object'&&!Array.isArray(v);
   const day=v=>{
@@ -65,8 +67,13 @@
       // is ambiguous: restoring only the three v2 keys would silently ignore
       // those supplied personal records. Fail closed rather than claiming a
       // partial import succeeded. Genuine historical v2 backups still work.
-      return !['profile','foods','plans'].some(name=>own(value,name));
+      return Object.keys(value).every(name=>V2_FIELDS.has(name));
     }
+    // A v3 file with unrecognized top-level sections might contain personal
+    // records belonging to a newer or damaged format. Silently restoring only
+    // the six recognized sections would claim complete recovery while losing
+    // the explicit extra data. Reject it without modifying the destination.
+    if(Object.keys(value).some(name=>!V3_FIELDS.has(name)))return false;
     return value.format===FORMAT&&value.version===VERSION&&
       validProfile(value.profile)&&validFoods(value.foods)&&validPlans(value.plans);
   }

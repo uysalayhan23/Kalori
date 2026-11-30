@@ -35,6 +35,19 @@ assert.equal(saved.format,'kalori_backup_v3');
 assert.equal(saved.version,3);
 for(const name of Object.keys(first))assert.deepEqual(saved[name],first[name],name+' included in one export');
 assert.equal(backup.validBundle(saved),true);
+// A file labeled v3 with a seventh personal-data section must not be
+// silently treated as our six-section schema. Otherwise restore reports
+// success but simply discards records the supplied file explicitly contains.
+const extraPersonal={...saved,hydrationNotes:[{day:'2026-11-29',note:'Su takibi hakkında not'}]};
+assert.equal(backup.validBundle(extraPersonal),false,
+  'unknown extra personal sections must fail closed instead of being silently discarded');
+const extraDestination=storage(second),extraBefore=bytes(extraDestination);
+assert.throws(()=>backup.restore(extraDestination,extraPersonal),/invalid|incomplete|unsupported|unknown/i,
+  'restoring a v3 file with unrecognized personal data may not report a complete restore');
+assert.deepEqual(bytes(extraDestination),extraBefore,
+  'a rejected extra-section backup must leave all six live personal sections untouched');
+assert.equal(extraDestination.getItem(backup.TRANSACTION_KEY),null,
+  'a rejected extra-section backup must not start a recovery transaction');
 // A malformed unlabeled multi-section backup can still look like a valid
 // historical journal, because journal.valid permits arbitrary metadata.
 // Treating it as journal-only silently drops supplied BP/period/profile/food/
@@ -280,6 +293,13 @@ assert.deepEqual(bytes(ignoredCleanup),bytes(storage(second)),
 
 // The old combined v2 backup must not erase any newer profile, custom food or plan.
 const v2={format:'kalori_backup_v2',version:2,journal:first.journal,bp:first.bp,period:first.period};
+const v2Extra={...v2,hydrationNotes:[{day:'2026-11-29',note:'Eski su notu'}]};
+assert.equal(backup.validBundle(v2Extra),false,
+  'a v2 file with an unknown personal section cannot be downgraded to three sections');
+const v2ExtraTarget=storage(second),v2ExtraBefore=bytes(v2ExtraTarget);
+assert.throws(()=>backup.restore(v2ExtraTarget,v2Extra),/invalid|incomplete|unsupported|unknown/i);
+assert.deepEqual(bytes(v2ExtraTarget),v2ExtraBefore,
+  'an unsupported v2 personal-data section must never cause a partial restore');
 const older=storage(second),untouched=bytes(older).slice(3);
 assert.equal(backup.identify(v2),'combined');
 assert.deepEqual(backup.restore(older,v2).restoredKeys,['journal','bp','period']);

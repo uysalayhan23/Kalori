@@ -28,6 +28,28 @@ def read_catalog(path):
     return json.loads(path.read_text(encoding="utf-8").split(PREFIX,1)[1].strip().removesuffix(";"))
 
 class ImportIntegrationTests(unittest.TestCase):
+    def test_historical_off_unknown_claim_fields_cannot_be_reratified(self):
+        """An additive reimport must not legitimize arbitrary source claims.
+
+        Neither a verified shop association nor a serving gram weight is
+        emitted by the community importer.  A damaged legacy catalog that
+        contains such fields requires review, not an unchanged republish.
+        """
+        for claim, value in (("verifiedMarket", "Anpa Gross"),
+                             ("servingGrams", 250)):
+            with self.subTest(claim=claim), tempfile.TemporaryDirectory() as tmp:
+                target = Path(tmp) / "packaged-foods.js"
+                original = historic_product("96385074", "Korumalı sentetik ürün", 210)
+                original[claim] = value
+                existing_catalog(target, [original])
+                before = target.read_bytes()
+                proc = subprocess.run([sys.executable, str(IMPORT), "--input", str(FIXTURE),
+                                       "--output", str(target)], capture_output=True, text=True)
+                self.assertNotEqual(proc.returncode, 0,
+                    "Unknown historic OFF claim must fail closed: " + claim)
+                self.assertEqual(target.read_bytes(), before,
+                    "Invalid source must remain byte-identical for review")
+
     def test_off_reported_macronutrient_mass_cannot_exceed_reporting_basis(self):
         """Three independently bounded grams can still contradict 100 g basis.
 

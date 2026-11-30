@@ -82,6 +82,17 @@ public class MainActivity extends Activity {
                 // A provider may report RESULT_OK without actually returning
                 // a document. Do not silently imply that export/import worked.
                 Toast.makeText(this,"Belge konumu alınamadı. Dosya işlemi tamamlanmadı; yeniden deneyin.",Toast.LENGTH_LONG).show();
+                return null;
+            }
+            // SAF handlers are outside our process. Validate their returned
+            // URI once, under the same exception boundary as getData(): even
+            // Uri.getScheme() can throw after a malformed parcel is returned.
+            // A second getScheme() call after validation may also fail if the
+            // provider supplied a broken implementation, so callers only use
+            // this already-checked content URI.
+            if(!"content".equalsIgnoreCase(selected.getScheme())){
+                Toast.makeText(this,"Güvenli belge konumu seçilemedi. Lütfen yeniden deneyin.",Toast.LENGTH_LONG).show();
+                return null;
             }
             return selected;
         }
@@ -538,13 +549,8 @@ public class MainActivity extends Activity {
                 Toast.makeText(this,"Uygulama yeniden açıldığı için yedekleme tamamlanamadı. Lütfen yeniden deneyin.",Toast.LENGTH_LONG).show();
             }
             if(selected!=null && json!=null){
-                // ACTION_CREATE_DOCUMENT must return a SAF content URI. A
-                // malformed/hostile document handler must not redirect the
-                // private health and nutrition export to an arbitrary scheme.
-                if(!"content".equalsIgnoreCase(selected.getScheme())){
-                    Toast.makeText(this,"Güvenli belge konumu seçilemedi. Lütfen yeniden deneyin.",Toast.LENGTH_LONG).show();
-                    return;
-                }
+                // readSafResultUri already validated this content URI in a
+                // guarded single read. Do not re-query a possibly bad parcel.
                 boolean saved=false;
                 // SAF providers may leave stale trailing bytes in mode "w".
                 // Explicit truncation keeps a shorter replacement JSON valid.
@@ -561,12 +567,8 @@ public class MainActivity extends Activity {
         if(requestCode!=FILE_PICKER_REQUEST)return;
         if(uploadCallback!=null){
             Uri uri=resultCode==RESULT_OK?readSafResultUri(data):null;
-            // Only SAF content URI grants belong in the WebView upload input.
-            // Never pass file:// or remote scheme results from another app.
-            if(uri!=null && !"content".equalsIgnoreCase(uri.getScheme())){
-                Toast.makeText(this,"Güvenli dosya seçilemedi. Lütfen belge seçiciyi yeniden açın.",Toast.LENGTH_LONG).show();
-                uri=null;
-            }
+            // readSafResultUri has already validated the SAF content scheme.
+            // Never re-query a malformed Uri or pass untrusted schemes here.
             finishFileChooser(uri==null?null:new Uri[]{uri});
         } else if(resultCode==RESULT_OK){
             Toast.makeText(this,"Dosya seçimi uygulama yeniden açıldığı için tamamlanamadı. Tekrar seçin.",Toast.LENGTH_LONG).show();

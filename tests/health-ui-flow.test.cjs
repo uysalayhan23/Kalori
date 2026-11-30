@@ -21,7 +21,7 @@ function screen(kind,options={}){
   }
   for(const id of ['recordForm','records','status','day','time','sys','dia','pulse','note','start','end','flow','save','cancel','count','from','to','clearFilter','print','prevPage','nextPage','pageInfo'])nodes.set(id,element(id));
   const document={body:{dataset:{kaloriKind:kind},appendChild(frame){frames.push(frame);}},getElementById:id=>nodes.get(id),createElement:element};
-  const window={addEventListener(){}};
+  const window={listeners:{},addEventListener(event,fn){this.listeners[event]=fn;},dispatch(event,details){this.listeners[event]?.(details);}};
   const bridge={printReport:(html,title)=>{
     if(options.nativePrintError)throw options.nativePrintError;
     printed.push({html,title});
@@ -33,8 +33,30 @@ function screen(kind,options={}){
     setTimeout:(fn,ms)=>{timers.push({fn,ms});},globalThis:null};
   context.globalThis=context;
   vm.runInNewContext(code,context,{timeout:1000});
-  return {nodes,document,printed,browserPrinted,frames,prompts,timers,storage,click:id=>nodes.get(id).dispatch('click'),change:id=>nodes.get(id).dispatch('change'),
+  return {nodes,document,window,printed,browserPrinted,frames,prompts,timers,storage,click:id=>nodes.get(id).dispatch('click'),change:id=>nodes.get(id).dispatch('change'),
     submit:()=>nodes.get('recordForm').dispatch('submit'),get:id=>nodes.get(id)};
+}
+{
+  // A v3 multi-section restore writes health sections one by one while its
+  // durable transaction marker is present. Opening Health mid-restore must
+  // not display a half-applied BP list as if it were the finished history;
+  // the very same stored bytes must become visible after recovery completes.
+  const original={records:[{id:'patient-old',day:'2026-11-28',time:'09:30',sys:121,dia:81,pulse:71,note:'Önceki ölçüm'}]};
+  const raw=JSON.stringify(original),marker='kalori_restore_pending_v1';
+  const s=screen('bp',{initialEntries:[[api.KEYS.bp,raw],[marker,'{"phase":"restoring"}']]});
+  assert.equal(s.get('records').children.length,0,
+    'an unfinished v3 recovery must not present temporarily restored health entries as canonical');
+  assert.equal(s.get('print').disabled,true,
+    'a partially restored health history must not expose a printable report action');
+  assert.match(s.get('status').textContent,/yedek|geri yükleme|kurtarma/i,
+    'the user needs a clear Turkish recovery instruction instead of a misleading empty history');
+  assert.equal(s.storage.getItem(api.KEYS.bp),raw,'the suspended view must leave all original BP bytes intact');
+  s.storage.removeItem(marker);
+  s.window.dispatch('storage',{key:marker});
+  assert.equal(s.get('records').children.length,1,
+    'completion of v3 recovery should automatically reopen the now-stable history');
+  assert.equal(s.get('print').disabled,false,'confirmed history may again be exported');
+  assert.equal(s.storage.getItem(api.KEYS.bp),raw,'resuming the UI must not rewrite health values');
 }
 {
   const s=screen('period',{browserPrint:true});

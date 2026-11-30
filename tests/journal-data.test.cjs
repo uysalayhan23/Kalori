@@ -175,6 +175,29 @@ const equallyEmptyPersonalFood={...origins,
  'foods.html':{kalori_food_library_v1:'[]'},'history.html':{kalori_food_library_v1:'[]'}};
 assert.deepEqual(JSON.parse(journal.mergeLegacySnapshots(equallyEmptyPersonalFood,{strict:true}).kalori_food_library_v1),[],
  'identical empty personal food libraries still migrate without inventing records');
+// A meal is also deletable: the complete journal [A] and [] from separate
+// file:// origins are not two append-only batches. The older page may still
+// contain a meal the user deleted. Importing the union into HTTPS resurrects
+// that meal and falsifies the calorie total after LEGACY_CAPTURE_DONE.
+const deletedMealOrigin={...origins,
+ 'index.html':{[journal.KEY]:JSON.stringify({entries:[entry],water:{}})},
+ 'history.html':{[journal.KEY]:JSON.stringify({entries:[],water:{}})}};
+const originalDeletedMealOrigins=JSON.stringify(deletedMealOrigin);
+assert.throws(()=>journal.mergeLegacySnapshots(deletedMealOrigin,{strict:true}),/meal.*conflict|conflict.*meal/i,
+ 'strict file-origin migration must not resurrect the only meal a user deleted');
+assert.equal(JSON.stringify(deletedMealOrigin),originalDeletedMealOrigins,
+ 'conflicting deleted meal snapshots must retain every file-origin source untouched');
+const sharedMeal={...entry,id:'shared-meal'};
+const possiblyDeletedSecondMeal={...entry,id:'removed-meal'};
+const partiallyDeletedMealOrigins={...origins,
+ 'index.html':{[journal.KEY]:JSON.stringify({entries:[sharedMeal,possiblyDeletedSecondMeal],water:{}})},
+ 'history.html':{[journal.KEY]:JSON.stringify({entries:[sharedMeal],water:{}})}};
+assert.throws(()=>journal.mergeLegacySnapshots(partiallyDeletedMealOrigins,{strict:true}),/meal.*conflict|conflict.*meal/i,
+ 'same snapshot minus one meal is ambiguous deletion, not proof to restore the old meal');
+const absentMealOrigins={...origins,
+ 'index.html':{[journal.KEY]:JSON.stringify({entries:[entry],water:{}})}};
+assert.equal(JSON.parse(journal.mergeLegacySnapshots(absentMealOrigins,{strict:true})[journal.KEY]).entries.length,1,
+ 'page origins lacking a journal key cannot be treated as deliberate meal deletions');
 // During file:// -> HTTPS migration every legacy page has its own localStorage.
 // A valid but *different* profile or menu on an unpreferred origin previously
 // disappeared: the merger selected one snapshot and certified LEGACY_DONE.

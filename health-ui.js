@@ -25,7 +25,26 @@
   };
   const uncertainRestoreWrite=()=>feedback('Yedek geri yüklemesi sırasında kayıt işleminin sonucu belirsiz. Ana ekranı açıp kurtarmayı tamamla, sonra kayıtlarını kontrol et. Aynı işlemi hemen tekrarlama.',true);
   function reload(){
-    try{data=api.read(localStorage,kind);blocked=false;feedback('');}
+    try{
+      // The v3 restore marker can survive a crash while the six personal
+      // sections are only partly written. A page opened in that interval
+      // must not display temporary health rows as the finished history.
+      // Check on both sides of the read so a racing restore cannot leak a
+      // mixed snapshot into the visible list.
+      const recovering=()=>localStorage.getItem('kalori_restore_pending_v1')!==null;
+      if(recovering()){
+        data={records:[]};blocked=true;
+        feedback('Yedek geri yüklemesi tamamlanmadı. Ana ekranı açıp kurtarmayı tamamla, sonra sağlık kayıtlarını kontrol et.',true);
+        render();return;
+      }
+      const current=api.read(localStorage,kind);
+      if(recovering()){
+        data={records:[]};blocked=true;
+        feedback('Yedek geri yüklemesi tamamlanmadı. Ana ekranı açıp kurtarmayı tamamla, sonra sağlık kayıtlarını kontrol et.',true);
+        render();return;
+      }
+      data=current;blocked=false;feedback('');
+    }
     catch(error){blocked=true;feedback('Kayıtlar açılamadı. Var olan veriler korunuyor; cihaz depolamasını kontrol et.',true);}
     render();
   }
@@ -282,6 +301,8 @@
     }
     catch(error){frameSettled=true;browserPrintPending=false;frame.remove();feedback('PDF hazırlanamadı. Kayıtlar korunuyor; tekrar deneyebilirsin.',true);}
   });
-  window.addEventListener('storage',event=>{if(event.key===api.KEYS[kind])reload();});
+  window.addEventListener('storage',event=>{
+    if(event.key===api.KEYS[kind]||event.key==='kalori_restore_pending_v1')reload();
+  });
   reset();reload();
 })();

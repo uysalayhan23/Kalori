@@ -123,6 +123,46 @@ const familiarSources=[
 ];
 require('../usda-foods.js');
 const official=globalThis.KaloriUSDAFoods.foods;
+// Real, distinct USDA SR Legacy seasoning sources are present already, but
+// Turkish names can return nothing or -- for muskat -- muskrat meat/wine.
+// Do not turn a fresh herb into a dried spice or a nutmeg into nutmeg butter.
+for(const [query,id,name,kcal] of [
+  ['karabiber','usda-170931','Spices, pepper, black',251],
+  ['toz karabiber','usda-170931','Spices, pepper, black',251],
+  ['kuru kekik','usda-170938','Spices, thyme, dried',276],
+  ['taze kekik','usda-173470','Thyme, fresh',101],
+  ['taze kişniş','usda-169997','Coriander (cilantro) leaves, raw',23],
+  ['kuru kişniş yaprağı','usda-170921','Spices, coriander leaf, dried',279],
+  ['kişniş tohumu','usda-170922','Spices, coriander seed',298],
+  ['toz karanfil','usda-171321','Spices, cloves, ground',274],
+  ['öğütülmüş muskat','usda-171326','Spices, nutmeg, ground',525],
+  ['muskat','usda-171326','Spices, nutmeg, ground',525],
+  ['muskat yağı','usda-172335','Oil, nutmeg butter',884]
+]){
+  const match=api.search(official,query,1)[0];
+  assert.equal(match?.id,id,`${query}: source seasoning, not unrelated meat/wine or preparation`);
+  assert.equal(match.name,name,`${query}: retain original English source food name`);
+  assert.equal(match.kcal,kcal,`${query}: retain sourced kcal/100g`);
+  assert.match(match.source,/^USDA SR Legacy /);
+  assert.ok(match.portions.some(p=>Number.isFinite(p.grams)&&p.grams>0),
+    `${query}: retain actual USDA source portion weights`);
+  assert.ok(api.displayLabel(match).includes(name),`${query}: show original English identity`);
+}
+assert.equal(api.search(official,'1 çay kaşığı kuru kekik',1)[0]?.id,'usda-170938',
+  'a teaspoon in a search does not authorize a fabricated gram conversion');
+assert.equal(api.search(official,'2 çay kaşığı karabiber',1)[0]?.id,'usda-170931',
+  'search should find the sourced ingredient without converting its serving');
+assert.notEqual(api.search(official,'muskat yağı',1)[0]?.id,'usda-171326',
+  'an explicitly requested nutmeg oil is not the ground nutmeg spice');
+assert.deepEqual(new Set(api.search(official,'kekik',10).map(f=>f.id)),
+  new Set(['usda-170938','usda-173470']),
+  'unqualified thyme must offer real fresh AND dried source choices, not guess the preparation');
+assert.ok(api.search(official,'kişniş',10).some(f=>f.id==='usda-170922'),
+  'unqualified coriander should offer the real seed among source choices');
+assert.ok(api.search(official,'kişniş',10).some(f=>f.id==='usda-169997'),
+  'unqualified coriander should also offer the real fresh leaf source');
+assert.equal(api.search(official,'karanfil',1)[0]?.id,'usda-171321',
+  'generic spice lookup should show its explicitly ground source, not fabricate a whole clove');
 // Turkey's 'hurma' (date) and 'cennet/Trabzon hurması' (persimmon)
 // are DIFFERENT sourced fruits; fresh/dried and Medjool/Deglet Noor
 // are also different original FDC foods. Do not infer interchangeable

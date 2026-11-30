@@ -243,6 +243,22 @@ public final class ActivityBehaviorHarness {
      throw new IllegalStateException("SAF result URI could not be unmarshalled");
    }};
  }
+ static Intent unreadableSchemeDocument(){
+   return new Intent("document"){@Override public Uri getData(){return new Uri(){
+     @Override public String getScheme(){
+       throw new IllegalStateException("corrupt provider URI scheme parcel");
+     }
+   };}};
+ }
+ static Intent oneShotSchemeDocument(){
+   return new Intent("document"){@Override public Uri getData(){return new Uri(){
+     int reads=0;
+     @Override public String getScheme(){
+       if(++reads>1)throw new IllegalStateException("provider URI became unreadable after first scheme read");
+       return "content";
+     }
+   };}};
+ }
  public static void main(String[] args)throws Exception{
    CheckActivity a=new CheckActivity();
    // Android SharedPreferences.getBoolean throws ClassCastException when an
@@ -580,6 +596,23 @@ public final class ActivityBehaviorHarness {
      "unreadable SAF import result must not crash or strand file chooser callback");
    check(Toast.messages.get(Toast.messages.size()-1).contains("Belge"),
      "unreadable SAF import should show a Turkish document retry notice");
+   // Some third-party SAF providers return a non-null Uri whose getScheme()
+   // itself throws. Do not crash before cancelling the WebView input callback.
+   final int[] brokenSchemeImports={0};
+   set(a,"uploadCallback",(ValueCallback<Uri[]>)value->{
+     brokenSchemeImports[0]++;check(value==null,"unreadable Uri scheme cannot reach WebView");
+   });
+   a.handle(301,-1,unreadableSchemeDocument());
+   check(brokenSchemeImports[0]==1&&get(a,"uploadCallback")==null,
+     "unreadable SAF import URI scheme must cancel chooser and preserve retry");
+   final int[] oneShotImports={0};
+   set(a,"uploadCallback",(ValueCallback<Uri[]>)value->{
+     oneShotImports[0]++;check(value!=null&&value.length==1,
+       "verified SAF URI must not be examined again after validation");
+   });
+   a.handle(301,-1,oneShotSchemeDocument());
+   check(oneShotImports[0]==1&&get(a,"uploadCallback")==null,
+     "a one-shot verified SAF import URI must remain importable");
    // Some document handlers return RESULT_OK but no Intent/URI. This is not
    // a user cancellation: the app must explain that the import did not run.
    final int[] emptyImportResponses={0};
@@ -622,6 +655,15 @@ public final class ActivityBehaviorHarness {
      "unreadable SAF export result must not crash, write to another destination, or retain private JSON");
    check(Toast.messages.get(Toast.messages.size()-1).contains("Belge"),
      "unreadable SAF export should explain safe retry in Turkish");
+   set(a,"pendingBackup","{\"entries\":[],\"water\":{}}");
+   int writesBeforeBrokenScheme=a.opened;
+   a.handle(302,-1,unreadableSchemeDocument());
+   check(a.opened==writesBeforeBrokenScheme&&get(a,"pendingBackup")==null,
+     "unreadable SAF export URI scheme must never crash or write private backup");
+   set(a,"pendingBackup","{\"entries\":[],\"water\":{}}");
+   a.handle(302,-1,oneShotSchemeDocument());
+   check(a.opened==writesBeforeBrokenScheme+1&&get(a,"pendingBackup")==null,
+     "a previously checked content export URI must not be re-read before writing");
 
    // The document provider may claim RESULT_OK but forget the URI entirely.
    // Silently releasing pending JSON leaves the user believing an export may
@@ -633,10 +675,12 @@ public final class ActivityBehaviorHarness {
      Toast.messages.size()>exportNotices && Toast.messages.get(Toast.messages.size()-1).contains("Belge"),
      "RESULT_OK without backup URI must report no export and release private JSON");
 
+   int priorNormalExports=a.opened;
    set(a,"pendingBackup","{\"entries\":[],\"water\":{}}");
    a.handle(302,-1,document());
    check(Toast.messages.get(Toast.messages.size()-1).contains("kaydedildi"),"backup success toast missing");
-   check(a.opened==1 && a.closed==1,"successful backup must close stream");
+   check(a.opened==priorNormalExports+1 && a.closed==priorNormalExports+1,
+     "successful backup must close stream");
    check(a.contents.size()>0,"backup must write bytes");
    check(get(a,"pendingBackup")==null,"backup must release payload");
 
@@ -653,14 +697,16 @@ public final class ActivityBehaviorHarness {
    set(a,"pendingBackup","{\"entries\":[],\"water\":{}}");
    a.handle(302,-1,document());
    check(Toast.messages.get(Toast.messages.size()-1).contains("kaydedilemedi"),"write failure must show error, not success");
-   check(a.opened==2 && a.closed==2,"failed write must close stream");
+   check(a.opened==priorNormalExports+2 && a.closed==priorNormalExports+2,
+     "failed write must close stream");
    check(get(a,"pendingBackup")==null,"write failure must release payload");
 
    a.failWrite=false;a.failClose=true;
    set(a,"pendingBackup","{\"entries\":[],\"water\":{}}");
    a.handle(302,-1,document());
    check(Toast.messages.get(Toast.messages.size()-1).contains("kaydedilemedi"),"close failure must show error, not success");
-   check(a.opened==3 && a.closed==3,"close failure must be attempted");
+   check(a.opened==priorNormalExports+3 && a.closed==priorNormalExports+3,
+     "close failure must be attempted");
    check(get(a,"pendingBackup")==null,"close failure must release payload");
 
    final int[] reopenedResponses={0};

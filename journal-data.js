@@ -183,11 +183,29 @@
     let measuredWaterRevision=null;
     let migrationSuffix=0;
     let journalMetadata=null;
+    const explicitMealRevisions=[];
     for(const source of originals){
       const data=parsed(source,KEY);
       if(data===null)continue;
       if(!valid(data)){if(strict)throw Error('Legacy journal invalid');continue;}
       foundJournal=true;
+      // Meals can be deleted as well as added. A complete origin [A] next to
+      // [] (or [A,B] next to [A]) may be a deliberate deletion, not an old
+      // copy that should be unioned back into HTTPS history. When one whole
+      // source is a proper subset of another, preserve the original stores
+      // and refuse to certify strict Android migration. Truly absent journal
+      // keys and unrelated per-origin meals remain backward compatible.
+      const revisions=data.entries.map(legacyRevision);
+      if(strict){
+        const current=new Set(revisions);
+        for(const earlier of explicitMealRevisions){
+          const currentInsideEarlier=[...current].every(revision=>earlier.has(revision));
+          const earlierInsideCurrent=[...earlier].every(revision=>current.has(revision));
+          if(currentInsideEarlier!==earlierInsideCurrent)
+            throw Error('Legacy meal deletion conflict between page origins');
+        }
+        explicitMealRevisions.push(current);
+      }
       // v3 explicitly permits historical top-level journal metadata beyond
       // entries/water/waterServings. Rebuilding only the known fields silently
       // discarded legitimate private notes during file:// -> HTTPS migration.
@@ -209,12 +227,13 @@
           [...metadata].some(([key,revision])=>journalMetadata.get(key)!==revision)))
         throw Error('Legacy journal metadata conflict between page origins');
       if(journalMetadata===null)journalMetadata=metadata;
-      for(const entry of data.entries){
+      for(let entryIndex=0;entryIndex<data.entries.length;entryIndex++){
+        const entry=data.entries[entryIndex];
         // Identical page-origin snapshots are duplicates. Distinct edits may
         // reuse the same legacy ID; keeping only the first silently loses a
         // user's historical meal. Preserve each revision with a safe new ID.
         // Normalize nested source metadata too, without altering raw records.
-        const revision=legacyRevision(entry);
+        const revision=revisions[entryIndex];
         const known=legacyRevisions.get(entry.id);
         if(known?.has(revision))continue;
         if(journal.entries.length>=100000){if(strict)throw Error('Legacy journal too large');continue;}

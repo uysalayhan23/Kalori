@@ -15,6 +15,16 @@ FIELDS=("code","product_name_tr","product_name","brands","stores","countries_tag
         "energy-kcal_100g","proteins_100g","fat_100g","carbohydrates_100g",
         "quantity","last_modified_datetime")
 
+# Reimports preserve historic records verbatim, so each accepted field becomes
+# a newly republished source claim. Unknown keys (e.g. guessed retailer stock
+# or made-up serving grams) have no OFF importer provenance. Fail closed on
+# such catalog damage without rewriting the original file.
+HISTORIC_PRODUCT_FIELDS=frozenset({
+    "id","barcode","name","brand","store","reportedStores","reportedMarketTags",
+    "category","kcal","protein","fat","carbs","quantity","source",
+    "verification","sourceReference","basis","lastModified",
+})
+
 MARKET_PATTERN = (
     ("BİM", r"bim(?: market(?:ler(?:i)?)?)?"),
     ("A101", r"a101(?: market(?:ler(?:i)?)?)?"),
@@ -82,6 +92,7 @@ def valid_existing_product(entry):
     without silently removing it for an invalid check digit.
     """
     if not isinstance(entry,dict):return False
+    if not entry.keys()<=HISTORIC_PRODUCT_FIELDS:return False
     barcode=entry.get('barcode')
     if not isinstance(barcode,str) or not re.fullmatch(r'(?:[0-9]{8}|[0-9]{12}|[0-9]{13}|[0-9]{14})',barcode):return False
     if entry.get('id')!='off-'+barcode or entry.get('source')!='Open Food Facts':return False
