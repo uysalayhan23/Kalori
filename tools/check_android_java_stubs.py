@@ -22,7 +22,7 @@ public interface SharedPreferences {
  String getString(String key,String defaultValue);
  boolean contains(String key);
  Editor edit();
- interface Editor {Editor putBoolean(String key,boolean value);Editor putString(String key,String value);Editor remove(String key);void apply();}
+ interface Editor {Editor putBoolean(String key,boolean value);Editor putString(String key,String value);Editor remove(String key);boolean commit();void apply();}
 }""",
 "android/os/Bundle.java":"""package android.os; public class Bundle {public Bundle getBundle(String key){return null;} public void putBundle(String key,Bundle val){}}""",
 "android/content/Context.java":"""package android.content;public class Context{public static final String PRINT_SERVICE="print";}""",

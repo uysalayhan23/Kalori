@@ -20,8 +20,10 @@ for(const key of ['kalori_journal_v1','kalori_food_library_v1','kalori_profile_v
 assert.match(java,/evaluateJavascript\(script,result->/);
 assert.match(java,/putString\(LEGACY_PENDING,copies\.toString\(\)\)/);
 assert.match(java,/typeof value==='string'&&localStorage\.getItem\(key\)===null/);
-assert.match(java,/putBoolean\(LEGACY_CAPTURE_DONE,true\)/);
-assert.match(java,/putBoolean\(LEGACY_DONE,true\)/);
+assert.match(java,/commitMigrationFlag\(LEGACY_CAPTURE_DONE\)/);
+assert.match(java,/commitMigrationFlag\(LEGACY_DONE\)/);
+assert.match(java,/putBoolean\(key,true\)\.commit\(\)/,
+  'both Android migration markers must synchronously confirm durable storage');
 assert.doesNotMatch(java,/\.remove\(LEGACY_PENDING\)/,'raw legacy copies must be retained for recovery');
 assert.match(java,/browser\.reload\(\)/);
 assert.match(java,/browser\.clearHistory\(\)/,'migration must not leave legacy pages on the Android back stack');
@@ -51,6 +53,14 @@ assert.doesNotMatch(captureJava,/payload="\{\}";/,
   'Java must not replace failed reads with an empty snapshot and mark migration complete');
 assert.match(captureJava,/legacyCaptureBusy=false;\s*return;/,
   'on capture or preferences failure, the migration must remain pending for a later retry');
+assert.match(captureJava,/if\(!migrationPrefs\.edit\(\)\.putString\(LEGACY_PENDING,copies\.toString\(\)\)\.commit\(\)\)/,
+  'each captured legacy page must be durably committed before navigating to the next origin');
+assert.match(java,/if\(!commitMigrationFlag\(LEGACY_CAPTURE_DONE\)\)/,
+  'HTTPS origin must not open before durable capture-complete persistence');
+assert.match(java,/if\(!commitMigrationFlag\(LEGACY_DONE\)\)/,
+  'restoration must not reload or certify completed before durable completion persistence');
+assert.doesNotMatch(java,/putBoolean\(LEGACY_(?:DONE|CAPTURE_DONE),true\)\.apply\(\)/,
+  'an asynchronous success marker can silently disappear on process death or storage failure');
 assert.equal([...captureJava.matchAll(/catch\(Exception error\)\{[\s\S]*?legacyCaptureBusy=false;\s*return;[\s\S]*?\}/g)].length,2,
   'both unreadable origin and failed preference snapshot must stop migration rather than certify the next page');
 assert.match(java,/setAllowFileAccessFromFileURLs\(false\)/);

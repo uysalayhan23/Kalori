@@ -52,6 +52,20 @@ public class MainActivity extends Activity {
     private void backupError(String message) {
         runOnUiThread(()->Toast.makeText(MainActivity.this,message,Toast.LENGTH_LONG).show());
     }
+    private boolean commitMigrationFlag(String key){
+        try{
+            if(migrationPrefs.edit().putBoolean(key,true).commit())return true;
+        }catch(RuntimeException error){
+            android.util.Log.e("Kalori","Legacy migration marker could not be committed",error);
+        }
+        // Android SharedPreferences can update memory before a failed disk
+        // commit. Keep the current process in the safe, retriable state too.
+        try{migrationPrefs.edit().putBoolean(key,false).apply();}
+        catch(RuntimeException error){
+            android.util.Log.e("Kalori","Legacy migration marker rollback failed",error);
+        }
+        return false;
+    }
     private void readLegacyStorage(WebView browser){
         String script="(function(){var data={},failed=false;var keys=['kalori_journal_v1','kalori_food_library_v1','kalori_profile_v1','kalori_daily_plans_v1'];"+
                 "for(var i=0;i<keys.length;i++){try{var value=localStorage.getItem(keys[i]);if(value!==null)data[keys[i]]=value;}catch(error){failed=true;}}"+
@@ -80,7 +94,10 @@ public class MainActivity extends Activity {
             try {
                 JSONObject copies=new JSONObject(migrationPrefs.getString(LEGACY_PENDING,"{}"));
                 copies.put(LEGACY_PAGES[legacyPageIndex],new JSONObject(payload));
-                migrationPrefs.edit().putString(LEGACY_PENDING,copies.toString()).apply();
+                // Do not leave this file origin before the captured copy is
+                // durably saved; apply() cannot report a disk-write failure.
+                if(!migrationPrefs.edit().putString(LEGACY_PENDING,copies.toString()).commit())
+                    throw new IOException("Legacy snapshot could not be committed");
             } catch(Exception error){
                 android.util.Log.e("Kalori","Legacy migration snapshot failed",error);
                 Toast.makeText(this,"Eski kayıtlar saklanamadı. Veriler korunuyor; uygulamayı yeniden açıp tekrar deneyin.",Toast.LENGTH_LONG).show();
@@ -92,7 +109,10 @@ public class MainActivity extends Activity {
             if(legacyPageIndex<LEGACY_PAGES.length){
                 browser.loadUrl(LEGACY_ORIGIN+LEGACY_PAGES[legacyPageIndex]);
             } else {
-                migrationPrefs.edit().putBoolean(LEGACY_CAPTURE_DONE,true).apply();
+                if(!commitMigrationFlag(LEGACY_CAPTURE_DONE)){
+                    Toast.makeText(this,"Eski kayıtların aktarım hazırlığı kaydedilemedi. Veriler korunuyor; yeniden deneyin.",Toast.LENGTH_LONG).show();
+                    return;
+                }
                 browser.getSettings().setAllowFileAccess(false);
                 browser.loadUrl(ASSET_ORIGIN+"index.html");
             }
@@ -117,7 +137,10 @@ public class MainActivity extends Activity {
             if(browser!=view)return;
             migrationInProgress=false;
             if("true".equals(result)){
-                migrationPrefs.edit().putBoolean(LEGACY_DONE,true).apply();
+                if(!commitMigrationFlag(LEGACY_DONE)){
+                    Toast.makeText(this,"Aktarımın tamamlandığı kaydedilemedi. Eski veriler korunuyor; yeniden deneyin.",Toast.LENGTH_LONG).show();
+                    return;
+                }
                 browser.clearHistory();
                 browser.reload();
             } else {

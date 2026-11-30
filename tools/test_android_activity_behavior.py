@@ -15,15 +15,71 @@ HARNESS = r'''
 package com.kalori.journal;
 import android.content.ContentResolver;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.webkit.ValueCallback;
+import android.webkit.WebView;
 import android.widget.Toast;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 
 public final class ActivityBehaviorHarness {
+ static class MigrationPrefs implements SharedPreferences {
+   String pending="{}",durablePending="{}",failKey="";
+   boolean throwCommit=false;
+   boolean captureComplete=false,migrationComplete=false;
+   boolean durableCaptureComplete=false,durableMigrationComplete=false;
+   int commits=0,applies=0;
+   public boolean getBoolean(String key,boolean defaultValue){
+      return "capture_complete".equals(key)?captureComplete:"complete".equals(key)?migrationComplete:defaultValue;
+   }
+   public String getString(String key,String fallback){return "pending_json".equals(key)?pending:fallback;}
+   public boolean contains(String key){return false;}
+   public Editor edit(){return new Editor(){
+     String key,value;Boolean flag;
+     public Editor putBoolean(String k,boolean b){key=k;flag=b;return this;}
+     public Editor putString(String k,String v){key=k;value=v;return this;}
+     public Editor remove(String k){return this;}
+     private void save(){if("pending_json".equals(key))pending=value;
+       if("capture_complete".equals(key))captureComplete=flag;
+       if("complete".equals(key))migrationComplete=flag;}
+     public boolean commit(){
+       commits++;save(); // Android changes memory before attempting disk I/O.
+       if(key.equals(failKey)){
+         if(throwCommit)throw new IllegalStateException("preference disk unavailable");
+         return false;
+       }
+       if("pending_json".equals(key))durablePending=pending;
+       if("capture_complete".equals(key))durableCaptureComplete=captureComplete;
+       if("complete".equals(key))durableMigrationComplete=migrationComplete;
+       return true;
+     }
+     // Mimic apply's optimistic in-memory success with a failed disk flush.
+     public void apply(){applies++;save();}
+   };}
+ }
+ static class ProbeWebView extends WebView {
+   int navigations=0,reloads=0,clears=0;
+   String lastUrl;
+   ProbeWebView(android.app.Activity a){super(a);}
+   @Override public void evaluateJavascript(String script,ValueCallback<String> callback){
+     callback.onReceiveValue(script.contains("JSON.stringify(data)")?"\"{}\"":"true");
+   }
+   @Override public void loadUrl(String url){navigations++;lastUrl=url;}
+   @Override public void reload(){reloads++;}
+   @Override public void clearHistory(){clears++;}
+ }
+ static void runMigration(MainActivity activity,String method,ProbeWebView browser)throws Exception{
+   Method m=MainActivity.class.getDeclaredMethod(method,WebView.class);
+   m.setAccessible(true);m.invoke(activity,browser);
+ }
+ static CheckActivity migrationActivity(MigrationPrefs prefs,ProbeWebView[] web)throws Exception{
+   CheckActivity a=new CheckActivity();web[0]=new ProbeWebView(a);
+   set(a,"view",web[0]);set(a,"migrationPrefs",prefs);return a;
+ }
  static class CheckActivity extends MainActivity {
    int opened=0,closed=0;
    boolean failWrite=false,failClose=false;
@@ -110,6 +166,44 @@ public final class ActivityBehaviorHarness {
    recreated.handle(302,-1,document());
    check(recreated.opened==0,"recreated Activity must not write missing backup");
    check(Toast.messages.get(Toast.messages.size()-1).contains("yeniden"),"recreated Activity must warn user");
+   ProbeWebView[] web=new ProbeWebView[1];
+   MigrationPrefs pendingFailed=new MigrationPrefs();pendingFailed.failKey="pending_json";
+   CheckActivity pendingActivity=migrationActivity(pendingFailed,web);
+   runMigration(pendingActivity,"readLegacyStorage",web[0]);
+   check(web[0].navigations==0,"failed durable snapshot must not advance to next legacy page");
+   check(pendingFailed.durablePending.equals("{}"),"failed capture must not replace committed prior copy");
+   MigrationPrefs pendingSaved=new MigrationPrefs();
+   CheckActivity savedActivity=migrationActivity(pendingSaved,web);
+   runMigration(savedActivity,"readLegacyStorage",web[0]);
+   check(pendingSaved.commits==1 && web[0].navigations==1,
+     "successful durable snapshot must allow the next legacy page");
+   MigrationPrefs captureFailed=new MigrationPrefs();captureFailed.failKey="capture_complete";
+   CheckActivity captureActivity=migrationActivity(captureFailed,web);
+   set(captureActivity,"legacyPageIndex",5);
+   runMigration(captureActivity,"readLegacyStorage",web[0]);
+   check(web[0].navigations==0 && !captureFailed.captureComplete && !captureFailed.durableCaptureComplete,
+     "failed capture-complete commit must not switch to HTTPS origin");
+   MigrationPrefs captureThrown=new MigrationPrefs();captureThrown.failKey="capture_complete";captureThrown.throwCommit=true;
+   CheckActivity thrownCaptureActivity=migrationActivity(captureThrown,web);
+   set(thrownCaptureActivity,"legacyPageIndex",5);
+   runMigration(thrownCaptureActivity,"readLegacyStorage",web[0]);
+   check(web[0].navigations==0 && !captureThrown.captureComplete,
+     "exception during capture-complete commit must fail closed without crashing");
+   MigrationPrefs doneFailed=new MigrationPrefs();doneFailed.failKey="complete";
+   CheckActivity doneActivity=migrationActivity(doneFailed,web);
+   runMigration(doneActivity,"restoreLegacyStorage",web[0]);
+   check(web[0].reloads==0 && web[0].clears==0 && !doneFailed.migrationComplete && !doneFailed.durableMigrationComplete,
+     "failed durable migration completion must not reload or certify restored data");
+   MigrationPrefs doneThrown=new MigrationPrefs();doneThrown.failKey="complete";doneThrown.throwCommit=true;
+   CheckActivity thrownDoneActivity=migrationActivity(doneThrown,web);
+   runMigration(thrownDoneActivity,"restoreLegacyStorage",web[0]);
+   check(web[0].reloads==0 && !doneThrown.migrationComplete,
+     "exception during final completion commit must fail closed without crashing");
+   MigrationPrefs doneSaved=new MigrationPrefs();
+   CheckActivity completeActivity=migrationActivity(doneSaved,web);
+   runMigration(completeActivity,"restoreLegacyStorage",web[0]);
+   check(doneSaved.commits==1 && doneSaved.migrationComplete && web[0].reloads==1 && web[0].clears==1,
+     "successful durable completion may reload and clear legacy navigation");
    System.out.println("PASS: picker cancel, backup cancel, successful write, write/close errors and recreation.");
  }
 }
@@ -124,6 +218,10 @@ def main():
         root=Path(tmp)
         files=[]
         for name,body in stubcheck.STUBS.items():
+            if name=="org/json/JSONArray.java":
+                # The migration capture callback uses a JSON-quoted string;
+                # the stub supplies a valid empty object for the harness.
+                body='package org.json;public class JSONArray {public JSONArray(String s){}public Object get(int i){return "{}";}}'
             dest=root/name
             dest.parent.mkdir(parents=True,exist_ok=True)
             dest.write_text(body,encoding="utf-8")
