@@ -59,7 +59,14 @@
   function validBundle(value){
     if(!record(value)||!journal.valid(value.journal)||!health.validData('bp',value.bp)||
        !health.validData('period',value.period))return false;
-    if(value.format===PREVIOUS_FORMAT&&value.version===2)return true;
+    if(value.format===PREVIOUS_FORMAT&&value.version===2){
+      // v2 defined only the nutrition/water and two health sections. A file
+      // labeled v2 but explicitly carrying profile, personal foods or plans
+      // is ambiguous: restoring only the three v2 keys would silently ignore
+      // those supplied personal records. Fail closed rather than claiming a
+      // partial import succeeded. Genuine historical v2 backups still work.
+      return !['profile','foods','plans'].some(name=>own(value,name));
+    }
     return value.format===FORMAT&&value.version===VERSION&&
       validProfile(value.profile)&&validFoods(value.foods)&&validPlans(value.plans);
   }

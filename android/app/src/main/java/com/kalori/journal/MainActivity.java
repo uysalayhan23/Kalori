@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
     // rotation destroys this Activity. Discard work targeting the dead owner.
     private volatile boolean activityDestroyed;
     private static final String ASSET_ORIGIN = "https://appassets.androidplatform.net/assets/";
+    private static final String PRINT_REPORT_URL = ASSET_ORIGIN+"print/";
     private static final String LEGACY_ORIGIN = "file:///android_asset/";
     private static final String[] LEGACY_PAGES = {
         "index.html", "meal-builder.html", "foods.html", "profile.html", "history.html", "barcode.html"
@@ -357,7 +358,11 @@ public class MainActivity extends Activity {
                         final boolean[] printStarted={false};
                         printable.setWebViewClient(new WebViewClient(){
                             @Override public void onPageFinished(WebView loaded,String url){
-                                if(loaded!=printView || printStarted[0])return;
+                                // A fresh renderer can finish its provisional
+                                // about:blank page before the HTML report. Do
+                                // not launch system printing for that page or
+                                // any unexpected navigation from this WebView.
+                                if(loaded!=printView || printStarted[0] || !PRINT_REPORT_URL.equals(url))return;
                                 printStarted[0]=true;
                                 try{
                                     PrintManager manager=(PrintManager)getSystemService(Context.PRINT_SERVICE);
@@ -370,7 +375,7 @@ public class MainActivity extends Activity {
                             }
                         });
                         printView=printable;
-                        printable.loadDataWithBaseURL("https://appassets.androidplatform.net/assets/print/",html,"text/html","UTF-8",null);
+                        printable.loadDataWithBaseURL(PRINT_REPORT_URL,html,"text/html","UTF-8",null);
                     }catch(Exception error){
                         android.util.Log.e("Kalori","Print report failed",error);
                         Toast.makeText(MainActivity.this,"PDF raporu hazırlanamadı.",Toast.LENGTH_LONG).show();

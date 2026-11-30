@@ -166,6 +166,22 @@ const older=storage(second),untouched=bytes(older).slice(3);
 assert.equal(backup.identify(v2),'combined');
 assert.deepEqual(backup.restore(older,v2).restoredKeys,['journal','bp','period']);
 assert.deepEqual(bytes(older).slice(3),untouched);
+// Old v2 backups carry only journal, BP and period. If a purported v2 file
+// ALSO explicitly contains new personal sections, silently importing its
+// first three sections drops the supplied profile/food/menu records. Refuse
+// the ambiguous version label instead of appearing to restore those users'
+// data while ignoring it. Genuine three-section v2 remains supported above.
+for(const name of ['profile','foods','plans']){
+  const mislabeled={...v2,[name]:first[name]};
+  const target=storage(second),before=bytes(target);
+  assert.equal(backup.validBundle(mislabeled),false,
+    'v2 must not silently discard its explicitly supplied '+name+' section');
+  assert.throws(()=>backup.restore(target,mislabeled),/Invalid or incomplete/i,
+    'v2 with an additional '+name+' section must fail closed');
+  assert.deepEqual(bytes(target),before,
+    'rejecting an ambiguous version may not modify any personal records');
+  assert.equal(target.getItem(backup.TRANSACTION_KEY),null);
+}
 const legacy=storage(second),legacyOptional=bytes(legacy).slice(1);
 backup.restore(legacy,first.journal);
 assert.deepEqual(bytes(legacy).slice(1),legacyOptional,'legacy meal-only restore preserves all other records');

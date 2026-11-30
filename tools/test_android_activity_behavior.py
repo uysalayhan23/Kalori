@@ -446,6 +446,13 @@ public final class ActivityBehaviorHarness {
    // PDF button tap must not open duplicate system print dialogs, even when
    // onPageFinished is delivered twice for the same renderer.
    WebView printed=(WebView)get(active,"printView");
+   // A new WebView can complete its initial about:blank page, or receive a
+   // redirected/non-report completion, before the actual private HTML body
+   // finishes. Printing on that event yields a blank or unrelated report.
+   WebView.lastWebViewClient.onPageFinished(printed,"about:blank");
+   WebView.lastWebViewClient.onPageFinished(printed,"https://unrelated.example/empty");
+   check(active.printRequests==0,
+     "health PDF must not print before its trusted report URL completes");
    WebView.lastWebViewClient.onPageFinished(printed,"https://appassets.androidplatform.net/assets/print/");
    WebView.lastWebViewClient.onPageFinished(printed,"https://appassets.androidplatform.net/assets/print/");
    check(active.printRequests==1,

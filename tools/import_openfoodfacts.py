@@ -101,6 +101,20 @@ def valid_existing_product(entry):
     if entry['reportedMarketTags']!=reported_market_tags(stores):return False
     return True
 
+def unambiguous_json_object(pairs):
+    """Reject duplicate historical source fields instead of last-value-wins.
+
+    A prior OFF catalog may still be syntactically valid JSON while recording
+    contradictory kcal or market evidence twice under the same key. Python's
+    default json.loads silently discards the earlier value; an additive import
+    must preserve the original bytes for review rather than ratify one value.
+    """
+    result={}
+    for key,value in pairs:
+        if key in result:raise ValueError("duplicate historical OFF JSON field: "+key)
+        result[key]=value
+    return result
+
 def valid_gtin(barcode):
     """Validate the GS1 GTIN-8/12/13/14 structure (not product ownership).
 
@@ -235,7 +249,8 @@ def run():
             prefix="globalThis.KaloriPackagedFoods="
             if prefix not in previous_raw or not previous_raw.strip().endswith(";"):
                 raise ValueError("unrecognized existing catalog")
-            previous=json.loads(previous_raw.split(prefix,1)[1].strip()[:-1])
+            previous=json.loads(previous_raw.split(prefix,1)[1].strip()[:-1],
+                                object_pairs_hook=unambiguous_json_object)
             if not isinstance(previous,list):raise ValueError("catalog must be an array")
             seen=set()
             for entry in previous:

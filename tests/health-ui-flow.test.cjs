@@ -41,6 +41,29 @@ function screen(kind,options={}){
   assert.equal(s.frames.length,1);
   s.frames[0].onload();
   assert.equal(s.browserPrinted.length,1,'unchanged valid browser PDF must still reach print dialog');
+  // Browsers can dispatch load again for the same iframe (e.g. delayed
+  // navigation/load notifications). A single user request must never open
+  // a second print dialog or revive an already-settled report.
+  s.frames[0].onload();
+  assert.equal(s.browserPrinted.length,1,
+    'a duplicate iframe load must not open a second personal health PDF print dialog');
+}
+{
+  // A report rejected while v3 restore is pending is permanently cancelled.
+  // A later duplicate load callback after recovery must not resurrect that
+  // old print job, even when the current journal bytes happen to match.
+  const s=screen('period',{browserPrint:true});
+  s.get('start').value='2026-11-20';s.get('end').value='2026-11-23';s.submit();
+  s.click('print');
+  const frame=s.frames[0],key='kalori_restore_pending_v1';
+  s.storage.setItem(key,'{"phase":"restoring"}');
+  frame.onload();
+  assert.equal(s.browserPrinted.length,0,'pending restore must block the old PDF');
+  assert.equal(frame.removed,true,'blocked old PDF frame must be removed');
+  s.storage.removeItem(key);
+  frame.onload();
+  assert.equal(s.browserPrinted.length,0,
+    'a delayed duplicate load must not revive a cancelled personal health PDF');
 }
 {
   // Browser fallback loads srcdoc asynchronously. Another tab can edit a

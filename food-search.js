@@ -73,6 +73,13 @@
     'Okra, raw':'Çiğ bamya',
     'Purslane, raw':'Çiğ semizotu',
     'Asparagus, raw':'Çiğ kuşkonmaz',
+    'Celeriac, raw':'Çiğ kök kereviz',
+    'Celery, raw':'Çiğ sap kereviz',
+    'Pumpkin, raw':'Çiğ bal kabağı',
+    'Onions, green, raw':'Çiğ yeşil soğan',
+    'Basil, raw':'Çiğ fesleğen',
+    'Spices, basil, dried':'Kurutulmuş fesleğen',
+    'Ginger root, raw':'Çiğ zencefil kökü',
     'Spices, parsley, dried':'Kurutulmuş maydanoz',
     'Spices, dill weed, dried':'Kurutulmuş dereotu',
     Hazelnuts:'Fındık',
@@ -121,7 +128,8 @@
     sarimsak:'garlic',brokoli:'broccoli',marul:'lettuce',zeytin:'olive',
     salata:'salad',sise:'bottled',pirasa:'leek',pancar:'beet',turp:'radish',
     bezelye:'pea',lahana:'cabbage',incir:'fig',pazi:'chard',bamya:'okra',
-    semizotu:'purslane',kuskonmaz:'asparagus',
+    semizotu:'purslane',kuskonmaz:'asparagus',kereviz:'celeriac',
+    balkabagi:'pumpkin',feslegen:'basil',zencefil:'ginger',
     gogus:'breast',gogsu:'breast',sarisi:'yolk',aki:'white',sade:'plain',pilav:'pilaf',pilavi:'pilaf',
     maden:'mineral',soda:'soda',corbasi:'soup'
   });
@@ -182,6 +190,17 @@
     // lookups can surface that record, explicitly marked RAW on display.
     pazi:'chard raw',bamya:'okra raw',semizotu:'purslane raw',
     kuskonmaz:'asparagus raw',
+    // Turkish celery root and stalk are distinct: never give the root
+    // celery-stalk nutrition. Both source foods and their portions already
+    // exist in the original shipped USDA FNDDS/SR Legacy catalogue.
+    kereviz:'celeriac raw','kereviz koku':'celeriac raw',
+    'kereviz sapi':'celery raw',
+    // Preserve source raw/dried and cooked/prepared distinctions. These are
+    // exact existing source descriptions, not a recipe or gram estimate.
+    balkabagi:'pumpkin raw','bal kabagi':'pumpkin raw',
+    'yesil sogan':'onions green raw','taze sogan':'onions green raw',
+    feslegen:'basil raw','kuru feslegen':'spices basil dried',
+    zencefil:'ginger root raw',
     'kuru maydanoz':'spices parsley dried',
     'kuru dereotu':'spices dill weed dried',
     'misir yagi':'corn oil',

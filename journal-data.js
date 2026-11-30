@@ -180,11 +180,33 @@
     const seenIds=new Set();
     const legacyRevisions=new Map();
     let migrationSuffix=0;
+    let journalMetadata=null;
     for(const source of originals){
       const data=parsed(source,KEY);
       if(data===null)continue;
       if(!valid(data)){if(strict)throw Error('Legacy journal invalid');continue;}
       foundJournal=true;
+      // v3 explicitly permits historical top-level journal metadata beyond
+      // entries/water/waterServings. Rebuilding only the known fields silently
+      // discarded legitimate private notes during file:// -> HTTPS migration.
+      // These snapshots have no revisions for arbitrary fields: preserve the
+      // first exact values, but refuse strict migration if other origins have
+      // conflicting values OR omit one. Never guess which private edit wins.
+      const metadata=new Map();
+      for(const [key,value] of Object.entries(data)){
+        if(key==='entries'||key==='water'||key==='waterServings')continue;
+        metadata.set(key,legacyRevision(value));
+        if(journalMetadata===null){
+          // Define an own data key even for historical "__proto__" metadata;
+          // ordinary assignment would change the destination's prototype.
+          Object.defineProperty(journal,key,{value,writable:true,enumerable:true,configurable:true});
+        }
+      }
+      if(journalMetadata!==null&&strict&&
+        (metadata.size!==journalMetadata.size||
+          [...metadata].some(([key,revision])=>journalMetadata.get(key)!==revision)))
+        throw Error('Legacy journal metadata conflict between page origins');
+      if(journalMetadata===null)journalMetadata=metadata;
       for(const entry of data.entries){
         // Identical page-origin snapshots are duplicates. Distinct edits may
         // reuse the same legacy ID; keeping only the first silently loses a

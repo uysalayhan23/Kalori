@@ -169,6 +169,44 @@ for(const [query,id] of [
   ['çiğ bamya','usda-169260']
 ])assert.equal(api.search(official,query,1)[0]?.id,id,
   `${query}: a serving/explicit raw phrase must find its source without inventing grams`);
+// Source-specific Turkish root/stalk, raw/dried herb and squash identities:
+// bare source terms currently return nothing, or a prepared salad above the
+// actually measured ingredient. Neither a celeriac root nor a basil spice
+// can silently be replaced with the stalk/fresh herb's different nutrition.
+for(const [query,id,name,kcal] of [
+  ['kereviz','usda-170400','Celeriac, raw',42],
+  ['kereviz kökü','usda-170400','Celeriac, raw',42],
+  ['kereviz sapı','usda-2709778','Celery, raw',17],
+  ['balkabağı','usda-168448','Pumpkin, raw',26],
+  ['bal kabağı','usda-168448','Pumpkin, raw',26],
+  ['yeşil soğan','usda-2709794','Onions, green, raw',32],
+  ['taze soğan','usda-2709794','Onions, green, raw',32],
+  ['fesleğen','usda-2709780','Basil, raw',23],
+  ['kuru fesleğen','usda-171317','Spices, basil, dried',233],
+  ['zencefil','usda-169231','Ginger root, raw',80]
+]){
+  const source=api.search(official,query,1)[0];
+  assert.equal(source?.id,id,`${query}: exact genuine USDA root/green/herb source first`);
+  assert.equal(source.name,name,`${query}: preserve original English source identity`);
+  assert.equal(source.kcal,kcal,`${query}: use published kcal/100g, never derived values`);
+  assert.match(source.source,/^USDA (FNDDS|SR Legacy) /);
+  assert.ok(source.portions.some(p=>p.grams>0&&p.label!=='Quantity not specified'),
+    `${query}: original explicitly labelled source portion and gram weight required`);
+  assert.ok(api.displayLabel(source).includes(name),`${query}: Turkish label must retain exact source name`);
+}
+for(const [query,id] of [
+  ['1 demet taze soğan','usda-2709794'],
+  ['çiğ kereviz','usda-170400'],
+  ['100 g balkabağı','usda-168448'],
+  ['1 demet fesleğen','usda-2709780'],
+  ['2 dilim zencefil','usda-169231']
+])assert.equal(api.search(official,query,1)[0]?.id,id,
+  `${query}: search wording/quantity is not an invented household gram conversion`);
+for(const [query,id] of [
+  ['Celery juice','usda-2709811'],['Onions, green, cooked','usda-2709953'],
+  ['Spices, basil, dried','usda-171317'],['Ginger root, pickled','usda-2710082']
+])assert.equal(api.search(official,query,1)[0]?.id,id,
+  `${query}: explicitly different preparation remains independently searchable`);
 for(const [query,id] of [
   ['1 demet maydanoz','usda-2709796'],
   ['2 dal dereotu','usda-172233'],

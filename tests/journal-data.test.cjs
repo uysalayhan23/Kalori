@@ -182,6 +182,43 @@ const equivalentProfile={...intact,
 };
 assert.doesNotThrow(()=>journal.mergeLegacySnapshots(equivalentProfile,{strict:true}),
  'a semantically identical profile with reordered keys must not block legacy migration');
+// A valid historic journal may carry additional top-level notes/provenance.
+// The strict six-origin migration used to construct a fresh entries/water
+// object and silently DROP those fields, even though v3 journal validation
+// and backups accept them. Preserve unknown fields if they agree; disagreeing
+// origin copies must block LEGACY_DONE while retaining each original source.
+const journalWithNotes={entries:[entry],water:{[day]:2},waterServings:{[day]:[250]},
+  personalNote:{label:'Öğün notum',origin:'Eski telefon'},
+  historyTag:['haftalık','kişisel']};
+const noteOrigins={...origins,
+ 'index.html':{[journal.KEY]:JSON.stringify(journalWithNotes)}};
+const noteMerged=JSON.parse(journal.mergeLegacySnapshots(noteOrigins,{strict:true})[journal.KEY]);
+assert.deepEqual(noteMerged.personalNote,journalWithNotes.personalNote,
+ 'strict migration must not silently drop a valid historical journal note');
+assert.deepEqual(noteMerged.historyTag,journalWithNotes.historyTag,
+ 'strict migration must preserve custom top-level journal arrays');
+const equalNoteOrigins={...noteOrigins,
+ 'history.html':{[journal.KEY]:JSON.stringify({...journalWithNotes,personalNote:{origin:'Eski telefon',label:'Öğün notum'}})}};
+assert.doesNotThrow(()=>journal.mergeLegacySnapshots(equalNoteOrigins,{strict:true}),
+ 'key order changes alone must not create false metadata conflicts');
+const missingNoteOrigins={...noteOrigins,
+ 'history.html':{[journal.KEY]:JSON.stringify({entries:[entry],water:{[day]:2},waterServings:{[day]:[250]}})}};
+assert.throws(()=>journal.mergeLegacySnapshots(missingNoteOrigins,{strict:true}),/journal.*conflict/i,
+ 'a missing note on another complete origin can mean deletion; do not silently resurrect it');
+const differentNoteOrigins={...noteOrigins,
+ 'history.html':{[journal.KEY]:JSON.stringify({...journalWithNotes,personalNote:{label:'Yeni not',origin:'Eski telefon'}})}};
+const historicalBytes=JSON.stringify(differentNoteOrigins);
+assert.throws(()=>journal.mergeLegacySnapshots(differentNoteOrigins,{strict:true}),/journal.*conflict|conflict.*journal/i,
+ 'two different personal notes cannot be silently picked from separate old origins');
+assert.equal(JSON.stringify(differentNoteOrigins),historicalBytes,
+ 'a note conflict must preserve both original Android legacy source snapshots');
+const protoTagged=JSON.parse('{"entries":[],"water":{},"__proto__":{"saved":"historical text"}}');
+const protoOrigin={...origins,'index.html':{[journal.KEY]:JSON.stringify(protoTagged)}};
+const protoMerged=JSON.parse(journal.mergeLegacySnapshots(protoOrigin,{strict:true})[journal.KEY]);
+assert.equal(Object.hasOwn(protoMerged,'__proto__'),true,
+ 'historical special-name metadata is an own JSON field, never a JS prototype replacement');
+assert.deepEqual(Object.getOwnPropertyDescriptor(protoMerged,'__proto__').value,{saved:'historical text'},
+ 'special-name metadata must survive strict migration without changing its content');
 // During six-origin Android migration, measured-water logs from different
 // page origins are complete snapshots, not numbers that can be summed. Only
 // an identical/prefix log can be safely deduplicated. Two divergent logs must

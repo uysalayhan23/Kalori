@@ -287,6 +287,32 @@ class ImportIntegrationTests(unittest.TestCase):
             self.assertNotEqual(proc.returncode,0,"broken old data must block replacement")
             self.assertEqual(output.read_bytes(),original,"failed reimport must preserve old bytes")
 
+    def test_historical_catalog_duplicate_json_keys_cannot_hide_source_conflict(self):
+        """A parseable OLD JSON object with duplicate keys has ambiguous evidence.
+
+        json.loads silently uses the last occurrence. A reimport must not
+        overwrite the historic bytes while normalizing away a contradictory
+        kcal or crowdsourced store report from the earlier occurrence.
+        """
+        for field,first in (("kcal",850),("reportedStores","A101")):
+            with self.subTest(field=field),tempfile.TemporaryDirectory() as tmp:
+                target=Path(tmp)/"packaged-foods.js"
+                original=historic_product("96385074","Eski kaynaklı sentetik kayıt",210)
+                existing_catalog(target,[original])
+                key=json.dumps(field,ensure_ascii=False)
+                needle=key+":"+json.dumps(original[field],ensure_ascii=False)
+                forged=key+":"+json.dumps(first,ensure_ascii=False)+","+needle
+                raw=target.read_text(encoding="utf-8")
+                self.assertEqual(raw.count(needle),1)
+                target.write_text(raw.replace(needle,forged,1),encoding="utf-8")
+                before=target.read_bytes()
+                proc=subprocess.run([sys.executable,str(IMPORT),"--input",str(FIXTURE),
+                                     "--output",str(target)],capture_output=True,text=True)
+                self.assertNotEqual(proc.returncode,0,
+                    "Duplicate historical %s was silently normalized away"%field)
+                self.assertEqual(target.read_bytes(),before,
+                    "Ambiguous OFF provenance must be preserved unchanged for review")
+
     def test_reimport_refuses_semantically_corrupt_old_records_without_replacement(self):
         """A parseable old array can still have invalid source and nutrient facts."""
         variants={

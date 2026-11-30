@@ -223,7 +223,13 @@
     const frame=document.createElement('iframe');
     frame.setAttribute('title','Yazdırılabilir kayıt raporu');
     frame.style.cssText='position:absolute;width:1px;height:1px;left:-9999px;border:0';
+    // The printable iframe's load event is not guaranteed to fire exactly
+    // once. A second load must neither reopen a print dialog nor revive a
+    // report that was cancelled when restore/another-tab data changed.
+    let frameSettled=false;
     frame.onload=()=>{
+      if(frameSettled)return;
+      frameSettled=true;
       try{
         // srcdoc loads later than the initial click. A v3 restore or another
         // tab's health edit may begin while the iframe is being prepared.
