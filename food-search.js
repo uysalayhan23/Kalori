@@ -55,6 +55,11 @@
     'Chicken, NS as to part and cooking method, NS as to skin eaten':'Tavuk (parça, pişirme ve deri bilgisi belirtilmemiş)',
     'Peppers, raw, NFS':'Çiğ biber (türü belirtilmemiş)',
     'Cauliflower, raw':'Çiğ karnabahar',
+    'Leeks, (bulb and lower leaf-portion), raw':'Çiğ pırasa (soğanımsı alt bölüm)',
+    'Beets, raw':'Çiğ pancar',
+    Radish:'Turp (hazırlama türü belirtilmemiş)',
+    'Green peas, raw':'Çiğ bezelye',
+    'Cabbage, raw':'Çiğ lahana (türü belirtilmemiş)',
     Hazelnuts:'Fındık',
     'Olives, NFS':'Zeytin (türü belirtilmemiş)',
     'Tomatoes, raw':'Çiğ domates',
@@ -99,7 +104,8 @@
     kavun:'melon',ananas:'pineapple',avokado:'avocado',nar:'pomegranate',
     misir:'corn',bulgur:'bulgur',irmik:'semolina',un:'flour',bal:'honey',
     sarimsak:'garlic',brokoli:'broccoli',marul:'lettuce',zeytin:'olive',
-    salata:'salad',sise:'bottled',
+    salata:'salad',sise:'bottled',pirasa:'leek',pancar:'beet',turp:'radish',
+    bezelye:'pea',lahana:'cabbage',
     gogus:'breast',gogsu:'breast',sarisi:'yolk',aki:'white',sade:'plain',pilav:'pilaf',pilavi:'pilaf',
     maden:'mineral',soda:'soda',corbasi:'soup'
   });
@@ -137,6 +143,12 @@
     // portions or a claim that all Turkish chicken/pepper dishes are alike.
     tavuk:'chicken ns as to part and cooking method ns as to skin eaten',
     biber:'peppers raw nfs',karnabahar:'cauliflower raw',
+    // Ordinary Turkish produce names already have genuine FNDDS/SR records.
+    // Display their exact raw/unspecified qualifiers; neither a prepared
+    // Turkish recipe nor a gram/cooked conversion is inferred here.
+    pirasa:'leeks bulb and lower leaf portion raw',pancar:'beets raw',
+    turp:'radish',bezelye:'green peas raw',lahana:'cabbage raw',
+    'pancar suyu':'beet juice',
     'misir yagi':'corn oil',
     // Simple Turkish fruit/fish names must not resolve to strawberry-flavored
     // milk or a salmon salad merely because the translated single token is

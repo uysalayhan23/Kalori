@@ -123,6 +123,32 @@ const familiarSources=[
 ];
 require('../usda-foods.js');
 const official=globalThis.KaloriUSDAFoods.foods;
+// Five ordinary Turkish vegetable names currently yield no USDA result,
+// although the shipped archive has real ingredient records and source grams.
+// Do not offer an unrelated recipe ("turp" once fuzzy-matched Türk kahvesi)
+// or manufacture a Turkish recipe, mass, or generic cooked/raw equivalence.
+for(const [query,id,name,kcal] of [
+  ['pırasa','usda-169246','Leeks, (bulb and lower leaf-portion), raw',61],
+  ['pancar','usda-2709770','Beets, raw',43],
+  ['turp','usda-2709803','Radish',16],
+  ['bezelye','usda-2709797','Green peas, raw',81],
+  ['lahana','usda-169975','Cabbage, raw',25]
+]){
+  const source=api.search(official,query,1)[0];
+  assert.equal(source?.id,id,`${query}: real USDA vegetable should be accessible instead of an unrelated food or empty result`);
+  assert.equal(source.name,name,`${query}: retain the exact USDA raw/unspecified description`);
+  assert.equal(source.kcal,kcal,`${query}: nutrition must be from the actual source`);
+  assert.match(source.source,/^USDA (FNDDS|SR Legacy) /);
+  assert.ok(source.portions.some(p=>Number.isFinite(p.grams)&&p.grams>0&&p.label!=='Quantity not specified'),
+    `${query}: an authentic labelled source gram portion must remain`);
+  assert.ok(api.displayLabel(source).includes(source.name),`${query}: show the English source alongside Turkish presentation`);
+}
+assert.equal(api.search(official,'pancar suyu',1)[0]?.id,'usda-2709682',
+  'explicit beet juice is not interchangeable with raw beets');
+assert.equal(api.search(official,'kırmızı lahana',1)[0]?.id,'usda-2709775',
+  'red cabbage is distinct from unqualified raw cabbage');
+assert.equal(api.search(official,'pişmiş pırasa',1)[0]?.id,'usda-168535',
+  'explicit cooked leek remains a separate sourced food');
 // Plain Turkish staple searches must not advertise a corn dog or lentil curry
 // as the foundational food when the original FNDDS provides an exact raw /
 // unspecified-preparation record with measured source portions. No invented

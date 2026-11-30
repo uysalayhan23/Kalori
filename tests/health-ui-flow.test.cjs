@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const api=require('../health-records.js');
 const code=fs.readFileSync(path.join(__dirname,'../health-ui.js'),'utf8');
 function screen(kind,options={}){
-  const values=new Map(),nodes=new Map(),printed=[],browserPrinted=[],frames=[];
+  const values=new Map(options.initialEntries||[]),nodes=new Map(),printed=[],browserPrinted=[],frames=[];
   const storage={getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
   function element(tag){
     return {tag,children:[],listeners:{},attributes:{},style:{},hidden:false,value:'',textContent:'',className:'',
@@ -334,5 +334,31 @@ function screen(kind,options={}){
   p.get('start').value='2026-11-20';p.get('end').value='2026-11-24';p.submit();
   assert.match(p.get('records').children[0].children[1].children[1].attributes['aria-label']||'',/adet.*sil/i,
     'period history delete button must identify the cycle');
+}
+{
+  // Separate home readings may legitimately have identical date, time and
+  // pressures; previously both actions had identical TalkBack labels. A
+  // screen-reader user then cannot distinguish which row will be deleted.
+  const s=screen('bp');
+  for(let i=0;i<2;i++){
+    s.get('day').value='2026-11-29';s.get('time').value='08:00';
+    s.get('sys').value='120';s.get('dia').value='80';s.submit();
+  }
+  const bpLabels=s.get('records').children.map(item=>item.children[1].children[1].attributes['aria-label']);
+  assert.equal(api.read(s.storage,'bp').records.length,2,'two physically distinct equal-value readings are stored');
+  assert.notEqual(bpLabels[0],bpLabels[1],
+    'identical BP date/time/value rows must still have distinguishable accessible delete actions');
+  // Old imported period histories may contain overlapping/identical dates.
+  // They remain readable rather than being automatically dropped or merged.
+  const historicPeriods={records:[
+    {id:'old-a',start:'2026-11-20',end:'2026-11-24',flow:'Orta',note:'Kayıt A'},
+    {id:'old-b',start:'2026-11-20',end:'2026-11-24',flow:'Orta',note:'Kayıt B'}
+  ]};
+  const p=screen('period',{initialEntries:[[api.KEYS.period,JSON.stringify(historicPeriods)]]});
+  const periodLabels=p.get('records').children.map(item=>item.children[1].children[1].attributes['aria-label']);
+  assert.notEqual(periodLabels[0],periodLabels[1],
+    'equal-date historical periods must have distinct TalkBack delete labels without changing the records');
+  assert.deepEqual(api.read(p.storage,'period'),historicPeriods,
+    'making historical periods accessible must never rewrite or deduplicate old health data');
 }
 console.log('PASS: simulated health UI saves, stale edits, period overlaps and range filters, deletes and Android PDF bridge.');

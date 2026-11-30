@@ -182,4 +182,41 @@ assert.throws(()=>journal.mergeLegacySnapshots(brokenPlan,{strict:true}),/plan/i
 const hiddenBrokenPlan={...intact,'history.html':{[plansKey]:JSON.stringify({'2026-11-30':{version:0,lines:[{meal:'Kahvaltı',id:'food-x',grams:-1}]}})}};
 assert.throws(()=>journal.mergeLegacySnapshots(hiddenBrokenPlan,{strict:true}),/plan/i,
   'even a nonpreferred legacy screen with an invalid plan must be diagnosed');
-console.log('PASS: add, delete, water, invalid storage, failed writes and JSON restore.');
+// A legacy tab does not yet participate in the opt-in Web Locks protocol.
+// When it saves a meal or 500 ml while a locked transaction is transforming
+// an older snapshot, the locked writer must not overwrite that newer data.
+const exclusiveLocks={request(name,options,callback){
+ assert.equal(name,'kalori_journal_v1_write');assert.equal(options.mode,'exclusive');
+ return callback();
+}};
+async function testLockedJournalRaces(){
+ const initial={entries:[entry],water:{}};
+ const competingMeal={...entry,id:'legacy-tab-meal',food:'Başka sekmenin öğünü'};
+ const intendedMeal={...entry,id:'locked-tab-meal',food:'Kilitli sekmenin öğünü'};
+ const competing={...initial,entries:[entry,competingMeal],waterServings:{[day]:[500]}};
+ const disk=storage(JSON.stringify(initial));
+ await assert.rejects(journal.lockedUpdate(disk,exclusiveLocks,before=>{
+   disk.setItem(journal.KEY,JSON.stringify(competing));
+   return journal.add(before,intendedMeal);
+ }),/STALE_ACTION|changed/i,
+ 'locked meal update must refuse to replace a newer unlocked tab meal and water log');
+ assert.deepEqual(journal.read(disk),competing,'unsynchronized competing meal and 500 ml survive');
+
+ // A competing legacy write can even occur while the restore path reads the
+ // checked original journal. The second pre-write check must catch it.
+ const initialRaw=JSON.stringify(initial),competingRaw=JSON.stringify(competing);
+ let current=initialRaw,reads=0;
+ const restoreDisk={
+   getItem(key){
+     if(key!==journal.KEY)return null;
+     reads++;
+     if(reads===2){const old=current;current=competingRaw;return old}
+     return current;
+   },
+   setItem(key,value){assert.equal(key,journal.KEY);current=value}
+ };
+ await assert.rejects(journal.lockedRestore(restoreDisk,exclusiveLocks,{entries:[],water:{}},initialRaw),
+  /STALE_ACTION|changed/i,'restore must not erase a meal saved after its original check');
+ assert.equal(current,competingRaw,'a late competing meal/water must survive stale restore');
+}
+testLockedJournalRaces().then(()=>console.log('PASS: add, delete, water, invalid storage, failed writes and JSON restore.'),error=>{console.error(error);process.exitCode=1});

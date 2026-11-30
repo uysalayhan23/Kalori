@@ -71,8 +71,19 @@ public class MainActivity extends Activity {
         }
     }
     private Uri readSafResultUri(Intent data){
-        if(data==null)return null;
-        try{return data.getData();}
+        if(data==null){
+            Toast.makeText(this,"Belge konumu alınamadı. Dosya işlemi tamamlanmadı; yeniden deneyin.",Toast.LENGTH_LONG).show();
+            return null;
+        }
+        try{
+            Uri selected=data.getData();
+            if(selected==null){
+                // A provider may report RESULT_OK without actually returning
+                // a document. Do not silently imply that export/import worked.
+                Toast.makeText(this,"Belge konumu alınamadı. Dosya işlemi tamamlanmadı; yeniden deneyin.",Toast.LENGTH_LONG).show();
+            }
+            return selected;
+        }
         catch(RuntimeException error){
             // SAF providers are external Activities. A malformed result must
             // not crash our Activity or leave the WebView input callback

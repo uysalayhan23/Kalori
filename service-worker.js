@@ -1,5 +1,5 @@
 /* Offline app shell only: never cache API responses or private diary data. */
-const VERSION="kalori-static-v53";
+const VERSION="kalori-static-v54";
 const SHELL=["./","./index.html","./foods.html","./meal-builder.html","./profile.html","./barcode.html","./history.html","./tracking.html","./blood-pressure.html","./period-tracker.html","./health-records.js","./health-ui.js","./food-search.js","./food-discovery.js","./food-catalog.js","./packaged-foods.js","./usda-foods.js","./usda-nutrients.json","./food-nutrition-ui.js","./food-quality.js","./journal-data.js","./full-backup.js","./kalori-ui.css","./kalori-nav.js","./apple-touch-icon.png","./icon-192.png","./icon-512.png","./manifest.webmanifest"];
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(VERSION).then(async cache=>{
@@ -29,9 +29,15 @@ self.addEventListener("fetch",event=>{
     // CacheStorage.match searches every cache, including unrelated apps'
     // caches. A matching URL and response.url is not proof that the body
     // belongs to this version's verified Kalori shell. Read only our cache.
-    const cached=await caches.open(VERSION).then(cache=>cache.match(request));
-    // Defend against mis-keyed/redirected entries even inside this cache.
-    return cached&&cached.ok&&cached.url===url.href?cached:null;
+    try{
+      const cached=await caches.open(VERSION).then(cache=>cache.match(request));
+      // Defend against mis-keyed/redirected entries even inside this cache.
+      return cached&&cached.ok&&cached.url===url.href?cached:null;
+    }catch{
+      // Storage access may be revoked even while HTTP fetch still works.
+      // Preserve the actual HTTP response (or an offline error) in that case.
+      return null;
+    }
   };
   event.respondWith(
     fetch(request).then(async response=>{

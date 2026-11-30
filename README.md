@@ -1,5 +1,7 @@
 # Kalori — Beslenme Günlüğü ve Planlayıcı
 
+**30 Kasım 2026, onuncu RED→GREEN devri:** Altı uzman Android SAF boş belge URI uyarısı, v3/tarihsel restore marker güvenliği, journal/restore eşzamanlı öğün+su koruması, sağlık kaydı Düzenle/Sil ekran okuyucu ayrımı, kaynaklı pırasa/pancar/turp/bezelye/lahana USDA Türkçe araması ve OFF bozuk makro doğrulamasını test-first onardı. Offline `service-worker.js` `kalori-static-v54`, CacheStorage erişilemediğinde yanlış gezinme hatası üretmez. **63/63 Python**, bütün Node/DOM/JVM/Java davranış, gerçek Gradle Java **18/18**, **28/28** asset eşitliği geçti; **85 OFF**, **13.224 USDA** korunuyor. Yeni kanıtlanmış paketli ürün **0**, Anpa Gross kaynak market bağı **0**. Son teslim SHA'sı için canlı GitHub `main` ve [devir belgesi](docs/NEW_CHAT_HANDOFF.md) esastır; fiziksel SAF/PDF/TalkBack, göç, dar ekran ve güç kesintisi kabulü açıktır.
+
 Türkçe, mobil uyumlu, ilk sürümü internet olmadan kullanılabilen beslenme günlüğü.
 
 ## Çalıştırma

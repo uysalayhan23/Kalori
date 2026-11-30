@@ -1,5 +1,7 @@
 # Kalori — kalıcı ürün ve geliştirme talimatı
 
+**30 Kasım 2026 onuncu testli geliştirme durumu:** Canlı `1d012240…` başlangıcı üzerinden altı uzman SAF URI'siz başarılı sonuç uyarısını, eski v1 restore marker veri kaybını, öğün/su eşzamanlı yazım yarışını, özdeş sağlık kayıtlarının ayırt edilemeyen ekran okuyucu düğmelerini, gerçek USDA pırasa/pancar/turp/bezelye/lahana Türkçe keşfini ve OFF bozuk makro kaynağının bilinmiyor olarak gizlenmesini RED→GREEN onardı. Ana entegrasyon çevrimdışı önbellek erişim hatasını `kalori-static-v54` ile düzeltti. **63/63 Python**, tüm Node/DOM/JVM, gerçek Gradle Java **18/18** ve **28/28** asset eşitliği PASS. Mevcut **85 OFF** ve **13.224 USDA** özgün kayıtları korunuyor; yeni doğrulanmış paketli ürün **0**, Anpa Gross kaynak market bağı **0**. Bu durum gerçek Android SAF/PDF/TalkBack/%200/çoklu köken göçü/emülatör/güç kesintisi kabulü değildir. Her sonraki tur en yeni canlı `main` ve mevcut tek saatlik otomasyon prompt'unu yeniden doğrular; yeni otomasyon/branch/PR/Actions/APK yoktur.
+
 > Bu dosya, kullanıcı talebinin geliştirme karşılığıdır. Gelecek geliştirme turlarında önce kodu ve mevcut testleri incele; sonuçta uygulanan değişikliği doğrula. Hayali test, içerik ya da veri kapsamı bildirme.
 
 Manuel geliştirme ve saatlik otomasyonun çakışmadan devamı için [geliştirme devri protokolünü](DEVELOPMENT_HANDOFF.md) oku.

@@ -1,5 +1,12 @@
 # Kalori — eşzamanlı geliştirme ve saatlik otomasyon devri
 
+## 30 Kasım 2026 — onuncu canlı main ve saatlik devri
+
+- Devralınan gerçek uzak/yerel temiz `main`: `1d012240d655452df66c8da98c4e602c79fe02f2`, tree `4d987cd462533656b92ddd5e31c9db0d614c328e`, parent `225f831af5051773f16ebbb30cf0c10c3ee6dcc8`. Bu **başlangıç** değeridir; yeni sohbet her zaman daha yeni canlı GitHub HEAD'i devralır. Var olan tek Kalori Güvenli Geliştirme otomasyonu `Automation_002e8377d3e48191a932a28bb56158d2`, `Europe/Istanbul`, etkin, her saat :59; **yalnız prompt** final teslim SHA/tree ile değişir.
+- Altı uzman / ayrı dosya sahipliği / otomatik RED→GREEN: Android SAF başarılı ama URI'siz sonuç uyarısı; v3 altı bölümlü eski kimliksiz restore marker semantik kaynak güvenliği; USDA pırasa/pancar/turp/bezelye/lahana gerçek yalın Türkçe araması; özdeş tansiyon/adet satırlarında ayırt edilir ekran okuyucu Düzenle/Sil; kilitli journal/restore'a yarışan eski sekmenin öğün+su kaydını ezmeme; OFF TSV/API yanlış/negatif/NaN makrosunu belirsiz `null` diye gizlememe. Ana entegratör `service-worker.js` `kalori-static-v54` CacheStorage hata durumunu RED→GREEN onardı.
+- Birleştirilmiş kapılar: **63/63 Python**, bütün Node sözdizimi/DOM/JVM/Java davranış testleri, Gradle 8.9 gerçek `:app:mergeDebugAssets :app:compileDebugJavaWithJavac --rerun-tasks` **18/18 executed**, **28/28** source→generated→merged asset byte eşitliği PASS; **85 OFF/0 audit hata** ve **13.224 özgün USDA** korunuyor. Yeni lisanslı/GTIN/etiket doğrulanmış Türkiye ürünü **0**; Anpa Gross kaynak market bağı **0**, `reportedStores` stok kanıtı değildir.
+- GitHub Actions, workflow değişimi, branch, PR, force push, ara APK ve tekrarlı cihaz isteği **yok**. Commit/push/otomasyon sadece ana entegratörde: canlı HEAD yeniden kontrolü, `[skip ci]`, `expected-HEAD`, `force=false` yalnız mevcut `main`; ardından uzak SHA/tree/parent readback, yerel fast-forward ve **aynı** otomasyonun **sadece prompt** güncellemesi/doğrulaması. Gerçek cihaz/SAF/PDF/TalkBack, dar ekran/%200, emülatör, file→HTTPS yükseltme, güç kesintisi kabulü yapılmış sayılmaz.
+
 ## 30 Kasım 2026 — dokuzuncu canlı main devri
 
 - Tek başlangıç: `225f831af5051773f16ebbb30cf0c10c3ee6dcc8` / `d1a03ce014317367b25c7f94659ecd0f35e2d3c0` (parent `7f49d0828b8164af4e938fafb18c48b289372edf`); otomasyonun en yeni teslimi temiz fast-forward devralındı. Eski sohbet SHA'sı tarihsel; sonraki tur canlı main'i yeniden doğrulasın. Saatlik otomasyon aynı `Automation_002e8377d3e48191a932a28bb56158d2`, `Europe/Istanbul` :59, etkin; sadece prompt eşitlemesi.

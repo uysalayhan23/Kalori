@@ -84,7 +84,7 @@
       empty.textContent=data.records.length?'Bu tarih aralığında kayıt yok.':'Henüz kayıt yok. Yukarıdan ilk kaydını ekleyebilirsin.';
       records.appendChild(empty);return;
     }
-    for(const row of visible.slice(page*perPage,(page+1)*perPage)){
+    for(const [index,row] of visible.slice(page*perPage,(page+1)*perPage).entries()){
       const item=document.createElement('article');item.className='kh-record';
       const info=document.createElement('div');info.className='kh-record-info';
       const heading=document.createElement('strong');
@@ -97,8 +97,12 @@
       const actions=document.createElement('div');actions.className='kh-record-actions';
       const rowLabel=isBP?'Tansiyon '+row.day+' '+row.time+' '+row.sys+'/'+row.dia+' mmHg':
         'Adet '+row.start+(row.end?' - '+row.end:' (bitiş kaydedilmedi)');
-      actions.append(button('Düzenle','secondary',()=>edit(row),rowLabel+' kaydını düzenle'),
-        button('Sil','danger',()=>remove(row),rowLabel+' kaydını sil'));
+      // Different imported or newly measured rows can have identical dates
+      // and visible values. Include the result ordinal in TalkBack actions so
+      // users can distinguish which sensitive record they will edit/delete.
+      const actionLabel=(page*perPage+index+1)+'. kayıt: '+rowLabel;
+      actions.append(button('Düzenle','secondary',()=>edit(row),actionLabel+' kaydını düzenle'),
+        button('Sil','danger',()=>remove(row),actionLabel+' kaydını sil'));
       item.append(info,actions);records.appendChild(item);
     }
   }

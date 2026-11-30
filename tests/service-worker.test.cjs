@@ -3,18 +3,18 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'..','service-worker.js'),'utf8');
-assert.match(source,/kalori-static-v53/,'the new data and cache-isolation fixes must refresh the offline shell');
+assert.match(source,/kalori-static-v54/,'the offline storage-failure fix must refresh the shell');
 const handlers={};
 const cache=new Map();
 const deleted=[];
-let poisonInstall=false,skipCount=0,foreignCacheSpoof=null;
+let poisonInstall=false,skipCount=0,foreignCacheSpoof=null,cacheOpenError=false;
 const cacheAPI={
- open:async()=>({addAll:async urls=>{for(const u of urls){
+ open:async()=>{if(cacheOpenError)throw Error('CacheStorage unavailable');return {addAll:async urls=>{for(const u of urls){
   const expected=new URL(u,'https://example.test/app/').href;
   cache.set(expected,{ok:true,url:poisonInstall&&u==='./index.html'?'https://unrelated.test/sign-in':expected,source:'precache',clone(){return this}});
- }},put:async(req,res)=>{cache.set(req.url,res)},match:async req=>cache.get(typeof req==='string'?req:req.url)}),
- keys:async()=>['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','kalori-static-v52','kalori-static-v53','other-app-cache'],
- delete:async key=>{deleted.push(key);if(key==='kalori-static-v53')cache.clear();return true;},
+ }},put:async(req,res)=>{cache.set(req.url,res)},match:async req=>cache.get(typeof req==='string'?req:req.url)}},
+ keys:async()=>['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','kalori-static-v52','kalori-static-v53','kalori-static-v54','other-app-cache'],
+ delete:async key=>{deleted.push(key);if(key==='kalori-static-v54')cache.clear();return true;},
  match:async req=>foreignCacheSpoof||cache.get(typeof req==='string'?req:req.url)
 };
 let online=true;
@@ -52,7 +52,7 @@ handlers.install(install);
  const activate={waitUntil(p){this.promise=p}};
  handlers.activate(activate);
  await activate.promise;
- assert.deepEqual(deleted,['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','kalori-static-v52'],'activation must remove only older Kalori shells, not other caches');
+ assert.deepEqual(deleted,['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','kalori-static-v52','kalori-static-v53'],'activation must remove only older Kalori shells, not other caches');
  const route='https://example.test/app/index.html';
  let promise;let updates=[];
  handlers.fetch({request:{method:'GET',url:route},waitUntil(p){updates.push(p)},respondWith(p){promise=p}});
@@ -76,6 +76,18 @@ handlers.install(install);
  handlers.fetch({request:{method:'GET',url:route},waitUntil(p){updates.push(p)},respondWith(p){promise=p}});
  assert.equal((await promise).source,'network',
    'temporary server failure must use the already cached app shell so diary navigation remains available');
+ // CacheStorage may reject when browser storage is unavailable or revoked.
+ // It must not replace a real HTTP response with a failed navigation.
+ cacheOpenError=true;
+ handlers.fetch({request:{method:'GET',url:route},waitUntil(p){updates.push(p)},respondWith(p){promise=p}});
+ assert.equal((await promise).status,503,
+   'a cache access failure should reveal the 503 response, not reject the navigation');
+ online=false;
+ handlers.fetch({request:{method:'GET',url:route},waitUntil(p){updates.push(p)},respondWith(p){promise=p}});
+ assert.equal((await promise).error,true,
+   'offline cache access failure must produce a safe network error response');
+ cacheOpenError=false;
+ online=true;
  serverStatus=404;
  handlers.fetch({request:{method:'GET',url:route},waitUntil(p){updates.push(p)},respondWith(p){promise=p}});
  assert.equal((await promise).status,404,

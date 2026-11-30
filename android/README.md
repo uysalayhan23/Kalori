@@ -1,5 +1,7 @@
 # Kalori Android — yerel APK derleme
 
+**30 Kasım 2026, onuncu testli güvenlik devri:** Android `MainActivity` SAF `RESULT_OK` durumunda `Intent`/URI boşsa yedek veya geri yükleme işlemini sessizce başarı sanmaz; Türkçe hata gösterir, callback ve özel yedek verisi bırakılır. Ortak web kaynakta v3 eski marker, öğün+su eşzamanlı yazım, sağlık TalkBack etiketleri, gerçek USDA Türkçe sebze araması, OFF makro kaynak doğrulaması ve `kalori-static-v54` offline CacheStorage hata koruması RED→GREEN düzeltildi. JDK17 ile **63/63 Python**, tüm Node/DOM/Android Java davranış testleri, **gerçek Gradle 8.9 `:app:mergeDebugAssets :app:compileDebugJavaWithJavac --rerun-tasks` 18/18 görev BUILD SUCCESSFUL** ve **28/28** kaynak→üretilmiş→birleşmiş web asset byte eşitliği geçti; APK üretilmedi. Fiziksel cihazda SAF, PDF, TalkBack, %200/dar ekran, file→HTTPS yükseltme, emülatör ve güç kesintisi henüz gerçek kabul testinden geçmedi.
+
 Android uygulaması, aynı Türkçe web arayüzünü Android WebView içinde cihazda açar. Web dosyaları APK'ya kopyalanır; günlük verileri WebView'un yerel depolamasında kalır.
 
 ## Gereksinimler

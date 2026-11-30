@@ -8,6 +8,25 @@ from fetch_off_turkey_sample import from_api,main
 from import_openfoodfacts import row_to_product
 
 class APISampleTests(unittest.TestCase):
+    def test_api_invalid_reported_macro_cannot_be_exported_as_missing(self):
+        """The API path must distinguish absent nutrition from corrupt nutrition."""
+        malformed={"code":"8691234567890","product_name_tr":"Sentetik yoğurt fixture",
+                   "countries_tags":["en:turkey"],
+                   "nutriments":{"energy-kcal_100g":120,"proteins_100g":-2}}
+        healthy={"code":"8691234567883","product_name_tr":"Sentetik ikinci fixture",
+                 "countries_tags":["en:turkey"],
+                 "nutriments":{"energy-kcal_100g":150,"proteins_100g":5}}
+        with tempfile.TemporaryDirectory() as directory:
+            target=Path(directory)/"packaged-foods.js"
+            stream=io.BytesIO(json.dumps({"products":[malformed,healthy]}).encode("utf-8"))
+            with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",return_value=stream),\
+                 mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(target)]):
+                main()
+            prefix="globalThis.KaloriPackagedFoods="
+            exported=json.loads(target.read_text(encoding="utf-8").split(prefix,1)[1].strip()[:-1])
+            self.assertEqual([row["barcode"] for row in exported],[healthy["code"]],
+                             "An invalid reported macro must not become null in the OFF catalog")
+
     def test_overlong_stores_must_not_create_market_from_cut_off_token(self):
         """Truncating 'BİMx' at byte/character 200 can fabricate a BİM report."""
         barcode="8691234567890"

@@ -129,6 +129,44 @@
     return Object.entries(value).every(([date,plan])=>
       /^\d{4}-\d{2}-\d{2}$/.test(date)&&validPlans({'2000-01-01':plan}));
   }
+  function recoverableLegacyJournal(value){
+    if(journal.valid(value))return true;
+    // Original owner-less markers could contain YYYY-MM-DD-shaped dates
+    // that were not real calendar days. Validate every other field against
+    // the original journal constraints, rather than trusting an `entries`
+    // array that might now contain null/corrupted meals or measured water.
+    const oldDay=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d);
+    if(!record(value)||!Array.isArray(value.entries)||value.entries.length>100000||
+      !record(value.water))return false;
+    const ids=new Set();
+    for(const meal of value.entries){
+      if(!record(meal)||typeof meal.id!=='string'||!meal.id||meal.id.length>160||
+        ids.has(meal.id)||!oldDay(meal.day)||typeof meal.food!=='string'||
+        !meal.food.trim()||meal.food.length>300)return false;
+      ids.add(meal.id);
+      for(const name of ['kcal','protein','fat','carbs'])if(meal[name]!=null&&
+        (typeof meal[name]!=='number'||!Number.isFinite(meal[name])||
+          meal[name]<0||meal[name]>10000))return false;
+    }
+    for(const [date,count] of Object.entries(value.water))if(!oldDay(date)||
+      typeof count!=='number'||!Number.isFinite(count)||count<0||count>1000)return false;
+    if(value.waterServings!==undefined){
+      if(!record(value.waterServings)||Object.keys(value.waterServings).length>36500)return false;
+      for(const [date,servings] of Object.entries(value.waterServings)){
+        if(!oldDay(date)||!Array.isArray(servings)||servings.length>1000||
+          !servings.every(ml=>Number.isSafeInteger(ml)&&ml>0&&ml<=5000))return false;
+      }
+    }
+    return true;
+  }
+  function recoverableLegacyPeriod(value){
+    if(health.validData('period',value))return true;
+    // Old health records treated 0/false as an omitted end date. Normalize
+    // only a temporary copy to check all the remaining historical fields.
+    if(!record(value)||!Array.isArray(value.records))return false;
+    return health.validData('period',{...value,records:value.records.map(row=>
+      record(row)&&(row.end===false||row.end===0)?{...row,end:null}:row)});
+  }
   function validStoredSection(name,raw,legacyMarker){
     // The write-ahead record is recoverable only when its old values are
     // readable as the same six sections that a normal restore may replace.
@@ -136,14 +174,15 @@
     if(raw===null)return true;
     try{
       const value=JSON.parse(raw);
-      // Marker-v1 files without an owner ID predate some stricter calendar
-      // rules. Recover their recognizable old section shape byte-for-byte;
-      // enforcing today's v3 validity would strand historical user data in
-      // the pending marker after an app upgrade.
-      if(legacyMarker)return name==='journal'?record(value)&&Array.isArray(value.entries)&&record(value.water):
-        name==='bp'||name==='period'?record(value)&&Array.isArray(value.records):
-        name==='profile'?record(value)&&Array.isArray(value.measurements):
-        name==='foods'?Array.isArray(value):record(value);
+      // Owner-less v1 markers predate calendar/quantity and period-end
+      // strictness; preserve those historical bytes. Even a legacy marker
+      // must NOT restore a parseable but invalid meal/health/personal section
+      // over currently readable records.
+      if(legacyMarker)return name==='journal'?recoverableLegacyJournal(value):
+        name==='bp'?health.validData(name,value):
+        name==='period'?recoverableLegacyPeriod(value):
+        name==='profile'?recoverableProfile(value):
+        name==='foods'?validFoods(value):recoverablePlans(value);
       return name==='journal'?journal.valid(value):
         name==='bp'||name==='period'?health.validData(name,value):
         name==='profile'?recoverableProfile(value):

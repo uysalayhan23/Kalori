@@ -28,6 +28,45 @@ def read_catalog(path):
     return json.loads(path.read_text(encoding="utf-8").split(PREFIX,1)[1].strip().removesuffix(";"))
 
 class ImportIntegrationTests(unittest.TestCase):
+    def test_malformed_supplied_macro_is_not_relabelled_as_missing(self):
+        """An invalid reported nutrition measurement is not a missing label field."""
+        base={"code":"8691234567890","product_name_tr":"Sentetik fixture",
+              "countries_tags":"en:turkey","energy-kcal_100g":"130",
+              "proteins_100g":"4","fat_100g":"2","carbohydrates_100g":"10"}
+        for malformed in ("-2", "101", "NaN", "invalid"):
+            with self.subTest(malformed=malformed):
+                self.assertIsNone(row_to_product({**base,"proteins_100g":malformed}),
+                    "A malformed reported protein value cannot be silently exported as unknown")
+        for absent in (None, "", "   "):
+            with self.subTest(absent=absent):
+                valid=row_to_product({**base,"proteins_100g":absent})
+                self.assertIsNotNone(valid,"Genuinely absent macro information remains optional")
+                self.assertIsNone(valid["protein"])
+        tiny=row_to_product({**base,"proteins_100g":"0.0004"})
+        self.assertIsNotNone(tiny)
+        self.assertEqual(tiny["protein"],0.0004,"Genuine low macro values remain nonzero")
+
+    def test_tsv_rejects_malformed_macro_without_damaging_existing_catalog(self):
+        """Keep sourced old products and exclude a structurally broken new row."""
+        raw=FIXTURE.read_text(encoding="utf-8").splitlines()
+        fields=raw[0].split("\t")
+        bad=raw[1].split("\t")
+        bad[fields.index("proteins_100g")]="-7"
+        with tempfile.TemporaryDirectory() as tmp:
+            output=Path(tmp)/"packaged-foods.js"
+            original=historic_product("96385074","Geçmiş kayıt",210)
+            existing_catalog(output,[original])
+            source=Path(tmp)/"invalid-macro.tsv"
+            source.write_text("\n".join([raw[0],"\t".join(bad),raw[3],""]),encoding="utf-8")
+            proc=subprocess.run([sys.executable,str(IMPORT),"--input",str(source),
+                                 "--output",str(output)],capture_output=True,text=True)
+            self.assertEqual(proc.returncode,0,proc.stderr)
+            catalog=read_catalog(output)
+            self.assertEqual({item["barcode"] for item in catalog},
+                             {original["barcode"],"8691234567883"},
+                             "Invalid OFF macro must never be republished as a null macro")
+            self.assertEqual(next(item for item in catalog if item["barcode"]==original["barcode"]),original)
+
     def test_duplicate_tsv_column_names_cannot_override_off_source_evidence(self):
         """DictReader otherwise silently uses the last of two conflicting nutrition columns."""
         lines=FIXTURE.read_text(encoding="utf-8").splitlines()

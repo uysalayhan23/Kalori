@@ -432,6 +432,17 @@ public final class ActivityBehaviorHarness {
      "unreadable SAF import result must not crash or strand file chooser callback");
    check(Toast.messages.get(Toast.messages.size()-1).contains("Belge"),
      "unreadable SAF import should show a Turkish document retry notice");
+   // Some document handlers return RESULT_OK but no Intent/URI. This is not
+   // a user cancellation: the app must explain that the import did not run.
+   final int[] emptyImportResponses={0};
+   set(a,"uploadCallback",(ValueCallback<Uri[]>)value->{
+     emptyImportResponses[0]++;check(value==null,"empty SAF result cannot supply a document");
+   });
+   int importNotices=Toast.messages.size();
+   a.handle(301,-1,null);
+   check(emptyImportResponses[0]==1 && get(a,"uploadCallback")==null &&
+     Toast.messages.size()>importNotices && Toast.messages.get(Toast.messages.size()-1).contains("Belge"),
+     "RESULT_OK without import URI must report failed selection and release WebView callback");
    final int[] safeImports={0};
    set(a,"uploadCallback",(ValueCallback<Uri[]>)value->{
      safeImports[0]++;check(value!=null&&value.length==1&&"content".equals(value[0].getScheme()),
@@ -463,6 +474,16 @@ public final class ActivityBehaviorHarness {
      "unreadable SAF export result must not crash, write to another destination, or retain private JSON");
    check(Toast.messages.get(Toast.messages.size()-1).contains("Belge"),
      "unreadable SAF export should explain safe retry in Turkish");
+
+   // The document provider may claim RESULT_OK but forget the URI entirely.
+   // Silently releasing pending JSON leaves the user believing an export may
+   // exist even though no bytes were written to any SAF document.
+   set(a,"pendingBackup","{\"entries\":[],\"water\":{}}");
+   int exportNotices=Toast.messages.size(),writesBeforeEmptyResult=a.opened;
+   a.handle(302,-1,new Intent("empty"));
+   check(get(a,"pendingBackup")==null && a.opened==writesBeforeEmptyResult &&
+     Toast.messages.size()>exportNotices && Toast.messages.get(Toast.messages.size()-1).contains("Belge"),
+     "RESULT_OK without backup URI must report no export and release private JSON");
 
    set(a,"pendingBackup","{\"entries\":[],\"water\":{}}");
    a.handle(302,-1,document());

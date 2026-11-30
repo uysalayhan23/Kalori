@@ -124,11 +124,27 @@ def row_to_product(row):
     if name.casefold() in ("unknown", "unbekannt", "sans nom", "ürün", "product"):return None
     kcal=safe_number(row.get("energy-kcal_100g"),900)
     if kcal is None:return None
+    nutrition={}
+    for key,column in (("protein","proteins_100g"),("fat","fat_100g"),
+                       ("carbs","carbohydrates_100g")):
+        raw=row.get(column)
+        if (raw is None or isinstance(raw,bool)
+                or (isinstance(raw,str) and not raw.strip())):
+            # A genuinely absent OFF value is unknown, never an invented 0.
+            # A legacy API boolean is also unmeasured rather than numeric;
+            # keep existing nullable-macro compatibility for those records.
+            nutrition[key]=None
+        else:
+            value=safe_number(raw,100)
+            if value is None:
+                # Invalid supplied numbers (negative, NaN, >100, nonnumeric
+                # strings) are corrupt source evidence, not missing evidence.
+                # Do not silently relabel them as nullable macronutrients.
+                return None
+            nutrition[key]=value
     if kcal == 0 and any(word in name.casefold() for word in ("gofret","çikolata","bisküvi","cips","kraker","kek","wafer","chocolate","biscuit","chips")):return None
     # Explicitly filter missing / impossible high values, without inventing values.
-    if kcal == 0 and any(safe_number(row.get(k),100) not in (None,0) for k in ("proteins_100g","fat_100g","carbohydrates_100g")):return None
-    nutrition={key:safe_number(row.get(column),100) for key,column in
-               (("protein","proteins_100g"),("fat","fat_100g"),("carbs","carbohydrates_100g"))}
+    if kcal == 0 and any(value is not None and value>0 for value in nutrition.values()):return None
     # OFF uses energy-kcal_100g even for drinks; leave liquid quantity interpretation unresolved.
     # Preserve serving-basis flag so the UI can avoid claiming gram equivalence.
     # Nutrient basis must be inspected against the package before claiming exact matching.

@@ -88,9 +88,15 @@
     if(!locks||typeof locks.request!=='function')throw Error('Journal cross-tab lock unavailable');
     if(typeof change!=='function')throw TypeError('change must be a function');
     return locks.request('kalori_journal_v1_write',{mode:'exclusive'},()=>{
+      // Older screens still use unlocked Web Storage writes. A Web Lock only
+      // serializes its participating callers, so reject any snapshot replaced
+      // while reading or transforming rather than erase the older tab's meal.
+      const beforeRaw=storage.getItem(KEY);
       const before=read(storage);
+      if(storage.getItem(KEY)!==beforeRaw)throw Error('STALE_ACTION');
       const next=change(before);
       if(next&&typeof next.then==='function')throw TypeError('Async transform cannot run in localStorage transaction');
+      if(storage.getItem(KEY)!==beforeRaw)throw Error('STALE_ACTION');
       write(storage,next);
       return next;
     });
@@ -102,6 +108,9 @@
       const actual=storage.getItem(KEY);
       if(actual!==expectedRaw)throw Error('Journal changed before restore');
       if(actual!==null)read(storage); // Do not overwrite an unreadable journal.
+      // Even validation can race a legacy unlocked writer; keep their raw
+      // records untouched if the checked restore baseline has disappeared.
+      if(storage.getItem(KEY)!==actual)throw Error('Journal changed before restore');
       write(storage,backup);
       return backup;
     });

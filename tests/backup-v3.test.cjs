@@ -516,6 +516,49 @@ assert.equal(backup.recoverPending(legacyMarkerStore),true,
   'previously written v1 recovery markers must remain readable');
 assert.deepEqual(bytes(legacyMarkerStore),crashBefore,
   'recovering an older marker restores every original record byte-for-byte');
+// Pre-transactionId releases validated the six stored sections before
+// preparing their write-ahead marker. A damaged *parseable* legacy marker
+// must not get a free pass merely because it has an entries/records array:
+// that used to replace healthy records with semantically broken JSON.
+const invalidLegacySections={
+  journal:{entries:[null],water:{}},
+  bp:{records:[null]},
+  period:{records:[null]},
+  profile:{measurements:[null]},
+  foods:[null],
+  plans:{'2026-11-29':{version:1,lines:[null]}}
+};
+for(const [section,invalid] of Object.entries(invalidLegacySections)){
+  const damaged=storage(second);
+  for(const [key,value] of crashed.map)damaged.map.set(key,value);
+  damaged.setItem(backup.TRANSACTION_KEY,JSON.stringify({...oldPending,
+    before:{...oldPending.before,[section]:JSON.stringify(invalid)}}));
+  const before=bytes(damaged),rawMarker=damaged.getItem(backup.TRANSACTION_KEY);
+  assert.throws(()=>backup.recoverPending(damaged),/invalid|protect/i,
+    'parseable but invalid legacy '+section+' must not pass rollback validation');
+  assert.deepEqual(bytes(damaged),before,
+    'invalid legacy '+section+' must not overwrite any currently readable section');
+  assert.equal(damaged.getItem(backup.TRANSACTION_KEY),rawMarker,
+    'unsafe legacy marker must be retained for diagnosis');
+}
+// Keep genuinely old values that past releases allowed, without rewriting
+// their dates, measured water logs or open-ended-period representation.
+const historicalJournalRaw=JSON.stringify({entries:[{id:'old-day',day:'2026-02-30',food:'Eski öğün',kcal:50}],
+  water:{'2026-02-30':2},waterServings:{'2026-02-30':[250,500]}});
+const historicalPeriodRaw=JSON.stringify({records:[{id:'old-period',start:'2026-11-20',end:false,
+  flow:'Orta',note:''}]});
+const historicalLegacy=storage(second);
+for(const [key,value] of crashed.map)historicalLegacy.map.set(key,value);
+historicalLegacy.setItem(backup.KEYS.journal,JSON.stringify(saved.journal));
+historicalLegacy.setItem(backup.KEYS.period,JSON.stringify(saved.period));
+historicalLegacy.setItem(backup.TRANSACTION_KEY,JSON.stringify({...oldPending,
+  before:{...oldPending.before,journal:historicalJournalRaw,period:historicalPeriodRaw}}));
+assert.equal(backup.recoverPending(historicalLegacy),true,
+  'real old regex dates and former open-ended period values must remain recoverable');
+assert.equal(historicalLegacy.getItem(backup.KEYS.journal),historicalJournalRaw,
+  'historical meal/water bytes must remain unchanged');
+assert.equal(historicalLegacy.getItem(backup.KEYS.period),historicalPeriodRaw,
+  'historical open-ended period bytes must remain unchanged');
 // Backup capture also begins with recoverPending, then spends time reading six
 // records. Another tab may install a restore marker in that window without
 // changing those records yet. The export cannot pretend the state is settled.
