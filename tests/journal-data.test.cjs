@@ -154,6 +154,27 @@ assert.equal(imported[profileKey],JSON.stringify(profileGood),'valid older profi
 assert.equal(imported[plansKey],JSON.stringify(plansGood),'valid older menu bytes must be preserved');
 assert.ok(fullBackup.validProfile(JSON.parse(imported[profileKey])));
 assert.ok(fullBackup.validPlans(JSON.parse(imported[plansKey])));
+// A fully captured food-library [] is not the same as a missing key: a user
+// can intentionally remove the very last personal food. Another file-origin
+// can still hold an older [food] snapshot. Unioning both silently resurrects
+// the deleted food and certifies an irreversible HTTPS migration. Preserve
+// both original origins and ask for a safe conflict resolution instead.
+const removedLastPersonalFood={...origins,
+ 'foods.html':{kalori_food_library_v1:JSON.stringify([{id:'home-soup',name:'Ev çorbası',kcal:148}])},
+ 'history.html':{kalori_food_library_v1:'[]'}};
+const originalRemovedFoodSources=JSON.stringify(removedLastPersonalFood);
+assert.throws(()=>journal.mergeLegacySnapshots(removedLastPersonalFood,{strict:true}),/food.*conflict|conflict.*food/i,
+ 'an explicit empty personal-food snapshot may represent a deletion, not proof that older food is still wanted');
+assert.equal(JSON.stringify(removedLastPersonalFood),originalRemovedFoodSources,
+ 'ambiguous last-food deletion must leave all six file-origin snapshots untouched');
+const absentPersonalFood={...origins,
+ 'foods.html':{kalori_food_library_v1:JSON.stringify([{id:'home-soup',name:'Ev çorbası',kcal:148}])}};
+assert.equal(JSON.parse(journal.mergeLegacySnapshots(absentPersonalFood,{strict:true}).kalori_food_library_v1).length,1,
+ 'truly absent library keys in old page origins must not be treated as deletion snapshots');
+const equallyEmptyPersonalFood={...origins,
+ 'foods.html':{kalori_food_library_v1:'[]'},'history.html':{kalori_food_library_v1:'[]'}};
+assert.deepEqual(JSON.parse(journal.mergeLegacySnapshots(equallyEmptyPersonalFood,{strict:true}).kalori_food_library_v1),[],
+ 'identical empty personal food libraries still migrate without inventing records');
 // During file:// -> HTTPS migration every legacy page has its own localStorage.
 // A valid but *different* profile or menu on an unpreferred origin previously
 // disappeared: the merger selected one snapshot and certified LEGACY_DONE.

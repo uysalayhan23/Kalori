@@ -266,8 +266,21 @@
       setTimeout(()=>frame.remove(),60000);
     };
     browserPrintPending=true;
-    try{document.body.appendChild(frame);frame.srcdoc=html;}
-    catch(error){browserPrintPending=false;frame.remove();feedback('PDF hazırlanamadı. Kayıtlar korunuyor; tekrar deneyebilirsin.',true);}
+    try{
+      document.body.appendChild(frame);frame.srcdoc=html;
+      // Some browsers never dispatch srcdoc.onload after a renderer failure
+      // or blocked navigation. Without a deadline the pending flag permanently
+      // disables future user-initiated PDF exports, even though no sensitive
+      // report was printed. Retire only this stalled frame, allow a retry,
+      // and ignore any late load callback from the cancelled report.
+      setTimeout(()=>{
+        if(frameSettled)return;
+        frameSettled=true;browserPrintPending=false;
+        frame.remove();
+        feedback('PDF raporu zamanında açılamadı. Kayıtların korunuyor; tekrar deneyebilirsin.',true);
+      },15000);
+    }
+    catch(error){frameSettled=true;browserPrintPending=false;frame.remove();feedback('PDF hazırlanamadı. Kayıtlar korunuyor; tekrar deneyebilirsin.',true);}
   });
   window.addEventListener('storage',event=>{if(event.key===api.KEYS[kind])reload();});
   reset();reload();

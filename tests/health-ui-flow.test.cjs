@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const api=require('../health-records.js');
 const code=fs.readFileSync(path.join(__dirname,'../health-ui.js'),'utf8');
 function screen(kind,options={}){
-  const values=new Map(options.initialEntries||[]),nodes=new Map(),printed=[],browserPrinted=[],frames=[],prompts=[];
+  const values=new Map(options.initialEntries||[]),nodes=new Map(),printed=[],browserPrinted=[],frames=[],prompts=[],timers=[];
   const storage={getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
   function element(tag){
     return {tag,children:[],listeners:{},attributes:{},style:{},hidden:false,value:'',textContent:'',className:'',
@@ -29,10 +29,11 @@ function screen(kind,options={}){
   const sourceApi=options.afterReport?{...api,reportHtml(...args){const html=api.reportHtml(...args);options.afterReport(storage);return html;}}:api;
   const context={document,window,localStorage:storage,KaloriHealthRecords:sourceApi,KaloriAndroid:options.browserPrint?undefined:bridge,
     confirm:message=>{prompts.push(message);return options.confirmResult!==false;},
-    Date:options.Date||Date,Math:options.Math||Math,TextEncoder:options.TextEncoder||TextEncoder,setTimeout:()=>{},globalThis:null};
+    Date:options.Date||Date,Math:options.Math||Math,TextEncoder:options.TextEncoder||TextEncoder,
+    setTimeout:(fn,ms)=>{timers.push({fn,ms});},globalThis:null};
   context.globalThis=context;
   vm.runInNewContext(code,context,{timeout:1000});
-  return {nodes,document,printed,browserPrinted,frames,prompts,storage,click:id=>nodes.get(id).dispatch('click'),change:id=>nodes.get(id).dispatch('change'),
+  return {nodes,document,printed,browserPrinted,frames,prompts,timers,storage,click:id=>nodes.get(id).dispatch('click'),change:id=>nodes.get(id).dispatch('change'),
     submit:()=>nodes.get('recordForm').dispatch('submit'),get:id=>nodes.get(id)};
 }
 {
@@ -48,6 +49,30 @@ function screen(kind,options={}){
   s.frames[0].onload();
   assert.equal(s.browserPrinted.length,1,
     'a duplicate iframe load must not open a second personal health PDF print dialog');
+}
+{
+  // The browser can suppress a srcdoc iframe's load event (renderer failure,
+  // stalled navigation, or privacy setting). Without a bounded failure path,
+  // the pending PDF guard permanently rejects every later explicit retry.
+  const s=screen('bp',{browserPrint:true});
+  s.get('day').value='2026-11-30';s.get('time').value='09:00';
+  s.get('sys').value='120';s.get('dia').value='80';s.submit();
+  s.click('print');
+  assert.equal(s.frames.length,1);
+  const stalled=s.frames[0];
+  const timeout=s.timers.find(timer=>timer.ms>=10000&&timer.ms<=30000);
+  assert.ok(timeout,'a stalled browser PDF iframe must have a bounded retry timeout');
+  timeout.fn();
+  assert.equal(stalled.removed,true,'the stalled personal-health PDF frame must be retired');
+  assert.equal(s.browserPrinted.length,0,'the stalled report must never print');
+  assert.match(s.get('status').textContent,/PDF|yazdır|yeniden|tekrar|süre/i,
+    'a stalled report needs a clear Turkish retry message');
+  s.click('print');
+  assert.equal(s.frames.length,2,'a stalled report must not permanently block a later explicit PDF export');
+  stalled.onload();
+  assert.equal(s.browserPrinted.length,0,'a late load of the cancelled report must never print');
+  s.frames[1].onload();
+  assert.equal(s.browserPrinted.length,1,'the new valid PDF request must remain printable');
 }
 {
   // Appending an iframe creates its initial about:blank document before its

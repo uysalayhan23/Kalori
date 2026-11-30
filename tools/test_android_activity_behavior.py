@@ -77,6 +77,9 @@ public final class ActivityBehaviorHarness {
    boolean throwOnEvaluate=false;
    boolean throwOnStopLoading=false,throwOnRemoveBridge=false,throwOnDestroy=false;
    boolean throwOnPause=false,throwOnResume=false;
+   boolean delayJavascript=false,throwOnGetUrl=false;
+   ValueCallback<String> pendingJavascriptCallback;
+   String pendingJavascriptResult;
    int pauses=0,resumes=0;
    int removeBridgeCalls=0,destroyCalls=0;
    String lastUrl,divertDuringCapture,divertDuringRestore;
@@ -89,10 +92,22 @@ public final class ActivityBehaviorHarness {
      if(divertDuringRestore!=null && script.contains("KaloriJournal.mergeLegacySnapshots"))
        lastUrl=divertDuringRestore; // Back/navigation races successful HTTPS restore.
      if(beforeCaptureCallback!=null && script.contains("JSON.stringify(data)"))beforeCaptureCallback.run();
-     callback.onReceiveValue(script.contains("JSON.stringify(data)")?"\"{}\"":"true");
+     String result=script.contains("JSON.stringify(data)")?"\"{}\"":"true";
+     if(delayJavascript){pendingJavascriptCallback=callback;pendingJavascriptResult=result;return;}
+     callback.onReceiveValue(result);
+   }
+   void deliverJavascript(){
+     ValueCallback<String> callback=pendingJavascriptCallback;
+     String result=pendingJavascriptResult;
+     pendingJavascriptCallback=null;pendingJavascriptResult=null;
+     if(callback==null)throw new AssertionError("expected a pending asynchronous JS callback");
+     callback.onReceiveValue(result);
    }
    @Override public void loadUrl(String url){navigations++;lastUrl=url;}
-   @Override public String getUrl(){return lastUrl;}
+   @Override public String getUrl(){
+     if(throwOnGetUrl)throw new IllegalStateException("renderer detached before asynchronous JS response");
+     return lastUrl;
+   }
    @Override public void reload(){reloads++;}
    @Override public void clearHistory(){clears++;}
    @Override public void stopLoading(){
@@ -690,6 +705,55 @@ public final class ActivityBehaviorHarness {
    check(recreated.opened==0,"recreated Activity must not write missing backup");
    check(Toast.messages.get(Toast.messages.size()-1).contains("yeniden"),"recreated Activity must warn user");
    ProbeWebView[] web=new ProbeWebView[1];
+   // A genuine evaluateJavascript callback arrives AFTER its initiating
+   // method returned. If a WebView renderer detaches before getUrl(), the
+   // origin check can throw on the UI thread outside the initiating try/catch.
+   // Never crash, certify empty old data, or strand retry guards for this
+   // last-ditch source-integrity check.
+   MigrationPrefs asyncCapturePrefs=new MigrationPrefs();
+   CheckActivity asyncCaptureActivity=migrationActivity(asyncCapturePrefs,web);
+   set(asyncCaptureActivity,"legacyCaptureBusy",true);
+   web[0].delayJavascript=true;
+   runMigration(asyncCaptureActivity,"readLegacyStorage",web[0]);
+   web[0].throwOnGetUrl=true;
+   web[0].deliverJavascript();
+   check(!((Boolean)get(asyncCaptureActivity,"legacyCaptureBusy")) &&
+     asyncCapturePrefs.commits==0 && web[0].navigations==0 &&
+     asyncCapturePrefs.durablePending.equals("{}"),
+     "detached renderer in async legacy callback must not crash, commit, or strand capture");
+   web[0].throwOnGetUrl=false;web[0].delayJavascript=false;
+   runMigration(asyncCaptureActivity,"readLegacyStorage",web[0]);
+   check(asyncCapturePrefs.commits==1 && web[0].navigations==1,
+     "legacy capture must retry after an asynchronous renderer error");
+
+   MigrationPrefs asyncRestorePrefs=new MigrationPrefs();
+   CheckActivity asyncRestoreActivity=migrationActivity(asyncRestorePrefs,web);
+   web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
+   web[0].delayJavascript=true;
+   runMigration(asyncRestoreActivity,"restoreLegacyStorage",web[0]);
+   web[0].throwOnGetUrl=true;
+   web[0].deliverJavascript();
+   check(!((Boolean)get(asyncRestoreActivity,"migrationInProgress")) &&
+     asyncRestorePrefs.commits==0 && !asyncRestorePrefs.migrationComplete && web[0].reloads==0,
+     "detached renderer in async HTTPS callback must not crash or certify migration");
+   web[0].throwOnGetUrl=false;web[0].delayJavascript=false;
+   runMigration(asyncRestoreActivity,"restoreLegacyStorage",web[0]);
+   check(asyncRestorePrefs.migrationComplete && web[0].reloads==1,
+     "HTTPS restore must retry after asynchronous renderer origin failure");
+
+   MigrationPrefs detachedKickoffPrefs=new MigrationPrefs();
+   CheckActivity detachedKickoffActivity=migrationActivity(detachedKickoffPrefs,web);
+   web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";
+   web[0].throwOnGetUrl=true;
+   runMigration(detachedKickoffActivity,"restoreLegacyStorage",web[0]);
+   check(!((Boolean)get(detachedKickoffActivity,"migrationInProgress")) &&
+     detachedKickoffPrefs.commits==0 && !detachedKickoffPrefs.migrationComplete,
+     "renderer failure reading initial HTTPS URL must not crash or claim successful restore");
+   web[0].throwOnGetUrl=false;
+   runMigration(detachedKickoffActivity,"restoreLegacyStorage",web[0]);
+   check(detachedKickoffPrefs.migrationComplete,
+     "initial HTTPS URL read should be safely retryable on the same Activity");
+
    // If the renderer disappears before evaluateJavascript starts, Android may
    // throw synchronously rather than invoke the callback. Capture/restore
    // must preserve the old records and release their retry guards.

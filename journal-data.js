@@ -276,10 +276,21 @@
       else merged[KEY]=JSON.stringify(journal);
     }
     const foods=[];const foodIds=new Set(),foodRevisions=new Map();let foundFoods=false,foodMigrationSuffix=0;
+    let explicitEmptyFoods=false,explicitNonemptyFoods=false;
     for(const source of [snapshots['foods.html'],snapshots['meal-builder.html'],...originals].filter(Boolean)){
       const data=parsed(source,'kalori_food_library_v1');
       if(data===null)continue;
       if(!Array.isArray(data)){if(strict)throw Error('Legacy foods invalid');continue;}
+      // Unlike a truly absent key on a page that never used custom foods,
+      // an explicit [] can mean the user deleted their last personal food.
+      // A different origin's older nonempty library must not resurrect it
+      // during strict file:// → HTTPS migration; retain both raw origins.
+      if(strict){
+        if(data.length===0)explicitEmptyFoods=true;
+        else explicitNonemptyFoods=true;
+        if(explicitEmptyFoods&&explicitNonemptyFoods)
+          throw Error('Legacy food library conflict between page origins');
+      }
       foundFoods=true;
       for(const item of data){
         if(!item||typeof item.id!=='string'||typeof item.name!=='string'||!Number.isFinite(item.kcal)){

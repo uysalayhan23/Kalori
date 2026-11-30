@@ -120,7 +120,19 @@ public class MainActivity extends Activity {
             // The WebView may navigate via Back or a link while the JS
             // callback is pending. Never label a different origin's data as
             // the page captured at invocation time.
-            if(capturedPage!=legacyPageIndex || !expectedUrl.equals(browser.getUrl())){
+            // The renderer can detach AFTER evaluateJavascript returns, so
+            // this asynchronous callback is outside the initiating try/catch.
+            // If its URL is unreadable, fail closed and release the retry
+            // guard without certifying an empty or misattributed snapshot.
+            final String currentUrl;
+            try{currentUrl=browser.getUrl();}
+            catch(RuntimeException error){
+                legacyCaptureBusy=false;
+                android.util.Log.e("Kalori","Legacy capture origin unreadable",error);
+                Toast.makeText(this,"Eski sayfa adresi okunamadı. Veriler korunuyor; yeniden açıp tekrar deneyin.",Toast.LENGTH_LONG).show();
+                return;
+            }
+            if(capturedPage!=legacyPageIndex || !expectedUrl.equals(currentUrl)){
                 legacyCaptureBusy=false;
                 Toast.makeText(this,"Eski kayıtlar okunurken sayfa değişti. Veriler korunuyor; yeniden açıp aktarımı tekrar deneyin.",Toast.LENGTH_LONG).show();
                 return;
@@ -194,7 +206,13 @@ public class MainActivity extends Activity {
             Toast.makeText(this,"Eski aktarım durumu okunamadı. Veriler korunuyor; yeniden deneyin.",Toast.LENGTH_LONG).show();
             return;
         }
-        final String restoreUrl=browser.getUrl();
+        final String restoreUrl;
+        try{restoreUrl=browser.getUrl();}
+        catch(RuntimeException error){
+            android.util.Log.e("Kalori","Legacy restore origin unreadable",error);
+            Toast.makeText(this,"Aktarım sayfası okunamadı. Eski kayıtlar korunuyor; yeniden deneyin.",Toast.LENGTH_LONG).show();
+            return;
+        }
         if(restoreUrl==null || !restoreUrl.startsWith(ASSET_ORIGIN))return;
         migrationInProgress=true;
         try{
@@ -225,7 +243,14 @@ public class MainActivity extends Activity {
             // Back/navigation can move the WebView while the asynchronous
             // HTTPS restore script is running. Its old success reply must
             // not certify another page as migrated or reload a legacy URL.
-            if(!restoreUrl.equals(browser.getUrl())){
+            final String currentUrl;
+            try{currentUrl=browser.getUrl();}
+            catch(RuntimeException error){
+                android.util.Log.e("Kalori","Legacy restore result origin unreadable",error);
+                Toast.makeText(this,"Aktarım sayfası okunamadı. Eski veriler korunuyor; yeniden deneyin.",Toast.LENGTH_LONG).show();
+                return;
+            }
+            if(!restoreUrl.equals(currentUrl)){
                 Toast.makeText(this,"Aktarım sırasında sayfa değişti. Eski veriler korunuyor; uygulamayı yeniden açıp tekrar deneyin.",Toast.LENGTH_LONG).show();
                 return;
             }

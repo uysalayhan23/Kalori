@@ -108,6 +108,11 @@ def valid_existing_product(entry):
     if not measured(entry.get('kcal'),900):return False
     if any(value is not None and not measured(value,100) for value in
            (entry.get('protein'),entry.get('fat'),entry.get('carbs'))):return False
+    # Independent 0..100 checks still ratify a self-contradictory source such
+    # as 75 g protein + 35 g fat + 20 g carbohydrates for a 100 g basis.
+    # Leave a small allowance for rounded community values; an unresolved
+    # 100 ml basis is not permission to invent a compatible product label.
+    if math.fsum(entry.get(key) or 0 for key in ('protein','fat','carbs'))>100.5:return False
     if entry['kcal']==0 and any(entry.get(key) is not None and entry[key]>0
                                 for key in ('protein','fat','carbs')):return False
     # A historical community export with an unresolved g/ml basis must not
@@ -201,6 +206,10 @@ def row_to_product(row):
                 # Do not silently relabel them as nullable macronutrients.
                 return None
             nutrition[key]=value
+    # OFF's per-100 nutrition fields cannot honestly be published as a single
+    # coherent source measurement when their known macro masses exceed the
+    # reported 100-unit basis. Do not adjust them or silently omit a field.
+    if math.fsum(value for value in nutrition.values() if value is not None)>100.5:return None
     if kcal == 0 and any(word in name.casefold() for word in ("gofret","çikolata","bisküvi","cips","kraker","kek","wafer","chocolate","biscuit","chips")):return None
     # Explicitly filter missing / impossible high values, without inventing values.
     if kcal == 0 and any(value is not None and value>0 for value in nutrition.values()):return None

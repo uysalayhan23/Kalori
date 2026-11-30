@@ -123,6 +123,39 @@ const familiarSources=[
 ];
 require('../usda-foods.js');
 const official=globalThis.KaloriUSDAFoods.foods;
+// Turkey's 'hurma' (date) and 'cennet/Trabzon hurması' (persimmon)
+// are DIFFERENT sourced fruits; fresh/dried and Medjool/Deglet Noor
+// are also different original FDC foods. Do not infer interchangeable
+// energy values or a gram amount from a Turkish serving phrase.
+for(const [query,id,name,kcal] of [
+  ['hurma','usda-2709203','Date',282],
+  ['Medjool hurma','usda-168191','Dates, medjool',277],
+  ['Deglet Noor hurma','usda-171726','Dates, deglet noor',282],
+  ['cennet hurması','usda-2709259','Persimmon, raw',70],
+  ['Trabzon hurması','usda-2709259','Persimmon, raw',70],
+  ['kuru cennet hurması','usda-2709209','Persimmon, dried',374],
+  ['kuru Trabzon hurması','usda-2709209','Persimmon, dried',374],
+  ['kimyon','usda-170923','Spices, cumin seed',375],
+  ['tarçın','usda-171320','Spices, cinnamon, ground',247],
+  ['zerdeçal','usda-172231','Spices, turmeric, ground',312],
+  ['kırmızı toz biber','usda-171329','Spices, paprika',282],
+  ['toz kırmızı biber','usda-171329','Spices, paprika',282]
+]){
+  const result=api.search(official,query,1)[0];
+  assert.equal(result?.id,id,`${query}: use the exact source fruit/spice and preparation`);
+  assert.equal(result.name,name,`${query}: do not change original USDA name`);
+  assert.equal(result.kcal,kcal,`${query}: preserve source kcal/100g`);
+  assert.match(result.source,/^USDA (FNDDS|SR Legacy) /);
+  assert.ok(result.portions.some(p=>p.grams>0&&p.label!=='Quantity not specified'),
+    `${query}: retain source-weight portions; do not fabricate grams`);
+  assert.ok(api.displayLabel(result).includes(name),`${query}: show English source identity`);
+}
+assert.equal(api.search(official,'2 adet cennet hurması',1)[0]?.id,'usda-2709259',
+  'serving phrase must not convert the amount into a made-up gram weight');
+assert.equal(api.search(official,'kuru cennet hurması',1)[0]?.id,'usda-2709209',
+  'dried persimmon must not inherit raw persimmon kcal');
+assert.notEqual(api.search(official,'kırmızı biber',1)[0]?.id,'usda-171329',
+  'raw red pepper must not be silently treated as ground paprika spice');
 // Everyday Turkish seed/nut searches are absent even though the ORIGINAL
 // USDA archive already contains exact generic, salted, unsalted and boiled
 // products. Distinct preparation/source energy and measured gram portions

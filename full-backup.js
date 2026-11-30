@@ -257,7 +257,14 @@
     }
     if(storage.getItem(TRANSACTION_KEY)!==raw)
       throw Error('Concurrent recovery marker changed; records protected');
-    storage.removeItem(TRANSACTION_KEY);
+    try{storage.removeItem(TRANSACTION_KEY)}
+    catch(error){
+      // An adapter may delete our marker and then throw while notifying its
+      // caller. If the marker is really gone, finish the same six-section
+      // readback below before accepting recovery; otherwise preserve the
+      // error and the pending/foreign recovery marker without guessing.
+      if(storage.getItem(TRANSACTION_KEY)!==null)throw error;
+    }
     // Storage adapters can silently fail to persist a removal. Until the
     // write-ahead marker is observably gone, recovery is still pending and
     // a caller must never treat it as completed.

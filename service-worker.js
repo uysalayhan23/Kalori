@@ -1,10 +1,15 @@
 /* Offline app shell only: never cache API responses or private diary data. */
-const VERSION="kalori-static-v61";
+const VERSION="kalori-static-v62";
 const SHELL=["./","./index.html","./foods.html","./meal-builder.html","./profile.html","./barcode.html","./history.html","./tracking.html","./blood-pressure.html","./period-tracker.html","./health-records.js","./health-ui.js","./food-search.js","./food-discovery.js","./food-catalog.js","./packaged-foods.js","./usda-foods.js","./usda-nutrients.json","./food-nutrition-ui.js","./food-quality.js","./journal-data.js","./full-backup.js","./kalori-ui.css","./kalori-nav.js","./apple-touch-icon.png","./icon-192.png","./icon-512.png","./manifest.webmanifest"];
 function trustedShellMime(url,response){
   // A 200 login/error document can be served at the exact same URL as a JS,
   // CSS, JSON, manifest or image asset. Neither a matching URL nor HTTP 200 proves its type.
   // Never commit such an HTML body as offline executable app code/data.
+  // A same-URL text/html response can still be user-specific. Respect the
+  // origin's explicit private/no-store instruction; a shared offline shell
+  // must never persist that body in CacheStorage.
+  const policy=response?.headers?.get?.("cache-control")||"";
+  if(/(?:^|,)\s*(?:private|no-store)(?=[,;=\s]|$)/i.test(policy))return false;
   const mime=response?.headers?.get?.("content-type")?.split(";",1)[0].trim().toLowerCase()||"";
   const file=url.pathname.toLowerCase();
   if(file.endsWith(".js"))return /^(?:text|application)\/(?:javascript|ecmascript|x-javascript)$/.test(mime);

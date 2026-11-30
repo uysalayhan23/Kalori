@@ -880,6 +880,48 @@ assert.equal(recoveryCleanupMap.get(journal.KEY),postCleanupMeal,
   'new meal written during recovery cleanup must survive untouched');
 assert.equal(recoveryCleanupMap.get(backup.TRANSACTION_KEY),undefined,
   'the finished original marker must not be recreated over a newer writer');
+// Web Storage adapters may persist the marker removal and THEN throw. The
+// six-section rollback is already complete and its own marker truly absent;
+// treating that as a pending failure invites another restore of the same old
+// backup over new meals instead of reporting the verified recovery success.
+const recoveryDeletedThenThrewMap=new Map(crashed.map);
+let recoveryDeleteNotified=false;
+const recoveryDeletedThenThrew={
+  getItem:key=>recoveryDeletedThenThrewMap.get(key)??null,
+  setItem:(key,value)=>recoveryDeletedThenThrewMap.set(key,String(value)),
+  removeItem(key){
+    recoveryDeletedThenThrewMap.delete(key);
+    if(key===backup.TRANSACTION_KEY&&!recoveryDeleteNotified){
+      recoveryDeleteNotified=true;
+      throw Error('storage reported error after deleting the recovered marker');
+    }
+  }
+};
+assert.equal(backup.recoverPending(recoveryDeletedThenThrew),true,
+  'verified six-section recovery with a deleted own marker must not falsely report pending failure');
+assert.equal(recoveryDeleteNotified,true,'marker removal must actually throw after deleting its key');
+assert.deepEqual(keys().map(key=>recoveryDeletedThenThrewMap.get(key)??null),crashBefore,
+  'all original six-section bytes must be restored before accepting recovery success');
+assert.equal(recoveryDeletedThenThrewMap.has(backup.TRANSACTION_KEY),false,
+  'success requires independent readback that the pending marker is absent');
+const recoveryChangedThenThrewMap=new Map(crashed.map);
+const recoveryChangedThenThrew={
+  getItem:key=>recoveryChangedThenThrewMap.get(key)??null,
+  setItem:(key,value)=>recoveryChangedThenThrewMap.set(key,String(value)),
+  removeItem(key){
+    recoveryChangedThenThrewMap.delete(key);
+    if(key===backup.TRANSACTION_KEY){
+      recoveryChangedThenThrewMap.set(journal.KEY,postCleanupMeal);
+      throw Error('marker removed as another tab saved a new meal');
+    }
+  }
+};
+assert.throws(()=>backup.recoverPending(recoveryChangedThenThrew),/changed|newer|concurrent/i,
+  'post-delete throw must not hide a truly newer competing meal behind false recovery success');
+assert.equal(recoveryChangedThenThrewMap.get(journal.KEY),postCleanupMeal,
+  'competing meal during marker cleanup survives with exact bytes');
+assert.equal(recoveryChangedThenThrewMap.has(backup.TRANSACTION_KEY),false,
+  'a deleted old marker is not recreated over the second tab');
 crashed.fail(null);
 assert.equal(backup.recoverPending(crashed),true);
 assert.deepEqual(bytes(crashed),crashBefore);

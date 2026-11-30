@@ -33,11 +33,17 @@ assert.match(java,/browser\.clearHistory\(\)/,'migration must not leave legacy p
 // independently reimplementing the legacy capture logic in this test.
 const capture=java.match(/private void readLegacyStorage\(WebView browser\)\{[\s\S]*?String script=([\s\S]*?);\s*browser\.evaluateJavascript\(script,result->/);
 assert.ok(capture,'legacy capture script must be present');
-assert.match(java,/capturedPage!=legacyPageIndex \|\| !expectedUrl\.equals\(browser\.getUrl\(\)\)/,
+const captureJava=java.slice(java.indexOf('private void readLegacyStorage'),java.indexOf('private void restoreLegacyStorage'));
+const restoreJava=java.slice(java.indexOf('private void restoreLegacyStorage'),java.indexOf('@Override public void onCreate'));
+assert.match(captureJava,/final String currentUrl;\s*try\{currentUrl=browser\.getUrl\(\);\}\s*catch\(RuntimeException error\)\{\s*legacyCaptureBusy=false;[\s\S]*?return;\s*\}/,
+  'a detached renderer in the delayed legacy capture callback must release its retry guard and abort');
+assert.match(captureJava,/if\(capturedPage!=legacyPageIndex \|\| !expectedUrl\.equals\(currentUrl\)\)/,
   'delayed legacy capture must abort if the WebView navigated before the callback');
-assert.match(java,/final String restoreUrl=browser\.getUrl\(\)/,
+assert.match(restoreJava,/final String restoreUrl;\s*try\{restoreUrl=browser\.getUrl\(\);\}\s*catch\(RuntimeException error\)\{[\s\S]*?return;\s*\}/,
   'Android restoration must pin its starting HTTPS page before the asynchronous callback');
-assert.match(java,/if\(!restoreUrl\.equals\(browser\.getUrl\(\)\)\)/,
+assert.match(restoreJava,/browser\.evaluateJavascript\(script,result->\{\s*if\(browser!=view\)return;\s*migrationInProgress=false;[\s\S]*?final String currentUrl;\s*try\{currentUrl=browser\.getUrl\(\);\}\s*catch\(RuntimeException error\)\{[\s\S]*?return;\s*\}/,
+  'a detached renderer after HTTPS restore must release the retry guard and abort without completion');
+assert.match(restoreJava,/if\(!restoreUrl\.equals\(currentUrl\)\)/,
   'delayed successful restore may not mark legacy migration complete after back/navigation');
 const parts=[...capture[1].matchAll(/"((?:\\.|[^"\\])*)"/g)];
 assert.ok(parts.length>=2,'legacy capture script must include complete expression');
@@ -54,7 +60,6 @@ const partialCapture=runCapture({getItem:key=>{if(key==='kalori_journal_v1')retu
 assert.equal(partialCapture.__kaloriMigrationError,true,
   'even a partially readable origin must not be declared fully migrated');
 assert.equal(partialCapture.kalori_journal_v1,undefined,'partial snapshots must not masquerade as complete');
-const captureJava=java.slice(java.indexOf('private void readLegacyStorage'),java.indexOf('private void restoreLegacyStorage'));
 assert.match(captureJava,/Boolean\.TRUE\.equals\(legacy\.opt\("__kaloriMigrationError"\)\)/,
   'Java must treat failed legacy reads as errors');
 assert.doesNotMatch(captureJava,/payload="\{\}";/,

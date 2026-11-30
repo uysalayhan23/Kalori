@@ -28,6 +28,33 @@ def read_catalog(path):
     return json.loads(path.read_text(encoding="utf-8").split(PREFIX,1)[1].strip().removesuffix(";"))
 
 class ImportIntegrationTests(unittest.TestCase):
+    def test_off_reported_macronutrient_mass_cannot_exceed_reporting_basis(self):
+        """Three independently bounded grams can still contradict 100 g basis.
+
+        The importer currently accepts 75g protein + 35g fat + 20g carbs in
+        a reported 100g portion, promoting physically contradictory label
+        evidence as sourced nutrition. Do not guess a corrected macro.
+        """
+        row={"code":"8691234567890","product_name_tr":"Sentetik kaynak testi",
+             "countries_tags":"en:turkey","energy-kcal_100g":"600",
+             "proteins_100g":"75","fat_100g":"35","carbohydrates_100g":"20"}
+        self.assertIsNone(row_to_product(row),
+            "Contradictory reported macro mass must fail closed, not publish fabricated per-100g nutrition")
+
+    def test_historical_off_excess_macro_mass_cannot_be_republished(self):
+        """Damaged historic source mass is preserved for manual review."""
+        with tempfile.TemporaryDirectory() as tmp:
+            target=Path(tmp)/"packaged-foods.js"
+            old=historic_product("96385074","Korunmuş sentetik besin",600)
+            old.update(protein=75,fat=35,carbs=20)
+            existing_catalog(target,[old]);before=target.read_bytes()
+            proc=subprocess.run([sys.executable,str(IMPORT),"--input",str(FIXTURE),
+                                 "--output",str(target)],capture_output=True,text=True)
+            self.assertNotEqual(proc.returncode,0,
+                "A contradictory historical nutrition label must not be ratified as an OFF source fact")
+            self.assertEqual(target.read_bytes(),before,
+                "Failed source validation must leave historical catalog bytes intact")
+
     def test_off_visible_source_labels_reject_direction_overrides_and_controls(self):
         """A hidden bidi override can visually forge a market or label claim.
 
