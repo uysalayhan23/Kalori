@@ -10,9 +10,14 @@ const backup=require('../full-backup.js');
 assert.match(java,/Intent\.ACTION_CREATE_DOCUMENT/);
 assert.match(java,/Intent\.ACTION_OPEN_DOCUMENT/);
 assert.match(java,/BACKUP_SAVE_REQUEST=302/);
-assert.match(java,/resultCode==RESULT_OK && data!=null && data\.getData\(\)!=null && json!=null/);
+assert.match(java,/Uri selected=resultCode==RESULT_OK\?readSafResultUri\(data\):null;/,
+  'SAF result URI must be read once through the guarded provider boundary');
+assert.match(java,/if\(selected!=null && json!=null\)/,
+  'only a validated SAF URI and live pending JSON may enter native export');
+assert.match(java,/private Uri readSafResultUri\(Intent data\)/,
+  'malformed external picker results must be caught without crashing Android');
 assert.match(java,/pendingBackup=null;/);
-assert.match(java,/openOutputStream\(data\.getData\(\),"wt"\)/,
+assert.match(java,/openOutputStream\(selected,"wt"\)/,
   'SAF export must request truncation so a shorter JSON cannot retain an old file suffix');
 assert.match(java,/if\(stream==null\)throw new IOException/);
 assert.match(java,/Yedek kaydedilemedi/);

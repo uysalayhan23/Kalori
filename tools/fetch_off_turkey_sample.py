@@ -11,10 +11,17 @@ API="https://world.openfoodfacts.org/api/v2/search"
 FIELDS="code,product_name_tr,product_name,brands,stores,countries_tags,nutriments,quantity,last_modified_t"
 def from_api(item):
     n=item.get("nutriments") or {}
+    stores=item.get("stores") or ""
+    # The shared TSV mapper keeps only 200 characters of reportedStores.
+    # Cutting halfway through a segment like 'BİMx' could manufacture a
+    # complete 'BİM' match even though the source never reported that shop.
+    # Reject unrepresentable raw provenance rather than assigning a market.
+    if isinstance(stores,str) and len(stores.strip())>200:
+        raise ValueError("OFF stores source exceeds lossless 200-character limit")
     return {"code":item.get("code") or "",
       "product_name_tr":item.get("product_name_tr") or "",
       "product_name":item.get("product_name") or "",
-      "brands":item.get("brands") or "", "stores":item.get("stores") or "",
+      "brands":item.get("brands") or "", "stores":stores,
       "countries_tags":",".join(item.get("countries_tags") or []),
       "energy-kcal_100g":n.get("energy-kcal_100g"),
       "proteins_100g":n.get("proteins_100g"), "fat_100g":n.get("fat_100g"),

@@ -39,12 +39,18 @@
     if(!valid(value))throw Error('Journal invalid');
     if(storage.getItem('kalori_restore_pending_v1')!=null)throw Error('Combined restore pending; open the home screen to recover before writing');
     const expected=JSON.stringify(value);
-    storage.setItem(KEY,expected);
+    let writeFailed=false,writeError;
+    try{storage.setItem(KEY,expected)}catch(error){writeFailed=true;writeError=error}
     // Web Storage has no atomic compare-and-swap: another tab (or a restore)
     // can replace the snapshot before this call returns. Report uncertainty
-    // without undoing a newer writer's private journal data.
-    if(storage.getItem('kalori_restore_pending_v1')!=null||storage.getItem(KEY)!==expected)
+    // without undoing a newer writer's private journal data. A provider can
+    // commit exact bytes before throwing; recheck once even in that case so
+    // callers don't accidentally retry and duplicate saved meal/water events.
+    if(storage.getItem('kalori_restore_pending_v1')!=null||storage.getItem(KEY)!==expected||
+       storage.getItem('kalori_restore_pending_v1')!=null){
+      if(writeFailed)throw writeError;
       throw Error('STALE_ACTION');
+    }
     return value;
   }
   function add(data,entry){return {...data,entries:[...data.entries,entry]}}

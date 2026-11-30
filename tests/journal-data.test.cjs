@@ -27,6 +27,35 @@ const refusal=storage(JSON.stringify({entries:[],water:{}}),true);
 const previous=refusal.snapshot();
 assert.throws(()=>journal.write(refusal,journal.add({entries:[],water:{}},entry)),/quota/);
 assert.equal(refusal.snapshot(),previous);
+// A WebStorage implementation can durably set bytes and still throw. Without
+// an exact readback, UI callers may ask users to retry an already saved meal,
+// adding duplicate meals or water events. The common writer owns this guard.
+const savedAfterThrow={entries:[entry],water:{},waterServings:{[day]:[250]}};
+let committedRaw=null;
+const committedThenThrow={
+ getItem:key=>key===journal.KEY?committedRaw:null,
+ setItem(key,value){assert.equal(key,journal.KEY);committedRaw=value;throw Error('provider reported failure after commit')}
+};
+assert.doesNotThrow(()=>journal.write(committedThenThrow,savedAfterThrow),
+ 'exact persisted journal bytes without restore marker must be recognized after write-then-throw');
+assert.deepEqual(journal.read(committedThenThrow),savedAfterThrow,'committed meal and ml serving are readable exactly once');
+const externalAfterThrow=JSON.stringify({entries:[{...entry,id:'external-after-throw'}],water:{}});
+let replacedAfterThrow=null;
+const replacedThenThrow={
+ getItem:key=>key===journal.KEY?replacedAfterThrow:null,
+ setItem(key,value){replacedAfterThrow=value;replacedAfterThrow=externalAfterThrow;throw Error('provider write failed')}
+};
+assert.throws(()=>journal.write(replacedThenThrow,savedAfterThrow),/failed|STALE_ACTION/i,
+ 'another tab replacing the just-written bytes must not be acknowledged after an exception');
+assert.equal(replacedAfterThrow,externalAfterThrow,'the shared writer must not roll back a competing journal');
+let markerAfterThrow=null,markedRaw=null;
+const markedThenThrow={
+ getItem:key=>key==='kalori_restore_pending_v1'?markerAfterThrow:key===journal.KEY?markedRaw:null,
+ setItem(key,value){markedRaw=value;markerAfterThrow='other-restore';throw Error('provider write failed')}
+};
+assert.throws(()=>journal.write(markedThenThrow,savedAfterThrow),/failed|STALE_ACTION/i,
+ 'v3 restore marker acquired during a write-then-throw must keep the result uncertain');
+assert.equal(markerAfterThrow,'other-restore','shared writer must never clear someone else\'s recovery marker');
 // A tab or restore can race the synchronous storage call. The shared writer
 // must never report success for a journal snapshot it no longer owns.
 const otherEntry={...entry,id:'other-tab',food:'Başka sekmede kaydedilen öğün'};

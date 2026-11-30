@@ -8,6 +8,27 @@ from fetch_off_turkey_sample import from_api,main
 from import_openfoodfacts import row_to_product
 
 class APISampleTests(unittest.TestCase):
+    def test_overlong_stores_must_not_create_market_from_cut_off_token(self):
+        """Truncating 'BİMx' at byte/character 200 can fabricate a BİM report."""
+        barcode="8691234567890"
+        # Exactly the first 200 characters end in BİM, but the source field
+        # contains the different *complete* segment BİMx, not a BİM store.
+        forged="x"*196+",BİMx"
+        self.assertEqual(forged[:200][-3:],"BİM")
+        row={"code":barcode,"product_name_tr":"Sentetik ürün fixture",
+             "stores":forged,"countries_tags":["en:turkey"],
+             "nutriments":{"energy-kcal_100g":180}}
+        with tempfile.TemporaryDirectory() as directory:
+            output=Path(directory)/"packaged-foods.js"
+            old="globalThis.KaloriPackagedFoods=[];\n"
+            output.write_text(old,encoding="utf-8")
+            body=io.BytesIO(json.dumps({"products":[row]},ensure_ascii=False).encode("utf-8"))
+            with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",return_value=body),\
+                 mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(output)]):
+                with self.assertRaises(SystemExit) as failure:main()
+            self.assertEqual(failure.exception.code,5)
+            self.assertEqual(output.read_text(encoding="utf-8"),old)
+
     def test_redirected_api_response_cannot_forge_off_source_provenance(self):
         """A redirected third-party JSON body is not verified Open Food Facts data."""
         row={"code":"8691234567890","product_name_tr":"Sahte kaynak fixture",

@@ -268,6 +268,33 @@ for(const [query,id] of [
   ['corn dog','usda-2707044'],['rice cake','usda-2708162'],['fish eel','usda-2706247']
 ])assert.equal(api.search(official,query,1)[0]?.id,id,
   'explicit English source search must not disappear due to generic Turkish mapping: '+query);
+// Source catalogue includes unqualified chicken, unspecified raw pepper and
+// raw cauliflower. A bare Turkish lookup currently produces chicken feet,
+// a branded fiber soy drink, or no match instead of those original records.
+for(const [query,id,name,kcal] of [
+  ['tavuk','usda-2705929','Chicken, NS as to part and cooking method, NS as to skin eaten',164],
+  ['biber','usda-2709799','Peppers, raw, NFS',27],
+  ['karnabahar','usda-2709777','Cauliflower, raw',25]
+]){
+  const result=api.search(official,query,1)[0];
+  assert.equal(result?.id,id,`bare ${query} must prefer its source ingredient over unrelated foods`);
+  assert.equal(result.name,name,`original USDA name for ${query}`);
+  assert.equal(result.kcal,kcal,`original USDA energy for ${query}`);
+  assert.match(result.source,/^USDA FNDDS /);
+  assert.ok(result.portions.some(p=>Number.isFinite(p.grams)&&p.grams>0),`original gram measures for ${query}`);
+  assert.ok(api.displayLabel(result).includes(name),`preserve original English title for ${query}`);
+}
+// Turkish mantı is not automatically equivalent to USDA generic dumplings.
+// Its old approximate Turkish recipe remains searchable as an estimate.
+assert.deepEqual(api.search(official,'mantı',3),[],
+  'the word mantı must not fuzzily turn into an unrelated branded beverage');
+require('../food-catalog.js');
+assert.equal(api.search([...globalThis.KaloriFoodCatalog.foods,...official],'mantı',1)[0]?.name,'Mantı, yoğurtlu',
+  'old Turkish approximate recipe remains accessible without USDA misattribution');
+for(const [query,id] of [
+  ['chicken feet','usda-2706085'],['peppers hot raw','usda-2709798']
+])assert.equal(api.search(official,query,1)[0]?.id,id,
+  'explicit source-name search must still find its exact original record: '+query);
 // These staple Turkish ingredient queries currently place grape juice,
 // onion dip and cheese dip above the actual whole food. The source foods
 // already exist with distinct FNDDS identities, energy and gram measures.

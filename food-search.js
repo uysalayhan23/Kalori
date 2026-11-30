@@ -52,6 +52,9 @@
     'Corn, raw':'Çiğ mısır',
     'Rice, cooked, NFS':'Pişmiş pirinç (tarif belirtilmemiş)',
     'Fish, NFS':'Balık (türü belirtilmemiş)',
+    'Chicken, NS as to part and cooking method, NS as to skin eaten':'Tavuk (parça, pişirme ve deri bilgisi belirtilmemiş)',
+    'Peppers, raw, NFS':'Çiğ biber (türü belirtilmemiş)',
+    'Cauliflower, raw':'Çiğ karnabahar',
     Hazelnuts:'Fındık',
     'Olives, NFS':'Zeytin (türü belirtilmemiş)',
     'Tomatoes, raw':'Çiğ domates',
@@ -130,6 +133,10 @@
     // cooked/raw qualifiers remain visible; never relabel as an unknown raw
     // or cooked alternative, and keep explicit prepared-product searches.
     misir:'corn raw',pirinc:'rice cooked nfs',balik:'fish nfs',
+    // These are specific pre-existing FNDDS records, not inferred cooked
+    // portions or a claim that all Turkish chicken/pepper dishes are alike.
+    tavuk:'chicken ns as to part and cooking method ns as to skin eaten',
+    biber:'peppers raw nfs',karnabahar:'cauliflower raw',
     'misir yagi':'corn oil',
     // Simple Turkish fruit/fish names must not resolve to strawberry-flavored
     // milk or a salmon salad merely because the translated single token is
@@ -163,7 +170,7 @@
   // Turkish dishes that happen to be one typo away from unrelated English food
   // names (pide -> pie, kısır -> mısır -> corn) must not be relabeled as those
   // foods when a genuine USDA recipe is missing. Exact/source matches still work.
-  const unsourcedTurkishDishes=new Set(['pide','kisir']);
+  const unsourcedTurkishDishes=new Set(['pide','kisir','manti']);
   // Food searches often include a serving amount. Amounts are not food names,
   // and must never silently turn into gram estimates during meal entry.
   function foodQuery(value){

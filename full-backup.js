@@ -208,6 +208,16 @@
     // a caller must never treat it as completed.
     if(storage.getItem(TRANSACTION_KEY)!==null)
       throw Error('Pending restore marker cleanup did not persist; recovery remains pending');
+    // A newer tab can write while the marker is being removed, after the
+    // pre-cleanup snapshot was checked. Do not claim that all sections were
+    // recovered if they now differ; without our marker, never risk a rollback
+    // that might erase the other tab's newer personal records.
+    for(const name of marker.keys){
+      if(storage.getItem(KEYS[name])!==marker.before[name])
+        throw Error('Pending restore changed during recovery completion; newer records protected');
+    }
+    if(storage.getItem(TRANSACTION_KEY)!==null)
+      throw Error('Concurrent restore started during recovery completion');
     return true;
   }
   function capture(storage){

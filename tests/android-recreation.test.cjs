@@ -5,7 +5,10 @@ const java=fs.readFileSync(path.join(__dirname,'../android/app/src/main/java/com
 assert.match(java,/void onSaveInstanceState\(Bundle outState\)/);
 assert.match(java,/view\.saveState\(webState\)/);
 assert.doesNotMatch(java,/outState\.putString\([^\n]*pendingBackup/);
-assert.match(java,/if\(resultCode==RESULT_OK && data!=null && data\.getData\(\)!=null && json==null\)/);
+assert.match(java,/Uri selected=resultCode==RESULT_OK\?readSafResultUri\(data\):null;/,
+ 'recreated Activity must read an external SAF result through the guarded URI reader');
+assert.match(java,/if\(selected!=null && json==null\)/,
+ 'a recovered Activity with no pending backup must explain why the chosen document is not written');
 assert.match(java,/Uygulama yeniden açıldığı için yedekleme tamamlanamadı/);
 assert.match(java,/else if\(resultCode==RESULT_OK\)\{\s*Toast\.makeText\(this,"Dosya seçimi/);
 assert.match(java,/private void finishFileChooser\(Uri\[\] result\)/);

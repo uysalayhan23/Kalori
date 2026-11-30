@@ -8,12 +8,12 @@ function screen(kind,options={}){
   const values=new Map(),nodes=new Map(),printed=[],browserPrinted=[],frames=[];
   const storage={getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
   function element(tag){
-    return {tag,children:[],listeners:{},style:{},hidden:false,value:'',textContent:'',className:'',
+    return {tag,children:[],listeners:{},attributes:{},style:{},hidden:false,value:'',textContent:'',className:'',
       addEventListener(event,fn){this.listeners[event]=fn;},
       dispatch(event,extra={}){assert.ok(this.listeners[event],tag+' missing '+event);this.listeners[event]({preventDefault(){},...extra});},
       replaceChildren(...children){this.children=children;},
       append(...children){this.children.push(...children);},appendChild(child){this.children.push(child);},
-      setAttribute(){},scrollIntoView(){},focus(){},remove(){this.removed=true;},
+      setAttribute(name,value){this.attributes[name]=value;},scrollIntoView(){},focus(){},remove(){this.removed=true;},
       contentWindow:{focus(){},print(){browserPrinted.push(tag);}},
       reset(){for(const node of nodes.values())if(node!==this&&node.value!==undefined)node.value='';}
     };
@@ -279,5 +279,60 @@ function screen(kind,options={}){
   assert.match(s.get('status').textContent,/yazdır|PDF|açılam|tekrar|kontrol/i,
     'a failed Android PDF handoff needs explicit retry feedback');
   assert.equal(api.read(s.storage,'bp').records.length,1,'failed printing cannot change a personal health record');
+}
+{
+  // A v3 restore can start inside the final localStorage.setItem. The health
+  // API intentionally rejects the ambiguous save/delete without overwriting
+  // the restore marker, but an old UI message claims "Kayıt korunuyor" even
+  // when the write was already applied before the marker appeared.
+  const s=screen('bp');
+  s.get('day').value='2026-11-29';s.get('time').value='17:00';
+  s.get('sys').value='124';s.get('dia').value='84';s.submit();
+  const originalSet=s.storage.setItem.bind(s.storage);
+  s.storage.setItem=(key,value)=>{
+    originalSet(key,value);
+    if(key===api.KEYS.bp)originalSet('kalori_restore_pending_v1','{"phase":"restoring"}');
+  };
+  s.get('records').children[0].children[1].children[1].dispatch('click');
+  assert.equal(api.read(s.storage,'bp').records.length,0,
+    'fixture proves delete can be applied even though the health API throws pending-restore');
+  assert.ok(s.storage.getItem('kalori_restore_pending_v1'));
+  assert.match(s.get('status').textContent,/belirsiz|kurtarma|geri yükleme/i,
+    'ambiguous delete must prompt restore recovery before claiming record safety');
+  assert.doesNotMatch(s.get('status').textContent,/kayıt korunuyor/i,
+    'a post-write restore collision cannot safely claim the deleted record survived');
+}
+{
+  const s=screen('period');
+  const originalSet=s.storage.setItem.bind(s.storage);
+  s.storage.setItem=(key,value)=>{
+    originalSet(key,value);
+    if(key===api.KEYS.period)originalSet('kalori_restore_pending_v1','{"phase":"restoring"}');
+  };
+  s.get('start').value='2026-11-23';s.get('end').value='2026-11-27';s.submit();
+  assert.equal(api.read(s.storage,'period').records.length,1,'post-write restore fixture stores the in-flight period');
+  assert.ok(s.storage.getItem('kalori_restore_pending_v1'));
+  assert.match(s.get('status').textContent,/belirsiz|kurtarma|geri yükleme/i,
+    'ambiguous save must explain recovery, not just generic device storage failure');
+}
+{
+  // Repeated identical screen-reader labels leave the user unable to tell
+  // which sensitive measurement/cycle is about to be edited or deleted.
+  const s=screen('bp');
+  for(const [time,sys] of [['08:00',120],['09:00',135]]){
+    s.get('day').value='2026-11-29';s.get('time').value=time;
+    s.get('sys').value=String(sys);s.get('dia').value='80';s.submit();
+  }
+  const buttons=s.get('records').children.map(item=>item.children[1].children);
+  for(const [edit,del] of buttons){
+    assert.match(edit.attributes['aria-label']||'',/tansiyon|ölçüm/i,'edit button must identify the BP row');
+    assert.match(del.attributes['aria-label']||'',/sil/i,'delete button must identify the BP row');
+  }
+  assert.notEqual(buttons[0][1].attributes['aria-label'],buttons[1][1].attributes['aria-label'],
+    'two different BP rows need distinguishable delete labels');
+  const p=screen('period');
+  p.get('start').value='2026-11-20';p.get('end').value='2026-11-24';p.submit();
+  assert.match(p.get('records').children[0].children[1].children[1].attributes['aria-label']||'',/adet.*sil/i,
+    'period history delete button must identify the cycle');
 }
 console.log('PASS: simulated health UI saves, stale edits, period overlaps and range filters, deletes and Android PDF bridge.');

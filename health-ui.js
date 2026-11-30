@@ -18,6 +18,11 @@
   let data={records:[]},editing='',editBaseline,blocked=false,page=0;
   const perPage=6;
   const feedback=(message,error=false)=>{status.textContent=message;status.className=error?'kh-error':'kh-success';};
+  const restorePending=()=>{
+    try{return localStorage.getItem('kalori_restore_pending_v1')!==null;}
+    catch(error){return false;}
+  };
+  const uncertainRestoreWrite=()=>feedback('Yedek geri yüklemesi sırasında kayıt işleminin sonucu belirsiz. Ana ekranı açıp kurtarmayı tamamla, sonra kayıtlarını kontrol et. Aynı işlemi hemen tekrarlama.',true);
   function reload(){
     try{data=api.read(localStorage,kind);blocked=false;feedback('');}
     catch(error){blocked=true;feedback('Kayıtlar açılamadı. Var olan veriler korunuyor; cihaz depolamasını kontrol et.',true);}
@@ -30,9 +35,10 @@
     $('save').textContent=isBP?'Ölçümü kaydet':'Günleri kaydet';
     $('cancel').hidden=true;
   }
-  function button(label,kindName,onClick){
+  function button(label,kindName,onClick,accessibleLabel){
     const el=document.createElement('button');
     el.type='button';el.textContent=label;el.className=kindName;
+    if(accessibleLabel)el.setAttribute('aria-label',accessibleLabel);
     el.addEventListener('click',onClick);
     return el;
   }
@@ -49,9 +55,10 @@
     if(!confirm('Bu kaydı silmek istediğine emin misin?'))return;
     try{data=api.removeRow(localStorage,kind,row.id,row);if(editing===row.id)reset();render();feedback('Kayıt silindi.');}
     catch(error){
-      if(error.code==='STALE_EDIT'){
+      if(restorePending())uncertainRestoreWrite();
+      else if(error.code==='STALE_EDIT'){
         reload();feedback('Bu kayıt başka bir sekmede değiştirildi veya silindi. Liste güncellendi; silmek istersen yeniden seç.',true);
-      }else feedback('Silme işlemi tamamlanamadı. Kayıt korunuyor.',true);
+      }else feedback('Silme işleminin sonucu doğrulanamadı. Kayıtlarını yeniden açıp kontrol et.',true);
     }
   }
   function render(){
@@ -88,7 +95,10 @@
       info.append(heading,main);
       if(row.note){const note=document.createElement('small');note.textContent=row.note;info.appendChild(note);}
       const actions=document.createElement('div');actions.className='kh-record-actions';
-      actions.append(button('Düzenle','secondary',()=>edit(row)),button('Sil','danger',()=>remove(row)));
+      const rowLabel=isBP?'Tansiyon '+row.day+' '+row.time+' '+row.sys+'/'+row.dia+' mmHg':
+        'Adet '+row.start+(row.end?' - '+row.end:' (bitiş kaydedilmedi)');
+      actions.append(button('Düzenle','secondary',()=>edit(row),rowLabel+' kaydını düzenle'),
+        button('Sil','danger',()=>remove(row),rowLabel+' kaydını sil'));
       item.append(info,actions);records.appendChild(item);
     }
   }
@@ -106,10 +116,11 @@
     }
     try{data=editing?api.saveRow(localStorage,kind,row,editBaseline):api.createRow(localStorage,kind,row);reset();render();feedback('Kayıt kaydedildi.');}
     catch(error){
-      if(error.code==='PERIOD_OVERLAP')feedback('Seçtiğin günler başka bir adet dönemiyle çakışıyor. Mevcut dönemi düzenleyebilirsin.',true);
+      if(restorePending())uncertainRestoreWrite();
+      else if(error.code==='PERIOD_OVERLAP')feedback('Seçtiğin günler başka bir adet dönemiyle çakışıyor. Mevcut dönemi düzenleyebilirsin.',true);
       else if(error.code==='STALE_EDIT')feedback('Bu kayıt başka bir sekmede değiştirildi veya silindi. Önce düzenlemeyi iptal edip güncel kaydı aç.',true);
       else if(error.code==='DUPLICATE_ID')feedback('Kayıt kimliği zaten kullanılıyor. Önceki kayıtlar korunuyor; tekrar dene.',true);
-      else feedback('Kayıt kaydedilemedi. Cihaz depolamasını kontrol et; önceki veriler korunuyor.',true);
+      else feedback('Kayıt işleminin sonucu doğrulanamadı. Cihaz depolamasını ve mevcut kayıtlarını kontrol et.',true);
     }
   });
   $('cancel').addEventListener('click',()=>{reset();feedback('Düzenleme iptal edildi.');});

@@ -4,6 +4,8 @@
 
 Manuel geliştirme ve saatlik otomasyonun çakışmadan devamı için [geliştirme devri protokolünü](DEVELOPMENT_HANDOFF.md) oku.
 
+**Dokuzuncu test-first geliştirme (30 Kasım):** SAF kötü Intent sonucu, v3 kurtarma işareti kaldırılırken yeni öğün yarışı, ortak journal write-then-throw, sağlık verisi restore sırasında yanlış kayıt korunuyor bildirimi ve ekran okuyucuda tekrar eden belirsiz Düzenle/Sil düğmeleri RED→GREEN onarıldı. Yalın tavuk/biber/karnabahar özgün USDA temel ürünlerine bağlandı, mantının yerel yaklaşık tarif niteliği korundu; OFF API uzun market bildirimi kanıtsız mağaza ilişkisine kesilmiyor. Çevrimdışı `v53` fallback başka uygulamanın aynı URL'li yanıtını kullanmıyor. V3 altı bölüm, eski ml bilinmeyen bardaklar ve kaynak dosyaları değiştirilmedi. Fiziksel Android SAF/PDF/TalkBack/güç kesintisi kabulü açık; ayrıntı [yeni sohbet devrinde](NEW_CHAT_HANDOFF.md).
+
 **30 Kasım yeni test-first devri:** Android PDF'de yerel `content://`/`file://` alt kaynaklarını yükleme izni kapalı, tansiyon/adet raporu hazırlığı sırasında kayıt/restore yarışları veya yazdırma köprüsü hataları güvenle bildiriliyor. V3 restore işareti kaldırıldıktan sonra başka sekme işlemi yeniden denetleniyor. Eski Android altı-köken su aktarımında farklı ölçülmüş ml dizileri silinmek yerine katı göçü durduruyor. USDA'nın mevcut `Corn, raw`, `Rice, cooked, NFS`, `Fish, NFS` kayıtları yalın Türkçe sorgulardan bulunuyor; OFF TSV tekrar eden kaynak sütun başlıklarını reddediyor. Hiçbir eski kaynak, porsiyon, 85 OFF veya v3 bölüm anlamı değiştirilmedi. Ayrıntı ve gerçek cihaz açık kapıları [yeni sohbet devrinde](NEW_CHAT_HANDOFF.md).
 
 ## Ürün odağı

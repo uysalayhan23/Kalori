@@ -70,6 +70,18 @@ public class MainActivity extends Activity {
             Toast.makeText(this,"Dosya seçimi tamamlanamadı. Lütfen yeniden deneyin.",Toast.LENGTH_LONG).show();
         }
     }
+    private Uri readSafResultUri(Intent data){
+        if(data==null)return null;
+        try{return data.getData();}
+        catch(RuntimeException error){
+            // SAF providers are external Activities. A malformed result must
+            // not crash our Activity or leave the WebView input callback
+            // waiting forever for a document that cannot be read.
+            android.util.Log.e("Kalori","Document picker result URI unreadable",error);
+            Toast.makeText(this,"Belge konumu okunamadı. Lütfen yeniden deneyin.",Toast.LENGTH_LONG).show();
+            return null;
+        }
+    }
     private boolean commitMigrationFlag(String key){
         try{
             if(migrationPrefs.edit().putBoolean(key,true).commit())return true;
@@ -438,21 +450,22 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode,resultCode,data);
         if(requestCode==BACKUP_SAVE_REQUEST){
             String json=pendingBackup;pendingBackup=null;
-            if(resultCode==RESULT_OK && data!=null && data.getData()!=null && json==null){
+            Uri selected=resultCode==RESULT_OK?readSafResultUri(data):null;
+            if(selected!=null && json==null){
                 Toast.makeText(this,"Uygulama yeniden açıldığı için yedekleme tamamlanamadı. Lütfen yeniden deneyin.",Toast.LENGTH_LONG).show();
             }
-            if(resultCode==RESULT_OK && data!=null && data.getData()!=null && json!=null){
+            if(selected!=null && json!=null){
                 // ACTION_CREATE_DOCUMENT must return a SAF content URI. A
                 // malformed/hostile document handler must not redirect the
                 // private health and nutrition export to an arbitrary scheme.
-                if(!"content".equalsIgnoreCase(data.getData().getScheme())){
+                if(!"content".equalsIgnoreCase(selected.getScheme())){
                     Toast.makeText(this,"Güvenli belge konumu seçilemedi. Lütfen yeniden deneyin.",Toast.LENGTH_LONG).show();
                     return;
                 }
                 boolean saved=false;
                 // SAF providers may leave stale trailing bytes in mode "w".
                 // Explicit truncation keeps a shorter replacement JSON valid.
-                try(OutputStream stream=getContentResolver().openOutputStream(data.getData(),"wt")){
+                try(OutputStream stream=getContentResolver().openOutputStream(selected,"wt")){
                     if(stream==null)throw new IOException("No output stream");
                     stream.write(json.getBytes(StandardCharsets.UTF_8));
                 }
@@ -464,7 +477,7 @@ public class MainActivity extends Activity {
         }
         if(requestCode!=FILE_PICKER_REQUEST)return;
         if(uploadCallback!=null){
-            Uri uri=resultCode==RESULT_OK&&data!=null?data.getData():null;
+            Uri uri=resultCode==RESULT_OK?readSafResultUri(data):null;
             // Only SAF content URI grants belong in the WebView upload input.
             // Never pass file:// or remote scheme results from another app.
             if(uri!=null && !"content".equalsIgnoreCase(uri.getScheme())){

@@ -186,6 +186,13 @@ public final class ActivityBehaviorHarness {
       @Override public String getScheme(){return scheme;}
     };}};
  }
+ static Intent unreadableDocument(){
+   // A corrupt/untrusted document-provider result can throw while the
+   // Activity parses its URI. The old records and picker callback survive.
+   return new Intent("document"){@Override public Uri getData(){
+     throw new IllegalStateException("SAF result URI could not be unmarshalled");
+   }};
+ }
  public static void main(String[] args)throws Exception{
    CheckActivity a=new CheckActivity();
    // Android SharedPreferences.getBoolean throws ClassCastException when an
@@ -415,6 +422,16 @@ public final class ActivityBehaviorHarness {
      check(Toast.messages.get(Toast.messages.size()-1).toLowerCase(java.util.Locale.ROOT).contains("güvenli"),
        "invalid SAF import URI should explain to select a safe document");
    }
+   final int[] unreadableImportResponses={0};
+   set(a,"uploadCallback",(ValueCallback<Uri[]>)value->{
+     unreadableImportResponses[0]++;
+     check(value==null,"unreadable SAF URI must cancel import without exposing any file");
+   });
+   a.handle(301,-1,unreadableDocument());
+   check(unreadableImportResponses[0]==1 && get(a,"uploadCallback")==null,
+     "unreadable SAF import result must not crash or strand file chooser callback");
+   check(Toast.messages.get(Toast.messages.size()-1).contains("Belge"),
+     "unreadable SAF import should show a Turkish document retry notice");
    final int[] safeImports={0};
    set(a,"uploadCallback",(ValueCallback<Uri[]>)value->{
      safeImports[0]++;check(value!=null&&value.length==1&&"content".equals(value[0].getScheme()),
@@ -439,6 +456,13 @@ public final class ActivityBehaviorHarness {
      check(Toast.messages.get(Toast.messages.size()-1).toLowerCase(java.util.Locale.ROOT).contains("güvenli"),
        "unsafe backup destination must show useful message");
    }
+   set(a,"pendingBackup","{\"entries\":[],\"water\":{}}");
+   int writesBeforeUnreadableResult=a.opened;
+   a.handle(302,-1,unreadableDocument());
+   check(a.opened==writesBeforeUnreadableResult && get(a,"pendingBackup")==null,
+     "unreadable SAF export result must not crash, write to another destination, or retain private JSON");
+   check(Toast.messages.get(Toast.messages.size()-1).contains("Belge"),
+     "unreadable SAF export should explain safe retry in Turkish");
 
    set(a,"pendingBackup","{\"entries\":[],\"water\":{}}");
    a.handle(302,-1,document());

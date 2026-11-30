@@ -584,6 +584,31 @@ assert.equal(postRollbackRaceMap.get(backup.KEYS.plans),latestPlan,
   'last-moment newer menu data must never be reverted');
 assert.ok(postRollbackRaceMap.has(backup.TRANSACTION_KEY),
   'a mixed transaction must keep its recovery marker rather than claiming success');
+// Recovery marker cleanup has the same cross-tab race as normal restore
+// cleanup: another tab may save a new meal just as the old marker disappears.
+// A final snapshot made only BEFORE removeItem misses this concurrent writer
+// and falsely reports that all six sections equal the pre-restore values.
+const recoveryCleanupMap=new Map(crashed.map);
+const postCleanupMeal=JSON.stringify({entries:[{id:'recovery-cleanup-new',day:'2026-11-30',
+  food:'Kurtarma sonrasında yeni öğün',kcal:145}],water:{}});
+let recoveryCleanupInjected=false;
+const recoveryCleanupStore={
+  getItem:key=>recoveryCleanupMap.get(key)??null,
+  setItem:(key,value)=>recoveryCleanupMap.set(key,String(value)),
+  removeItem(key){
+    recoveryCleanupMap.delete(key);
+    if(key===backup.TRANSACTION_KEY&&!recoveryCleanupInjected){
+      recoveryCleanupInjected=true;
+      recoveryCleanupMap.set(journal.KEY,postCleanupMeal);
+    }
+  }
+};
+assert.throws(()=>backup.recoverPending(recoveryCleanupStore),/changed|newer|concurrent/i,
+  'recovery must not claim a fully recovered snapshot if marker cleanup overlaps another tab write');
+assert.equal(recoveryCleanupMap.get(journal.KEY),postCleanupMeal,
+  'new meal written during recovery cleanup must survive untouched');
+assert.equal(recoveryCleanupMap.get(backup.TRANSACTION_KEY),undefined,
+  'the finished original marker must not be recreated over a newer writer');
 crashed.fail(null);
 assert.equal(backup.recoverPending(crashed),true);
 assert.deepEqual(bytes(crashed),crashBefore);
