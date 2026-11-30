@@ -8,6 +8,41 @@ from fetch_off_turkey_sample import from_api,main
 from import_openfoodfacts import row_to_product
 
 class APISampleTests(unittest.TestCase):
+    def test_unrelated_malformed_api_row_does_not_block_a_valid_sourced_row(self):
+        """One corrupt non-GTIN community record must not crash a whole page."""
+        valid={"code":"8691234567890","product_name_tr":"Sentetik fixture",
+               "countries_tags":["en:turkey"],
+               "nutriments":{"energy-kcal_100g":123}}
+        invalid={"code":"not-a-gtin","product_name_tr":"Bozuk kayıt",
+                 "countries_tags":["en:turkey"],"nutriments":"not-an-object"}
+        with tempfile.TemporaryDirectory() as directory:
+            target=Path(directory)/"packaged-foods.js"
+            body=io.BytesIO(json.dumps({"products":[invalid,valid]}).encode("utf-8"))
+            with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",return_value=body),\
+                 mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(target)]):
+                main()
+            prefix="globalThis.KaloriPackagedFoods="
+            result=json.loads(target.read_text(encoding="utf-8").split(prefix,1)[1].strip()[:-1])
+            self.assertEqual([x["barcode"] for x in result],[valid["code"]])
+
+    def test_valid_gtin_with_malformed_api_nutrition_fails_closed(self):
+        """Do not hide an unparseable same-GTIN source row behind a valid peer."""
+        barcode="8691234567890"
+        valid={"code":barcode,"product_name_tr":"Kaynaklı fixture",
+               "countries_tags":["en:turkey"],"nutriments":{"energy-kcal_100g":123}}
+        broken={"code":barcode,"product_name_tr":"Bozuk kaynak bildirimi",
+                "countries_tags":["en:turkey"],"nutriments":"not-an-object"}
+        with tempfile.TemporaryDirectory() as directory:
+            target=Path(directory)/"packaged-foods.js"
+            sentinel="globalThis.KaloriPackagedFoods=[];\n"
+            target.write_text(sentinel,encoding="utf-8")
+            body=io.BytesIO(json.dumps({"products":[valid,broken]}).encode("utf-8"))
+            with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",return_value=body),\
+                 mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(target)]):
+                with self.assertRaises(SystemExit) as failure:main()
+            self.assertEqual(failure.exception.code,5)
+            self.assertEqual(target.read_text(encoding="utf-8"),sentinel)
+
     def test_semantically_invalid_historical_catalog_refuses_api_merge(self):
         """A source-mismatched or fabricated OFF record cannot be republished."""
         barcode="8691234567890"

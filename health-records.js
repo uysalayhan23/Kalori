@@ -3,6 +3,8 @@
   'use strict';
   const KEYS={bp:'kalori_bp_v1',period:'kalori_period_v1'};
   const own=(value,key)=>Object.prototype.hasOwnProperty.call(value,key);
+  const CORE_FIELDS={bp:new Set(['id','day','time','sys','dia','pulse','note']),
+    period:new Set(['id','start','end','flow','note'])};
   function dateOk(value){
     if(typeof value!=='string'||!/^(19|20)\d\d-\d\d-\d\d$/.test(value))return false;
     const [y,m,d]=value.split('-').map(Number),check=new Date(Date.UTC(y,m-1,d));
@@ -70,9 +72,22 @@
     return first.start<=(second.end||second.start)&&second.start<=(first.end||first.start);
   }
   function sameRecord(first,second){
-    if(!first||!second)return false;
+    if(first===second)return true;
+    if(!first||!second||typeof first!=='object'||typeof second!=='object'||
+      Array.isArray(first)!==Array.isArray(second))return false;
     const firstKeys=Object.keys(first).sort(),secondKeys=Object.keys(second).sort();
-    return firstKeys.length===secondKeys.length&&firstKeys.every((key,i)=>key===secondKeys[i]&&first[key]===second[key]);
+    return firstKeys.length===secondKeys.length&&firstKeys.every((key,i)=>key===secondKeys[i]&&
+      (first[key]===second[key]||sameRecord(first[key],second[key])));
+  }
+  function preserveAnnotations(type,original,replacement){
+    // Existing and valid imported entries may carry extra source fields.
+    // Preserve only unknown fields: a missing known field (such as an open
+    // period's end) can be the user's intentional edit and must stay missing.
+    const result={...replacement};
+    for(const key of Object.keys(original)){
+      if(!CORE_FIELDS[type].has(key)&&!own(result,key))result[key]=original[key];
+    }
+    return result;
   }
   function createRow(storage,type,record){
     if(!validRecord(type,record))throw Error('Record invalid');
@@ -83,7 +98,7 @@
       throw recordError('New record ID already exists; records protected','DUPLICATE_ID');
     if(type==='period'&&original.records.some(row=>periodOverlaps(row,record)))
       throw recordError('Period dates overlap another entry','PERIOD_OVERLAP');
-    return write(storage,type,{records:[...original.records,record]},state.raw);
+    return write(storage,type,{...original,records:[...original.records,record]},state.raw);
   }
   function saveRow(storage,type,record,editBaseline){
     if(!validRecord(type,record))throw Error('Record invalid');
@@ -98,7 +113,7 @@
       throw recordError('Period dates overlap another entry','PERIOD_OVERLAP');
     }
     const exists=original.records.some(row=>row.id===record.id);
-    return write(storage,type,{records:exists?original.records.map(row=>row.id===record.id?record:row):[...original.records,record]},state.raw);
+    return write(storage,type,{...original,records:exists?original.records.map(row=>row.id===record.id?preserveAnnotations(type,row,record):row):[...original.records,record]},state.raw);
   }
   function removeRow(storage,type,id,editBaseline){
     const state=loaded(storage,type),original=state.data;
@@ -108,7 +123,7 @@
         throw recordError('Record was updated or deleted elsewhere','STALE_EDIT');
       }
     }
-    return write(storage,type,{records:original.records.filter(row=>row.id!==id)},state.raw);
+    return write(storage,type,{...original,records:original.records.filter(row=>row.id!==id)},state.raw);
   }
   function periodDays(start,end){
     if(!dateOk(start)||!dateOk(end)||end<start)return null;

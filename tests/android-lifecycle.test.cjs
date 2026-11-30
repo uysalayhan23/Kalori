@@ -29,7 +29,7 @@ assert.match(manifest,/android:allowBackup="false"/);
 assert.match(manifest,/android:usesCleartextTraffic="false"/);
 const row={id:'persist-1',day:'2026-10-12',food:'Öğün',kcal:null};
 let raw=null;
-const storage={getItem(){return raw},setItem(k,v){raw=v}};
+const storage={getItem(key){return key===journal.KEY?raw:null},setItem(k,v){raw=v}};
 journal.write(storage,journal.add(journal.read(storage),row));
 const afterRestart=journal.read(storage);
 assert.equal(afterRestart.entries.length,1);

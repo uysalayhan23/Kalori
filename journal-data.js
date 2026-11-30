@@ -38,7 +38,13 @@
   function write(storage,value){
     if(!valid(value))throw Error('Journal invalid');
     if(storage.getItem('kalori_restore_pending_v1')!=null)throw Error('Combined restore pending; open the home screen to recover before writing');
-    storage.setItem(KEY,JSON.stringify(value));
+    const expected=JSON.stringify(value);
+    storage.setItem(KEY,expected);
+    // Web Storage has no atomic compare-and-swap: another tab (or a restore)
+    // can replace the snapshot before this call returns. Report uncertainty
+    // without undoing a newer writer's private journal data.
+    if(storage.getItem('kalori_restore_pending_v1')!=null||storage.getItem(KEY)!==expected)
+      throw Error('STALE_ACTION');
     return value;
   }
   function add(data,entry){return {...data,entries:[...data.entries,entry]}}

@@ -394,6 +394,29 @@ function open(name,query='',extra={}){
   'an existing invalid plan must be retained for recovery, not silently rewritten');
  assert.match(poisonedPlans.get('planStatus').textContent,/okunamadı|korumak/i,
   'a malformed older plan should show a clear fail-closed warning');
+ // A saved plan can still reference a personal food deleted on another screen.
+ // Its grams and ID must remain in storage, while a missing source must not
+ // silently render as a complete 0-kcal menu.
+ const orphanPlan=JSON.stringify({[date]:{version:3,lines:[{meal:'Öğle',id:'user-deleted-food',grams:180}]}});
+ backing.set('kalori_daily_plans_v1',orphanPlan);
+ const missingMenuFood=open('meal-builder.html');
+ missingMenuFood.get('day').value=date;missingMenuFood.get('day').events.change();
+ assert.ok(missingMenuFood.get('menu').children.some(row=>/bulunamıyor|erişilemiyor|eksik/i.test(row.textContent)),
+  'a removed personal food in a saved plan must have a visible source-missing warning');
+ assert.ok(!missingMenuFood.get('menu').children.some(row=>/toplamı: 0\.0 kcal/i.test(row.textContent)),
+  'an unresolved saved plan must never be presented as a complete zero-calorie menu');
+ assert.equal(backing.get('kalori_daily_plans_v1'),orphanPlan,
+  'rendering a missing menu food must preserve the original custom item ID, grams and saved plan');
+ // A historical saved plan may reference an OFF liquid whose kcal/100g-vs-ml
+ // basis cannot be verified. Its energy must not silently become zero either.
+ const unresolvedLiquidPlan=JSON.stringify({[date]:{version:4,lines:[{meal:'Öğle',id:beverage.id,grams:250}]}});
+ backing.set('kalori_daily_plans_v1',unresolvedLiquidPlan);
+ const blockedMenuFood=open('meal-builder.html','',{packaged:[beverage],quality:globalThis.KaloriFoodQuality});
+ blockedMenuFood.get('day').value=date;blockedMenuFood.get('day').events.change();
+ assert.ok(!blockedMenuFood.get('menu').children.some(row=>/toplamı: 0\.0 kcal/i.test(row.textContent)),
+  'an existing but unmeasurable liquid source cannot be presented as a complete zero-calorie menu');
+ assert.equal(backing.get('kalori_daily_plans_v1'),unresolvedLiquidPlan,
+  'unknown liquid energy must not rewrite the historical sourced plan grams or ID');
  backing.set('kalori_daily_plans_v1',latestPlans);
  // In the meal builder, another tab can save a new meal after the first
  // journal read but before this screen writes its assembled group. Do not

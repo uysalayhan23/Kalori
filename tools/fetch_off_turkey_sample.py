@@ -49,7 +49,18 @@ def main():
     source_rows={}
     for item in items:
         if not isinstance(item,dict):continue
-        source=from_api(item)
+        raw_code=item.get("code")
+        # A malformed, unrelated non-GTIN row should not prevent processing
+        # the rest of a usable page. Once the GTIN is structurally valid,
+        # however, malformed source fields are provenance uncertainty and
+        # must fail closed, not disappear in favour of a second report.
+        if not isinstance(raw_code,str) or not valid_gtin(raw_code.strip()):
+            continue
+        try:
+            source=from_api(item)
+            normalized=row_to_product(source)
+        except (AttributeError,TypeError,ValueError) as exc:
+            p.exit(5,f"Malformed OFF API source row for barcode {raw_code.strip()}; existing catalog unchanged: {exc}\n")
         code=source["code"]
         if isinstance(code,str):
             # The TSV normalizer trims ASCII GTIN text. Use that same identity
@@ -63,7 +74,6 @@ def main():
             if code in source_rows and source_rows[code]!=source:
                 p.exit(5,f"Conflicting OFF API source rows for barcode {code}; existing catalog unchanged.\n")
             source_rows[code]=source
-        normalized=row_to_product(source)
         if normalized:
             barcode=normalized["barcode"]
             if barcode in products and products[barcode]!=normalized:

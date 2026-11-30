@@ -66,6 +66,19 @@ temizleme seçeneği sunmalı; sonsuz kaydırma veya otomatik ağ çağrısı ol
 
 ## 30 Kasım 2026 kaynak taraması ve yeni ithalat güvenliği
 
+**Altıncı tur kaynak kontrolü:** Resmî Open Food Facts API küçük bir
+`page_size=1` isteğin yalnız ilk 1024 baytında HTTP 200 gösterdi; tam
+1/5/40 ürün istekleri HTTP 503 döndü. Barkod, ürün ve besin etiketinin
+tam kaynak kanıtı edinilemediğinden **yeni gerçek ithalat 0**; mevcut
+85 OFF (tarihsel `18921102` dahil), 13.224 USDA ve Anpa Gross sıfır
+topluluk market ilişkisi değişmez. Bozuk nested `nutriments`/source
+taşıyan geçerli GTIN yanıtı kontrollü başarısızlık ve eski dosya
+korumasıyla reddedilir; geçersiz GTIN'li bozuk topluluk satırı yeni
+ürün olarak alınmaz. USDA'nın gerçek `Grapes, raw`, `Eggplant, raw`,
+`Chickpeas, NFS` kayıtlarına Türkçe yalın üzüm/patlıcan/nohut eşlemesi
+kaynak adları, kcal/100g, makrolar veya gram porsiyonları
+değiştirilmeden eklendi; meyve suyu/ezme/un başka ürünlerdir.
+
 **Beşinci devrin kaynaklı ürün ve çelişki koruması:** Mevcut USDA
 FNDDS içinde gerçek `Strawberries, raw` ve `Fish, salmon, NFS` kayıtları
 varken yalın `çilek` aramasında çilekli süt, `somon` aramasında somon

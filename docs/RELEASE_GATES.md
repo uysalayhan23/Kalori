@@ -6,6 +6,23 @@ Bu kayıt, kullanıcının **ara APK gönderme ve tekrar tekrar telefonda test y
 
 **Türkiye market/marka kabulü:** BİM, A101, ŞOK, Migros, Anpa Gross seçimleri; yalnız kaynakta bildirilen market bağlantıları; Türk markalarının `Eti`/`ETİ`, `Pınar`/`Pinar` yazım varyantları; stok garantisi olmayan şeffaf etiket; kaynak yoksa dürüst boş sonuç; ilk öğün ekranında kaynaklı Türk ürünleri; yalnız istenince Türkiye öncelikli OFF araması test edilmeli. 85 kayıt, tüm Türkiye market ürünleri tamamlandı demek değildir. Yeni besin kaydında kaynak/lisans/kcal/gram doğrulaması şart. [Veri politikası](TURKIYE_GIDA_VE_MARKET_STRATEJISI.md).
 
+**Altıncı devam turu RED→GREEN kapıları (30 Kasım):** Android eski
+`file://`→HTTPS aktarımında depolama `setItem` yazdıktan sonra hata atarsa
+o anahtar rollback'e dahil; daha önce yazılmış anahtar başka sekmede
+değişirse göç tamamlandı işareti yok. V3 altı bölüm geri alma sonunda
+ham bölüm/marker tekrar eşleşmeden recovery marker kaldırılmaz. Ortak
+günlük yazma post-write restore veya başka sekme yarışında `STALE_ACTION`
+ile yanlış başarıyı reddeder. BP/adet geçmişindeki eski kaynak açıklaması
+silinmez ve iç içe açıklamalar hatalı stale sayılmaz. Menüde kaybolmuş
+ürün veya 100 g/100 ml temeli doğrulanmamış içecek, yanıltıcı `0 kcal`
+tam toplamına dönüşmez; planın ID ve gramı korunur. Yalın `üzüm`,
+`patlıcan`, `nohut` kaynaklı USDA temel yiyeceklerini öne çıkarır;
+özgün USDA kimlik/besin/porsiyon değişmez. OFF API malformed nested
+besin/GTIN çelişkisini fail-closed işler, katalog değişmeden kalır.
+Çevrimdışı shell `v48`; tam yerel Python/Node/DOM/JVM, gerçek Gradle
+Java ve **28/28 asset** ayrı teslim kapısıdır. Gerçek Android
+SAF/PDF/TalkBack/emülatör/güç kesintisi halen **açık**.
+
 **30 Kasım beşinci devam turu yeni negatif kapıları:** Android SAF
 belge seçicisi açılırken `SecurityException` atması JSON yedeğini veya
 WebView callback'ini bellekte tutmamalı, Activity çökmeden Türkçe uyarı

@@ -104,6 +104,49 @@ assert.equal(api.read(store,'bp').records.some(r=>r.id==='edit'),false);
 api.removeRow(store,'bp','a');
 assert.deepEqual(api.read(store,'bp').records.map(x=>x.id),['b']);
 
+// Existing JSON health journals can carry source/import annotations that the
+// currently understood schema deliberately accepts. Adding, editing or
+// deleting one measurement must not silently discard those older fields.
+const annotated=mem();
+const originalAnnotations={importOrigin:'legacy-device',clinicalNote:'Own measurement history'};
+const originalRowAnnotation={device:'manual-cuff',units:'mmHg'};
+annotated.setItem(api.KEYS.bp,JSON.stringify({
+  records:[{...bp('historic'),measurementSource:originalRowAnnotation}],
+  annotations:originalAnnotations
+}));
+assert.equal(api.validData('bp',api.read(annotated,'bp')),true,
+  'the existing health validator accepts extension fields');
+api.createRow(annotated,'bp',bp('new-without-annotation'));
+assert.deepEqual(api.read(annotated,'bp').annotations,originalAnnotations,
+  'creating a BP entry must not strip accepted journal-level source annotations');
+const baselineAnnotated=api.read(annotated,'bp').records[0];
+api.saveRow(annotated,'bp',bp('historic',{sys:126}),baselineAnnotated);
+assert.deepEqual(api.read(annotated,'bp').records[0].measurementSource,originalRowAnnotation,
+  'editing a BP number must preserve existing per-measurement source annotations');
+api.removeRow(annotated,'bp','new-without-annotation');
+assert.deepEqual(api.read(annotated,'bp').annotations,originalAnnotations,
+  'deleting a different measurement must not remove unrelated accepted annotations');
+const staleAnnotated=baselineAnnotated;
+api.saveRow(annotated,'bp',bp('historic',{sys:127,measurementSource:{device:'different-cuff'}}),
+  api.read(annotated,'bp').records[0]);
+assert.throws(()=>api.saveRow(annotated,'bp',bp('historic',{sys:128}),staleAnnotated),
+  error=>error.code==='STALE_EDIT',
+  'deeply compared source metadata must still detect a genuine concurrent edit');
+const annotatedPeriod=mem();
+annotatedPeriod.setItem(api.KEYS.period,JSON.stringify({
+  records:[{...period('historic-period'),importDetails:{source:'personal-calendar'}}],
+  sourceLabel:'Personal calendar export'
+}));
+api.saveRow(annotatedPeriod,'period',period('historic-period',{end:undefined}),
+  api.read(annotatedPeriod,'period').records[0]);
+const adjustedPeriod=api.read(annotatedPeriod,'period');
+assert.equal(adjustedPeriod.records[0].end,undefined,
+  'preserving unknown fields must not restore a previously removed known period end');
+assert.deepEqual(adjustedPeriod.records[0].importDetails,{source:'personal-calendar'},
+  'period source annotation must survive an edit');
+assert.equal(adjustedPeriod.sourceLabel,'Personal calendar export',
+  'period journal-level annotations must survive an edit');
+
 // A second Android/PWA tab can write between our first read and the final
 // localStorage.setItem. The write must not erase that newer, distinct entry
 // or skip its period-overlap validation just because the first read was old.

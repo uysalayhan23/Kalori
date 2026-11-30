@@ -172,14 +172,20 @@ public class MainActivity extends Activity {
             if(payload==null)throw new IllegalStateException("Legacy migration pending copy missing");
             final String quoted=JSONObject.quote(payload);
             String script="(function(){var written=[];try{var copies=JSON.parse("+quoted+"),saved=KaloriJournal.mergeLegacySnapshots(copies,{strict:true});"+
-                "var keys=['kalori_journal_v1','kalori_food_library_v1','kalori_profile_v1','kalori_daily_plans_v1'],plan=[];"+
+                "var keys=['kalori_journal_v1','kalori_food_library_v1','kalori_profile_v1','kalori_daily_plans_v1'],plan=[],validated=[];"+
                 "for(var i=0;i<keys.length;i++){var key=keys[i],value=saved[key];"+
                 "if(typeof value==='string'){var existing=localStorage.getItem(key);"+
                 "if(existing===null)plan.push({key:key,value:value});"+
-                "else if(existing!==value)throw Error('Legacy conflicts with HTTPS data');}}"+
+                "else if(existing!==value)throw Error('Legacy conflicts with HTTPS data');"+
+                "validated.push({key:key,value:value});}}"+
                 "for(var j=0;j<plan.length;j++){var next=plan[j];"+
                 "if(localStorage.getItem(next.key)!==null)throw Error('Destination changed');"+
-                "localStorage.setItem(next.key,next.value);written.push(next);}"+
+                // Track the intended write before invoking storage: some
+                // providers may commit the bytes and then throw, and the
+                // rollback must not forget that partially applied key.
+                "written.push(next);localStorage.setItem(next.key,next.value);}"+
+                "for(var k=0;k<validated.length;k++){var check=validated[k];"+
+                "if(localStorage.getItem(check.key)!==check.value)throw Error('Destination changed after write');}"+
                 "return true;}catch(error){for(var k=written.length-1;k>=0;k--){try{var item=written[k];"+
                 "if(localStorage.getItem(item.key)===item.value)localStorage.removeItem(item.key);}"+
                 "catch(ignore){}}return false;}})()";

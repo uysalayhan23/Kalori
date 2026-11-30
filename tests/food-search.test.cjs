@@ -145,6 +145,33 @@ assert.equal(api.search(official,'salmon salad',1)[0]?.id,'usda-2706826',
   'explicit salmon salad search must retain the actual prepared recipe');
 assert.equal(api.search(official,'ızgara somon',1)[0]?.id,'usda-2706287',
   'explicit grilled salmon still selects the sourced cooked fish, not a generic raw assumption');
+// The shipped USDA catalog contains basic grapes, eggplant and chickpeas,
+// but bare Turkish searches currently select grape juice, a high-fat dip
+// and chickpea flour respectively. These have substantially different real
+// 100 g energy values and cannot be silently treated as the whole food.
+for(const [query,id,name,kcal] of [
+  ['üzüm','usda-2709237','Grapes, raw',83],
+  ['patlıcan','usda-2709785','Eggplant, raw',25],
+  ['nohut','usda-2707414','Chickpeas, NFS',211]
+]){
+  const found=api.search(official,query,1)[0];
+  assert.equal(found?.id,id,`${query}: ordinary ingredient must precede its juice/dip/flour`);
+  assert.equal(found.name,name,`${query}: original USDA food name must remain unchanged`);
+  assert.equal(found.kcal,kcal,`${query}: nutrition must use the authentic source number`);
+  assert.match(found.source,/^USDA FNDDS/);
+  assert.ok(found.portions.some(p=>p.grams>0&&p.label!=='Quantity not specified'),
+    `${query}: source-labelled gram portions must remain intact`);
+  assert.ok(api.displayLabel(found).includes(found.name),
+    `${query}: human-readable Turkish label must retain the exact English source name`);
+}
+assert.equal(api.search([{id:'user-grape',name:'Üzüm',source:'user',kcal:null},...official],'üzüm',1)[0]?.id,'user-grape',
+  'an exact personal grape entry with unknown energy must remain ahead of sourced alternatives');
+for(const [query,id] of [
+  ['üzüm suyu','usda-2709325'],
+  ['eggplant dip','usda-2710049'],
+  ['nohut unu','usda-174288']
+])assert.equal(api.search(official,query,1)[0]?.id,id,
+  `explicit ${query} must still access its actual distinct source product`);
 // Basic Turkish food names currently rank a high-calorie oil/paste/juice over
 // the source's actual ingredient (e.g. "zeytin" -> 900 kcal olive oil rather
 // than 116 kcal olives). Exact source names, kcal and source serving grams

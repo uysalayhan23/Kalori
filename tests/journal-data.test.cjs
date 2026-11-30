@@ -27,6 +27,25 @@ const refusal=storage(JSON.stringify({entries:[],water:{}}),true);
 const previous=refusal.snapshot();
 assert.throws(()=>journal.write(refusal,journal.add({entries:[],water:{}},entry)),/quota/);
 assert.equal(refusal.snapshot(),previous);
+// A tab or restore can race the synchronous storage call. The shared writer
+// must never report success for a journal snapshot it no longer owns.
+const otherEntry={...entry,id:'other-tab',food:'Başka sekmede kaydedilen öğün'};
+const newerJournal=JSON.stringify({entries:[otherEntry],water:{}});
+let racingRaw=JSON.stringify({entries:[],water:{}});
+const racingStorage={
+ getItem(key){return key===journal.KEY?racingRaw:null},
+ setItem(key,value){assert.equal(key,journal.KEY);racingRaw=value;racingRaw=newerJournal}
+};
+assert.throws(()=>journal.write(racingStorage,{entries:[entry],water:{}}),/STALE_ACTION/,
+ 'a competing edit after setItem must not be announced as a saved meal');
+assert.equal(racingRaw,newerJournal,'do not roll back or erase the other tab\'s meal');
+let restoreActive=false,restoreRaw=null;
+const restoreDuringWrite={
+ getItem(key){return key==='kalori_restore_pending_v1'?(restoreActive?'pending':null):key===journal.KEY?restoreRaw:null},
+ setItem(key,value){assert.equal(key,journal.KEY);restoreRaw=value;restoreActive=true}
+};
+assert.throws(()=>journal.write(restoreDuringWrite,{entries:[entry],water:{}}),/STALE_ACTION/,
+ 'restore marker appearing during setItem must not be a successful journal save');
 const badBackup={entries:[{...entry,kcal:-5}],water:{}};
 assert.equal(journal.valid(badBackup),false);
 assert.equal(journal.valid({entries:[entry,entry],water:{}}),false);

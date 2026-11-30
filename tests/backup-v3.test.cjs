@@ -458,6 +458,30 @@ assert.equal(racingMap.get(journal.KEY),latestJournal,
   'a concurrent meal entry must survive recovery even if its write lands after preflight');
 assert.ok(racingMap.has(backup.TRANSACTION_KEY),
   'conflicting recovery must retain its marker for a safe retry');
+// A different tab can change a section *already checked* by reverse-order
+// recovery during the very last rollback write. Its newer menu must survive,
+// but the transaction must not report complete recovery and erase its marker.
+const postRollbackRaceMap=new Map(crashed.map);
+const latestPlan=JSON.stringify({'2026-11-30':{version:3,lines:[
+  {meal:'Akşam',id:'other-tab-menu',grams:180}]}});
+let postRollbackEdit=false;
+const postRollbackRaceStore={
+  getItem:key=>postRollbackRaceMap.get(key)??null,
+  setItem(key,value){
+    postRollbackRaceMap.set(key,String(value));
+    if(key===backup.KEYS.journal&&!postRollbackEdit){
+      postRollbackEdit=true;
+      postRollbackRaceMap.set(backup.KEYS.plans,latestPlan);
+    }
+  },
+  removeItem:key=>postRollbackRaceMap.delete(key)
+};
+assert.throws(()=>backup.recoverPending(postRollbackRaceStore),/changed|newer|concurrent|recovery/i,
+  'recovery must recheck ALL six sections before deleting a marker after rollback');
+assert.equal(postRollbackRaceMap.get(backup.KEYS.plans),latestPlan,
+  'last-moment newer menu data must never be reverted');
+assert.ok(postRollbackRaceMap.has(backup.TRANSACTION_KEY),
+  'a mixed transaction must keep its recovery marker rather than claiming success');
 crashed.fail(null);
 assert.equal(backup.recoverPending(crashed),true);
 assert.deepEqual(bytes(crashed),crashBefore);

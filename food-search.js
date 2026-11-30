@@ -37,6 +37,9 @@
     'Almonds, NFS':'Badem (türü belirtilmemiş)',
     'Strawberries, raw':'Çiğ çilek',
     'Fish, salmon, NFS':'Somon (hazırlama türü belirtilmemiş)',
+    'Grapes, raw':'Çiğ üzüm',
+    'Eggplant, raw':'Çiğ patlıcan',
+    'Chickpeas, NFS':'Nohut (hazırlama türü belirtilmemiş)',
     'Walnuts, excluding honey roasted':'Ceviz (balla kavrulmuşlar hariç)',
     Hazelnuts:'Fındık',
     'Olives, NFS':'Zeytin (türü belirtilmemiş)',
@@ -114,6 +117,10 @@
     // milk or a salmon salad merely because the translated single token is
     // a prefix. The exact FNDDS whole foods exist with their own measures.
     cilek:'strawberries raw',somon:'fish salmon nfs',
+    // Keep the original FNDDS whole foods distinct from grape juice,
+    // eggplant dip and chickpea flour in plain Turkish ingredient searches.
+    uzum:'grapes raw',patlican:'eggplant raw',nohut:'chickpeas nfs',
+    'nohut unu':'chickpea flour',
     domates:'tomatoes raw',havuc:'carrots raw',
     'patates puresi':'potato mashed nfs',
     'badem yagi':'almond oil','ceviz yagi':'walnut oil',

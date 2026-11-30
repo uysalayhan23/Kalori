@@ -179,6 +179,15 @@
     }
     if(storage.getItem(TRANSACTION_KEY)!==raw)
       throw Error('Concurrent recovery marker changed; records protected');
+    // A tab can also edit a section that this reverse-ordered loop has
+    // already checked or restored. A final six-section snapshot is required
+    // before claiming success and disposing of the only recovery evidence.
+    for(const name of marker.keys){
+      if(storage.getItem(KEYS[name])!==marker.before[name])
+        throw Error('Pending restore changed during recovery; newer records protected');
+    }
+    if(storage.getItem(TRANSACTION_KEY)!==raw)
+      throw Error('Concurrent recovery marker changed; records protected');
     storage.removeItem(TRANSACTION_KEY);
     return true;
   }
