@@ -104,6 +104,34 @@ assert.equal(api.read(store,'bp').records.some(r=>r.id==='edit'),false);
 api.removeRow(store,'bp','a');
 assert.deepEqual(api.read(store,'bp').records.map(x=>x.id),['b']);
 
+// Historical v1/v3 imports can carry additional JSON metadata. The form
+// edits only known measurements; a fresh parse must compare nested metadata
+// by value, and saving must not silently discard unknown legacy fields.
+const legacyHealth=mem();
+const oldMeta={source:{device:'legacy-watch',tags:['manual','archived']},rev:3};
+const legacyRow={...bp('legacy-with-meta'),metadata:oldMeta};
+legacyHealth.setItem(api.KEYS.bp,JSON.stringify({records:[legacyRow]}));
+const shownLegacy=api.read(legacyHealth,'bp').records[0];
+const oldBaseline={...shownLegacy}; // The UI makes a shallow clone on edit.
+api.saveRow(legacyHealth,'bp',bp('legacy-with-meta',{sys:126}),oldBaseline);
+const updatedLegacy=api.read(legacyHealth,'bp').records[0];
+assert.equal(updatedLegacy.sys,126,'a real edit of a historical BP row is saved');
+assert.deepEqual(updatedLegacy.metadata,oldMeta,'legacy nested metadata survives the known-fields form');
+// If another tab truly updates nested metadata, the old editor must still
+// fail closed even when the visible BP fields have not changed.
+const otherLegacy={...updatedLegacy,metadata:{...oldMeta,rev:4}};
+legacyHealth.setItem(api.KEYS.bp,JSON.stringify({records:[otherLegacy]}));
+assert.throws(()=>api.saveRow(legacyHealth,'bp',bp('legacy-with-meta',{sys:127}),{...updatedLegacy}),
+ error=>error.code==='STALE_EDIT','changed legacy nested metadata is not overwritten by an older tab');
+assert.equal(api.read(legacyHealth,'bp').records[0].metadata.rev,4);
+const legacyPeriodStore=mem();
+const historicPeriod={...period('legacy-period'),extras:{oldCalendar:{source:'imported',flags:[1,2]}}};
+legacyPeriodStore.setItem(api.KEYS.period,JSON.stringify({records:[historicPeriod]}));
+const periodBaseline={...api.read(legacyPeriodStore,'period').records[0]};
+api.saveRow(legacyPeriodStore,'period',period('legacy-period',{flow:'Hafif'}),periodBaseline);
+assert.equal(api.read(legacyPeriodStore,'period').records[0].flow,'Hafif');
+assert.deepEqual(api.read(legacyPeriodStore,'period').records[0].extras,historicPeriod.extras,
+ 'editing a legacy menstrual entry preserves nested imported metadata');
 // Existing JSON health journals can carry source/import annotations that the
 // currently understood schema deliberately accepts. Adding, editing or
 // deleting one measurement must not silently discard those older fields.

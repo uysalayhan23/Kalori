@@ -32,6 +32,9 @@ public class MainActivity extends Activity {
     private static final int MAX_BACKUP_BYTES=10_000_000;
     private String pendingBackup;
     private ValueCallback<Uri[]> uploadCallback;
+    // A JavaScript bridge call may queue work on the UI thread just before
+    // rotation destroys this Activity. Discard work targeting the dead owner.
+    private volatile boolean activityDestroyed;
     private static final String ASSET_ORIGIN = "https://appassets.androidplatform.net/assets/";
     private static final String LEGACY_ORIGIN = "file:///android_asset/";
     private static final String[] LEGACY_PAGES = {
@@ -50,7 +53,10 @@ public class MainActivity extends Activity {
     private boolean legacyCaptureBusy;
     private int legacyPageIndex;
     private void backupError(String message) {
-        runOnUiThread(()->Toast.makeText(MainActivity.this,message,Toast.LENGTH_LONG).show());
+        if(activityDestroyed)return;
+        runOnUiThread(()->{
+            if(!activityDestroyed)Toast.makeText(MainActivity.this,message,Toast.LENGTH_LONG).show();
+        });
     }
     private void finishFileChooser(Uri[] result){
         ValueCallback<Uri[]> callback=uploadCallback;
@@ -256,6 +262,7 @@ public class MainActivity extends Activity {
         view.getSettings().setJavaScriptCanOpenWindowsAutomatically(false);
         view.addJavascriptInterface(new Object() {
             @JavascriptInterface public void saveBackup(String json) {
+                if(activityDestroyed)return;
                 if(json==null || json.length()>MAX_BACKUP_BYTES || json.getBytes(StandardCharsets.UTF_8).length>MAX_BACKUP_BYTES){
                     backupError("Yedek 10 MB sınırını aşıyor veya boş.");
                     return;
@@ -283,6 +290,7 @@ public class MainActivity extends Activity {
                     }
                 } catch(Exception error){backupError("Yedek verisi okunamadı.");return;}
                 runOnUiThread(()->{
+                    if(activityDestroyed)return;
                     if(pendingBackup!=null){backupError("Önce açık yedekleme işlemini tamamlayın.");return;}
                     pendingBackup=json;
                     Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
@@ -301,11 +309,13 @@ public class MainActivity extends Activity {
                 });
             }
             @JavascriptInterface public void printReport(String html,String name){
+                if(activityDestroyed)return;
                 if(html==null || html.isEmpty() || html.getBytes(StandardCharsets.UTF_8).length>3_000_000){
                     backupError("PDF raporu çok büyük veya boş.");return;
                 }
                 final String jobName="Kalori-Tansiyon".equals(name)?"Kalori-Tansiyon":"Kalori-Adet-Takvimi";
                 runOnUiThread(()->{
+                    if(activityDestroyed)return;
                     try{
                         if(printView!=null){printView.destroy();printView=null;}
                         WebView printable=new WebView(MainActivity.this);
@@ -456,6 +466,7 @@ public class MainActivity extends Activity {
         if(view != null && view.canGoBack()) view.goBack(); else super.onBackPressed();
     }
     @Override public void onDestroy() {
+        activityDestroyed=true;
         pendingBackup=null;
         if(uploadCallback!=null)finishFileChooser(null);
         if(view != null){view.stopLoading();view.removeJavascriptInterface("KaloriAndroid");view.destroy();view=null;}

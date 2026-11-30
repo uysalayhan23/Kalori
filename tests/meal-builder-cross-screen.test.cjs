@@ -251,6 +251,42 @@ function open(name,query='',extra={}){
  assert.equal(builder.get('items').children.length,1,'failed save must retain pending meal');
  assert.equal(backing.has(journal.KEY),false,'failed save must not create journal');
  writable=true;
+ // Some WebStorage providers can commit a journal value and then report an
+ // exception. A retry must never create a second copy of an already saved meal.
+ const committedBacking=new Map();let committedThenThrew=true;
+ const committedStorage={
+  getItem:key=>committedBacking.get(key)??null,
+  setItem(key,value){
+   committedBacking.set(key,value);
+   if(key===journal.KEY&&committedThenThrew){committedThenThrew=false;throw Error('committed then failed')}
+  },
+  removeItem:key=>committedBacking.delete(key)
+ };
+ const committedMeal=open('meal-builder.html','',{storage:committedStorage});
+ committedMeal.get('day').value=date;committedMeal.get('time').value='12:45';
+ committedMeal.get('food').value=food.id;committedMeal.get('grams').value='100';
+ committedMeal.get('add').click();committedMeal.get('save').click();
+ assert.equal(journal.read(committedStorage).entries.length,1,'write-then-throw actually persisted the meal');
+ assert.match(committedMeal.get('message').textContent,/kaydedildi/i,
+  'after a write exception, an exact persisted readback should acknowledge the saved meal and prevent accidental retry');
+ committedMeal.get('save').click();
+ assert.equal(journal.read(committedStorage).entries.length,1,'retry cannot duplicate the persisted meal after write-then-throw');
+ const replacedBacking=new Map(),externalAfterThrow=JSON.stringify({entries:[{id:'other-tab',day:date,food:'Diğer sekme',kcal:50}],water:{}});
+ const replacedStorage={
+  getItem:key=>replacedBacking.get(key)??null,
+  setItem(key,value){
+   replacedBacking.set(key,value);
+   if(key===journal.KEY){replacedBacking.set(key,externalAfterThrow);throw Error('another writer replaced saved bytes')}
+  },
+  removeItem:key=>replacedBacking.delete(key)
+ };
+ const replacedMeal=open('meal-builder.html','',{storage:replacedStorage});
+ replacedMeal.get('day').value=date;replacedMeal.get('time').value='12:46';
+ replacedMeal.get('food').value=food.id;replacedMeal.get('grams').value='100';
+ replacedMeal.get('add').click();replacedMeal.get('save').click();
+ assert.equal(replacedBacking.get(journal.KEY),externalAfterThrow,'exception path must never overwrite another tab on recovery');
+ assert.doesNotMatch(replacedMeal.get('message').textContent,/kaydedildi/i,'different readback cannot be considered a saved meal');
+ assert.equal(replacedMeal.get('items').children[0].children.length,2,'uncertain write preserves unsaved draft');
  let reentered=false;
  const originalSet=storage.setItem;
  storage.setItem=(key,value)=>{

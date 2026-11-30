@@ -45,6 +45,9 @@
     'Oats, raw':'Çiğ yulaf',
     'Beans, NFS':'Fasulye (türü belirtilmemiş)',
     'Walnuts, excluding honey roasted':'Ceviz (balla kavrulmuşlar hariç)',
+    'Grapes, raw':'Çiğ üzüm',
+    'Onions, raw':'Çiğ soğan',
+    'Cheese, NFS':'Peynir (türü belirtilmemiş)',
     Hazelnuts:'Fındık',
     'Olives, NFS':'Zeytin (türü belirtilmemiş)',
     'Tomatoes, raw':'Çiğ domates',
@@ -116,7 +119,8 @@
     // and cooked recipes. These are exact existing FNDDS source terms, not
     // inferred kcal or portion conversions; an explicit "yağı" stays oil.
     badem:'almonds nfs',ceviz:'walnuts excluding honey roasted',
-    findik:'hazelnuts',zeytin:'olives nfs',
+    findik:'hazelnuts',zeytin:'olives nfs',uzum:'grapes raw',
+    sogan:'onions raw',peynir:'cheese nfs',
     // Simple Turkish fruit/fish names must not resolve to strawberry-flavored
     // milk or a salmon salad merely because the translated single token is
     // a prefix. The exact FNDDS whole foods exist with their own measures.

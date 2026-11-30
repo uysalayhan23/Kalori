@@ -142,6 +142,15 @@ public final class ActivityBehaviorHarness {
       };
    }
  }
+ // WebView's @JavascriptInterface runs on another thread; runOnUiThread
+ // queues the picker/print work. Rotation can destroy that Activity before
+ // the queued Runnable executes. The disposed Activity must not reopen a
+ // picker or retain private v3 backup bytes after onDestroy clears them.
+ static class QueuedActivity extends CheckActivity {
+   java.util.List<Runnable> uiQueue=new java.util.ArrayList<>();
+   @Override public void runOnUiThread(Runnable task){uiQueue.add(task);}
+   void flush(){for(Runnable task:new java.util.ArrayList<>(uiQueue))task.run();uiQueue.clear();}
+ }
  // SAF ContentProviders are permitted to leave the prior trailing bytes
  // when mode "w" is requested. An existing, larger JSON must never be
  // followed by stale bytes after the app reports a successful export.
@@ -300,6 +309,36 @@ public final class ActivityBehaviorHarness {
      "v3 backup must launch on retry after a provider permission failure");
    deniedBackup.handle(302,0,null);
    check(get(deniedBackup,"pendingBackup")==null,"backup cancellation after retry must release bytes");
+
+   QueuedActivity retired=new QueuedActivity();
+   retired.startupPrefs=new MigrationPrefs();retired.startupPrefs.migrationComplete=true;
+   retired.onCreate(null);
+   Object retiredBridge=WebView.lastJavascriptInterface;
+   Method retiredSave=retiredBridge.getClass().getDeclaredMethod("saveBackup",String.class);
+   Method retiredPrint=retiredBridge.getClass().getDeclaredMethod("printReport",String.class,String.class);
+   retiredSave.setAccessible(true);retiredPrint.setAccessible(true);
+   retiredSave.invoke(retiredBridge,sixSectionBackup);
+   retiredPrint.invoke(retiredBridge,"<h1>Private health report</h1>","Kalori-Tansiyon");
+   check(retired.uiQueue.size()==2,"bridge jobs must be queued before Activity destruction");
+   retired.onDestroy();
+   retired.flush();
+   check(retired.launchedPickers==0 && get(retired,"pendingBackup")==null && get(retired,"printView")==null,
+     "queued bridge jobs must not relaunch document picker, retain private backup or create PDF after destruction");
+   retiredSave.invoke(retiredBridge,sixSectionBackup);
+   retiredPrint.invoke(retiredBridge,"<h1>Private health report</h1>","Kalori-Tansiyon");
+   check(retired.uiQueue.isEmpty(),
+     "stale JavaScript bridge must not enqueue new work holding private data on a destroyed Activity");
+   QueuedActivity active=new QueuedActivity();
+   active.startupPrefs=new MigrationPrefs();active.startupPrefs.migrationComplete=true;
+   active.onCreate(null);
+   Object activeBridge=WebView.lastJavascriptInterface;
+   Method activeSave=activeBridge.getClass().getDeclaredMethod("saveBackup",String.class);
+   activeSave.setAccessible(true);activeSave.invoke(activeBridge,sixSectionBackup);
+   active.flush();
+   check(active.launchedPickers==1 && sixSectionBackup.equals(get(active,"pendingBackup")),
+     "living Activity must still launch SAF picker and retain backup only until result");
+   active.handle(302,0,null);
+   check(get(active,"pendingBackup")==null,"living Activity cancellation must release backup bytes");
 
    final int[] responses={0};
    ValueCallback<Uri[]> callback=value->{responses[0]++;check(value==null,"cancel should return null");};

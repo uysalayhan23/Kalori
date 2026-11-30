@@ -8,6 +8,32 @@ from fetch_off_turkey_sample import from_api,main
 from import_openfoodfacts import row_to_product
 
 class APISampleTests(unittest.TestCase):
+    def test_redirected_api_response_cannot_forge_off_source_provenance(self):
+        """A redirected third-party JSON body is not verified Open Food Facts data."""
+        row={"code":"8691234567890","product_name_tr":"Sahte kaynak fixture",
+             "countries_tags":["en:turkey"],"nutriments":{"energy-kcal_100g":200}}
+        class Redirected(io.BytesIO):
+            def __init__(self,body,url):
+                super().__init__(body)
+                self.final_url=url
+            def geturl(self):return self.final_url
+        untrusted_urls=[
+            "https://attacker.example/api/v2/search?countries_tags=en%3Aturkey",
+            "http://world.openfoodfacts.org/api/v2/search?countries_tags=en%3Aturkey",
+            "https://world.openfoodfacts.org/mirror/api/v2/search",
+            "https://world.openfoodfacts.org.attacker.example/api/v2/search",
+        ]
+        for url in untrusted_urls:
+            with self.subTest(url=url),tempfile.TemporaryDirectory() as directory:
+                target=Path(directory)/"packaged-foods.js"
+                original="globalThis.KaloriPackagedFoods=[];\n"
+                target.write_text(original,encoding="utf-8")
+                response=Redirected(json.dumps({"products":[row]}).encode("utf-8"),url)
+                with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",return_value=response),\
+                     mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(target)]):
+                    with self.assertRaises(SystemExit) as failure:main()
+                self.assertEqual(failure.exception.code,2)
+                self.assertEqual(target.read_text(encoding="utf-8"),original)
     def test_unrelated_malformed_api_row_does_not_block_a_valid_sourced_row(self):
         """One corrupt non-GTIN community record must not crash a whole page."""
         valid={"code":"8691234567890","product_name_tr":"Sentetik fixture",

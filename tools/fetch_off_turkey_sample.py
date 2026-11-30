@@ -38,6 +38,14 @@ def main():
                 "Accept":"application/json"})
     try:
         with urllib.request.urlopen(request,timeout=35) as response:
+            # urllib follows HTTP redirects automatically. Do not label JSON
+            # supplied by a different origin as an Open Food Facts record.
+            # BytesIO-only test doubles have no geturl(); network responses do.
+            final_url=response.geturl() if hasattr(response,"geturl") else request.full_url
+            endpoint=urllib.parse.urlsplit(final_url)
+            if (endpoint.scheme!="https" or endpoint.netloc!="world.openfoodfacts.org"
+                    or endpoint.path!="/api/v2/search"):
+                raise ValueError("OFF API response redirected to an untrusted endpoint")
             raw=response.read(3_000_001)
             if len(raw)>3_000_000:raise ValueError("API payload unexpectedly large")
     except Exception as exc:

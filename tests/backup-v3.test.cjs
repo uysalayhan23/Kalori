@@ -375,6 +375,43 @@ assert.equal(lateSectionEdit.getItem(backup.KEYS.journal),otherTabJournal,
   'a failed restore must never roll back another tab\'s newer meal record');
 assert.ok(lateSectionEdit.getItem(backup.TRANSACTION_KEY),
   'conflicting restore must retain its write-ahead marker for investigation');
+// A 32-bit FNV checksum can collide for different, equally long valid meal
+// records. The old pending-marker guard mistook the second tab's new meal for
+// the in-progress restore's own write and silently rolled that newer data back.
+// These names were found by a deterministic xorshift32 collision search.
+const collidingMeal=food=>({entries:[{id:'meal-a',day:'2026-11-29',food,kcal:75}],water:{}});
+const collisionFirst=collidingMeal('64ojl7y3s3si');
+const collisionSecond=collidingMeal('1b40iisflcor');
+const collisionRawA=JSON.stringify(collisionFirst),collisionRawB=JSON.stringify(collisionSecond);
+const oldMarkerHash=raw=>{
+  let hash=2166136261;
+  for(let i=0;i<raw.length;i++)hash=Math.imul(hash^raw.charCodeAt(i),16777619);
+  return raw.length+':'+(hash>>>0).toString(16);
+};
+assert.notEqual(collisionRawA,collisionRawB);
+assert.equal(oldMarkerHash(collisionRawA),oldMarkerHash(collisionRawB),
+  'fixture must represent an actual collision in the previous restore marker');
+assert.equal(journal.valid(collisionFirst)&&journal.valid(collisionSecond),true);
+const collisionTarget=storage(second);
+let injectedCollidingMeal=false;
+const collisionStore={
+  getItem:key=>collisionTarget.getItem(key),
+  setItem(key,value){
+    collisionTarget.setItem(key,value);
+    if(key===backup.KEYS.journal&&!injectedCollidingMeal){
+      injectedCollidingMeal=true;
+      collisionTarget.setItem(key,collisionRawB);
+      throw Error('newer tab wrote a checksum-colliding meal');
+    }
+  },
+  removeItem:key=>collisionTarget.removeItem(key)
+};
+assert.throws(()=>backup.restore(collisionStore,{...saved,journal:collisionFirst}),/rollback is pending/i,
+  'checksum-colliding concurrent changes must block rollback, not get erased');
+assert.equal(collisionTarget.getItem(backup.KEYS.journal),collisionRawB,
+  'the second tab’s valid newer meal survives checksum-colliding recovery');
+assert.ok(collisionTarget.getItem(backup.TRANSACTION_KEY),
+  'the conflicting transaction keeps its recovery marker for a safe retry');
 // A recovery started against marker A must likewise not roll back personal
 // records using A and then delete a replacement marker B. Crash-recovery
 // ownership is checked again after reading the marker and before mutations.
@@ -413,9 +450,13 @@ assert.ok(badOwnerMarkerStore.getItem(backup.TRANSACTION_KEY),
 // recoverable without a migration or data rewrite.
 const legacyMarkerStore=storage(second);
 for(const [key,value] of crashed.map)legacyMarkerStore.map.set(key,value);
-const oldPending={...pending,next:Object.fromEntries(pending.keys.map(name=>
-  [name,oldFingerprint(JSON.stringify(saved[name]))]))};
+const oldPending={...pending,next:{...pending.next}};
+for(const name of Object.keys(backup.KEYS)){
+  oldPending.next[name]=oldMarkerHash(JSON.stringify(saved[name]));
+}
 delete oldPending.transactionId;
+assert.ok(Object.values(oldPending.next).every(value=>value.split(':').length===2),
+  'historical recovery fixture must use real previous single-hash fingerprints');
 legacyMarkerStore.setItem(backup.TRANSACTION_KEY,JSON.stringify(oldPending));
 assert.equal(backup.recoverPending(legacyMarkerStore),true,
   'previously written v1 recovery markers must remain readable');

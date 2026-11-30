@@ -66,6 +66,8 @@ temizleme seçeneği sunmalı; sonsuz kaydırma veya otomatik ağ çağrısı ol
 
 ## 30 Kasım 2026 kaynak taraması ve yeni ithalat güvenliği
 
+**Altıncı kaynak güvenliği turu:** Yalın Türkçe `üzüm`, `soğan`, `peynir` aramalarında zaten bulunan resmî USDA `Grapes, raw`, `Onions, raw`, `Cheese, NFS` ilk eşleşir; açık `üzüm suyu`, `onion dip`, `cheese dip` aramaları aynı özgün kaynaklara ulaşmaya devam eder. USDA kaynak ID, kcal, gram ve 13.224 kayıt değişmez. OFF tek sayfa API isteminde HTTP yönlendirmesi başka kökene veya resmî alan adında başka yola giderse dönen JSON **OFF kaynağı sayılmaz**, katalog fail-closed korunur. Var olan 85 OFF ürününün tüm alanları ve tarihsel `18921102` aynı kalır; kaynakla kanıtlanmamış yeni gerçek ürün veya Anpa Gross stok ilişkisi eklenmedi.
+
 **Yedinci tur kaynak kanıtı:** Resmî Open Food Facts API tek sınırlı
 ürün/marka sorgusunda HTTP 503 döndürdü. Yeni Türk marka/market ürünü
 için tam GTIN+ODbL besin etiketi doğrulanamadı; **gerçek yeni ürün 0**,

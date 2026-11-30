@@ -222,6 +222,27 @@ for(const [query,expectedId,name,kcal] of basicIngredients){
   assert.ok(api.displayLabel(result).includes(result.name),
     'localized search label must keep the original USDA name: '+query);
 }
+// These staple Turkish ingredient queries currently place grape juice,
+// onion dip and cheese dip above the actual whole food. The source foods
+// already exist with distinct FNDDS identities, energy and gram measures.
+for(const [query,expectedId,expectedName,expectedKcal] of [
+  ['üzüm','usda-2709237','Grapes, raw',83],
+  ['soğan','usda-2709795','Onions, raw',38],
+  ['peynir','usda-2705704','Cheese, NFS',381]
+]){
+  const found=api.search(official,query,1)[0];
+  assert.equal(found?.id,expectedId,`whole food must precede juice/dips for ${query}`);
+  assert.equal(found.name,expectedName,`source identity stays exact for ${query}`);
+  assert.equal(found.kcal,expectedKcal,`source energy stays exact for ${query}`);
+  assert.match(found.source,/^USDA FNDDS /);
+  assert.ok(found.portions.some(p=>Number.isFinite(p.grams)&&p.grams>0),`real gram measure for ${query}`);
+}
+assert.equal(api.search(official,'üzüm suyu',1)[0]?.id,'usda-2709325',
+  'explicit juice must stay grape juice rather than whole grapes');
+assert.equal(api.search(official,'onion dip',1)[0]?.id,'usda-2705622',
+  'explicit English onion dip must remain available');
+assert.equal(api.search(official,'cheese dip',1)[0]?.id,'usda-2705786',
+  'explicit cheese dip must remain available');
 const personalAlmond={id:'user-almond',name:'Badem',source:'user',kcal:null,language:'tr'};
 assert.equal(api.search([personalAlmond,...official],'badem',1)[0],personalAlmond,
   'a private exact food must not be buried by the USDA translation');
