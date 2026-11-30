@@ -105,6 +105,37 @@ class ImportIntegrationTests(unittest.TestCase):
                     "ambiguous OFF header must not allow a later column to forge barcode or kcal")
                 self.assertEqual(target.read_bytes(),old,"failed import must preserve original bytes")
 
+    def test_visually_duplicate_tsv_headers_cannot_hide_conflicting_gtin_or_kcal(self):
+        """A whitespace/BOM alias is source ambiguity, even if DictReader keys differ.
+
+        The importer otherwise uses the first `code`/`energy-kcal_100g` and
+        silently ignores a conflicting, visually equivalent source column.
+        No such ambiguous source may be republished over an existing catalog.
+        """
+        lines=FIXTURE.read_text(encoding="utf-8").splitlines()
+        columns=lines[0].split("\t")
+        row=lines[1].split("\t")
+        for original,alias,contradiction in [
+            ("code", " code ", "8691234567883"),
+            ("energy-kcal_100g", "energy-kcal_100g ", "850"),
+            ("code", "\ufeffcode", "8691234567883"),
+        ]:
+            with self.subTest(alias=alias),tempfile.TemporaryDirectory() as tmp:
+                self.assertIn(original,columns)
+                directory=Path(tmp)
+                source=directory/"ambiguous-alias.tsv"
+                source.write_text("\t".join([*columns,alias])+"\n"+
+                                  "\t".join([*row,contradiction])+"\n",encoding="utf-8")
+                target=directory/"packaged-foods.js"
+                existing_catalog(target,[historic_product("96385074","Protected record",210)])
+                before=target.read_bytes()
+                proc=subprocess.run([sys.executable,str(IMPORT),"--input",str(source),
+                                     "--output",str(target)],capture_output=True,text=True)
+                self.assertNotEqual(proc.returncode,0,
+                    "visually duplicate OFF source header was accepted: "+repr(alias))
+                self.assertEqual(target.read_bytes(),before,
+                    "ambiguous headers must not modify historical OFF source records")
+
     def test_tsv_row_column_count_must_match_header_before_import(self):
         """An unquoted extra tab or missing cell makes the source columns ambiguous.
 

@@ -352,9 +352,13 @@ public class MainActivity extends Activity {
                         printable.getSettings().setAllowFileAccess(false);
                         printable.getSettings().setAllowFileAccessFromFileURLs(false);
                         printable.getSettings().setAllowUniversalAccessFromFileURLs(false);
+                        // WebView can dispatch the same completion more than once.
+                        // Each user-triggered report must launch at most one print job.
+                        final boolean[] printStarted={false};
                         printable.setWebViewClient(new WebViewClient(){
                             @Override public void onPageFinished(WebView loaded,String url){
-                                if(loaded!=printView)return;
+                                if(loaded!=printView || printStarted[0])return;
+                                printStarted[0]=true;
                                 try{
                                     PrintManager manager=(PrintManager)getSystemService(Context.PRINT_SERVICE);
                                     if(manager==null)throw new IllegalStateException("Print service missing");

@@ -234,6 +234,53 @@ assert.deepEqual(bytes(committedThenFailed),preCommittedFailure,
 assert.equal(committedThenFailed.getItem(backup.TRANSACTION_KEY),null,
   'after safe rollback there must be no stale pending marker');
 
+// A Web Storage adapter may persist the write-ahead marker and throw before
+// any of the six sections is touched. This failure must not strand the old
+// user data behind a permanent pending-restore lock until a future restart.
+const markerCommittedThenFailed=storage(second),preMarkerFailure=bytes(markerCommittedThenFailed);
+let failAfterMarkerWrite=true;
+const afterMarkerWriteFailureStore={
+  getItem:key=>markerCommittedThenFailed.getItem(key),
+  setItem(key,value){
+    markerCommittedThenFailed.setItem(key,value);
+    if(key===backup.TRANSACTION_KEY&&failAfterMarkerWrite){
+      failAfterMarkerWrite=false;
+      throw Error('storage failed after marker write');
+    }
+  },
+  removeItem:key=>markerCommittedThenFailed.removeItem(key)
+};
+assert.throws(()=>backup.restore(afterMarkerWriteFailureStore,saved),/storage failed after marker write/);
+assert.deepEqual(bytes(markerCommittedThenFailed),preMarkerFailure,
+  'a failed marker write must leave all six original personal-data sections unchanged');
+assert.equal(markerCommittedThenFailed.getItem(backup.TRANSACTION_KEY),null,
+  'a committed-then-failed marker write must clear its own pending restore lock');
+
+// If a second tab writes a newer meal after marker persistence but before
+// recovery, the failed restore must retain evidence and never roll that meal
+// back to an outdated snapshot.
+const markerRace=storage(second);
+const newerMeal=JSON.stringify({entries:[{id:'newer-meal',day:'2026-11-30',food:'Yeni öğün',kcal:250}],water:{}});
+let raceOnce=true;
+const afterMarkerRaceStore={
+  getItem:key=>markerRace.getItem(key),
+  setItem(key,value){
+    markerRace.setItem(key,value);
+    if(key===backup.TRANSACTION_KEY&&raceOnce){
+      raceOnce=false;
+      markerRace.setItem(journal.KEY,newerMeal);
+      throw Error('storage failed after competing meal write');
+    }
+  },
+  removeItem:key=>markerRace.removeItem(key)
+};
+assert.throws(()=>backup.restore(afterMarkerRaceStore,saved),/automatic rollback is pending/,
+  'a marker write failure concurrent with a new meal must report pending safe recovery');
+assert.equal(markerRace.getItem(journal.KEY),newerMeal,
+  'a failed marker write must never erase a second tab\'s newer meal');
+assert.notEqual(markerRace.getItem(backup.TRANSACTION_KEY),null,
+  'conflicting recovery must retain the marker for later safe inspection');
+
 // Simulated crash during rollback: no section may be left half-restored on next launch.
 const crashed=storage(second),crashBefore=bytes(crashed);
 let failProfile=true,failJournalRollback=true;

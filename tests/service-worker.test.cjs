@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'..','service-worker.js'),'utf8');
-assert.match(source,/kalori-static-v56/,'the changed web application must refresh its offline shell');
+assert.match(source,/kalori-static-v57/,'the changed web application must refresh its offline shell');
 const handlers={};
 const cache=new Map();
 const deleted=[];
@@ -13,8 +13,8 @@ const cacheAPI={
   const expected=new URL(u,'https://example.test/app/').href;
   cache.set(expected,{ok:true,url:poisonInstall&&u==='./index.html'?'https://unrelated.test/sign-in':expected,source:'precache',clone(){return this}});
  }},put:async(req,res)=>{cache.set(req.url,res)},match:async req=>cache.get(typeof req==='string'?req:req.url)}},
- keys:async()=>['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','kalori-static-v52','kalori-static-v53','kalori-static-v54','kalori-static-v55','kalori-static-v56','kalori-static-v57','kalori-static-v54-private','other-app-cache'],
- delete:async key=>{deleted.push(key);if(key==='kalori-static-v56')cache.clear();return true;},
+ keys:async()=>['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','kalori-static-v52','kalori-static-v53','kalori-static-v54','kalori-static-v55','kalori-static-v56','kalori-static-v57','kalori-static-v58','kalori-static-v54-private','other-app-cache'],
+ delete:async key=>{deleted.push(key);if(key==='kalori-static-v57')cache.clear();return true;},
  match:async req=>foreignCacheSpoof||cache.get(typeof req==='string'?req:req.url)
 };
 let online=true;
@@ -52,11 +52,11 @@ handlers.install(install);
  const activate={waitUntil(p){this.promise=p}};
  handlers.activate(activate);
  await activate.promise;
- assert.ok(!deleted.includes('kalori-static-v57'),
+ assert.ok(!deleted.includes('kalori-static-v58'),
    'an older worker activating late must never delete the newer verified offline shell');
  assert.ok(!deleted.includes('kalori-static-v54-private'),
    'cleanup must not delete unrelated caches with an overlapping prefix');
- assert.deepEqual(deleted,['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','kalori-static-v52','kalori-static-v53','kalori-static-v54','kalori-static-v55'],'activation must remove only older Kalori shells, not other caches');
+ assert.deepEqual(deleted,['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','kalori-static-v52','kalori-static-v53','kalori-static-v54','kalori-static-v55','kalori-static-v56'],'activation must remove only older Kalori shells, not other caches');
  const route='https://example.test/app/index.html';
  let promise;let updates=[];
  handlers.fetch({request:{method:'GET',url:route},waitUntil(p){updates.push(p)},respondWith(p){promise=p}});

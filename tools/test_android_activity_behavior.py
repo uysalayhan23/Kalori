@@ -103,6 +103,7 @@ public final class ActivityBehaviorHarness {
  }
  static class CheckActivity extends MainActivity {
    int opened=0,closed=0;
+   int printRequests=0;
    boolean failWrite=false,failClose=false;
    boolean failPrefsLookup=false;
    boolean denyPickerLaunch=false;
@@ -124,6 +125,14 @@ public final class ActivityBehaviorHarness {
    @Override public SharedPreferences getSharedPreferences(String name,int mode){
      if(failPrefsLookup)throw new IllegalStateException("migration preference file unreadable");
      return startupPrefs;
+   }
+   @Override public Object getSystemService(String name){
+     if(android.content.Context.PRINT_SERVICE.equals(name))return new android.print.PrintManager(){
+       @Override public void print(String job,android.print.PrintDocumentAdapter adapter,android.print.PrintAttributes attributes){
+         printRequests++;
+       }
+     };
+     return null;
    }
    @Override public ContentResolver getContentResolver(){
       return new ContentResolver(){
@@ -433,6 +442,19 @@ public final class ActivityBehaviorHarness {
      Boolean.FALSE.equals(android.webkit.WebSettings.javascriptEnabled) &&
      Boolean.TRUE.equals(android.webkit.WebSettings.networkBlocked),
      "PDF report WebView must block local content/file sources as well as JavaScript and network");
+   // WebView may report the same completed document more than once. A single
+   // PDF button tap must not open duplicate system print dialogs, even when
+   // onPageFinished is delivered twice for the same renderer.
+   WebView printed=(WebView)get(active,"printView");
+   WebView.lastWebViewClient.onPageFinished(printed,"https://appassets.androidplatform.net/assets/print/");
+   WebView.lastWebViewClient.onPageFinished(printed,"https://appassets.androidplatform.net/assets/print/");
+   check(active.printRequests==1,
+     "one health PDF request must launch only one print dialog despite duplicate page-finished callbacks");
+   activePrint.invoke(activeBridge,"<h1>Yeni dönem raporu</h1>","Kalori-Adet-Takvimi");
+   active.flush();
+   printed=(WebView)get(active,"printView");
+   WebView.lastWebViewClient.onPageFinished(printed,"https://appassets.androidplatform.net/assets/print/");
+   check(active.printRequests==2,"a new explicit PDF request must still open its own print dialog");
 
    final int[] responses={0};
    ValueCallback<Uri[]> callback=value->{responses[0]++;check(value==null,"cancel should return null");};

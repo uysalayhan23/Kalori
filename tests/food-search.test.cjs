@@ -141,6 +141,34 @@ for(const [query,id,name,kcal] of [
   assert.ok(source.portions.some(p=>Number.isFinite(p.grams)&&p.grams>0),
     `${query}: original source portion weights must remain intact`);
 }
+// Familiar Turkish greens and vegetables are absent from the current
+// translation index despite exact, measured USDA sources in this catalogue.
+// Return the actual RAW record visibly identified as such; never invent a
+// cooked recipe, estimated kcal or household weight for a bare Turkish name.
+for(const [query,id,name,kcal] of [
+  ['pazı','usda-2709574','Chard, raw',19],
+  ['bamya','usda-169260','Okra, raw',33],
+  ['semizotu','usda-169274','Purslane, raw',20],
+  ['kuşkonmaz','usda-2709767','Asparagus, raw',20]
+]){
+  const source=api.search(official,query,1)[0];
+  assert.equal(source?.id,id,`${query}: use the actual raw USDA vegetable, not an unrelated result`);
+  assert.equal(source.name,name,`${query}: the original source name remains unchanged`);
+  assert.equal(source.kcal,kcal,`${query}: keep source kcal/100 g rather than inventing nutrition`);
+  assert.match(source.source,/^USDA (FNDDS|SR Legacy) /);
+  assert.ok(source.portions.some(p=>p.grams>0&&p.label!=='Quantity not specified'),
+    `${query}: preserve a labelled USDA portion with its original measured grams`);
+  assert.ok(api.displayLabel(source).includes(name),`${query}: Turkish display must retain the English source`);
+}
+for(const [query,id] of [
+  ['1 demet pazı','usda-2709574'],
+  ['2 adet bamya','usda-169260'],
+  ['1 avuç semizotu','usda-169274'],
+  ['kuşkonmaz 100 g','usda-2709767'],
+  ['çiğ pazı','usda-2709574'],
+  ['çiğ bamya','usda-169260']
+])assert.equal(api.search(official,query,1)[0]?.id,id,
+  `${query}: a serving/explicit raw phrase must find its source without inventing grams`);
 for(const [query,id] of [
   ['1 demet maydanoz','usda-2709796'],
   ['2 dal dereotu','usda-172233'],

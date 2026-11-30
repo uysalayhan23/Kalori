@@ -45,7 +45,10 @@
   function edit(row){
     editing=row.id;editBaseline={...row};
     const fields=isBP?['day','time','sys','dia','pulse','note']:['start','end','flow','note'];
-    for(const field of fields)$(field).value=row[field]===null?'':row[field];
+    // Older valid cycle records may omit optional fields entirely. Native
+    // input.value turns undefined into the literal "undefined", preventing
+    // the user from editing an otherwise valid historical record.
+    for(const field of fields)$(field).value=row[field]==null?'':row[field];
     $('save').textContent='Değişiklikleri kaydet';$('cancel').hidden=false;
     form.scrollIntoView({behavior:'smooth',block:'start'});
     $(isBP?'sys':'start').focus();

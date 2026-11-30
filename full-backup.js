@@ -324,7 +324,19 @@
     if(storage.getItem(TRANSACTION_KEY)!==null)
       throw Error('Concurrent restore pending; records protected');
     const markerRaw=JSON.stringify(marker);
-    storage.setItem(TRANSACTION_KEY,markerRaw);
+    try{storage.setItem(TRANSACTION_KEY,markerRaw)}
+    catch(error){
+      // A storage adapter may persist our marker BEFORE reporting failure.
+      // Recover only if it still belongs to this transaction: recoverPending
+      // checks all six original/next byte fingerprints and marker ownership
+      // again before removing anything. A foreign marker or changed records
+      // must remain intact for safe later recovery, never be overwritten.
+      if(storage.getItem(TRANSACTION_KEY)===markerRaw){
+        try{recoverPending(storage)}
+        catch(rollback){throw Error('Restore failed and automatic rollback is pending: '+rollback.message)}
+      }
+      throw error;
+    }
     try{
       for(const name of keys){
         // A second tab can replace our marker after the initial check. Never

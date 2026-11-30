@@ -265,8 +265,13 @@
     }
     if(foundFoods)merged.kalori_food_library_v1=JSON.stringify(foods);
     // Preferred profile/menu copies are selected below. In strict Android
-    // migration, still inspect every other copy: a corrupt later page must
-    // never disappear just because an earlier page looked readable.
+    // migration, inspect EVERY origin: a corrupt or valid-but-different
+    // nonpreferred page cannot be discarded after another page is selected.
+    // Unlike meal entries, profile and daily-plan snapshots have no common
+    // record IDs/revisions with which to reconcile divergent edits safely.
+    // Refuse to mark this migration complete and leave all six old origins
+    // available for recovery. Identical snapshots with reordered keys are OK.
+    const personalRevisions=new Map();
     if(strict)for(const source of originals){
       for(const key of ['kalori_profile_v1','kalori_daily_plans_v1']){
         const value=parsed(source,key);
@@ -279,6 +284,10 @@
           const validator=key==='kalori_profile_v1'?'validProfile':'validPlans';
           if(typeof root.KaloriFullBackup?.[validator]!=='function'||
             !root.KaloriFullBackup[validator](value))throw Error('Legacy '+key+' incompatible with v3');
+          const revision=legacyRevision(value);
+          if(personalRevisions.has(key)&&personalRevisions.get(key)!==revision)
+            throw Error('Legacy '+key+' conflict between page origins');
+          personalRevisions.set(key,revision);
         }
       }
     }

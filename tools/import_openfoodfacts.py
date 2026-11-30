@@ -189,11 +189,14 @@ def run():
         rows=csv.DictReader(fh,delimiter="\t")
         if not {"code","countries_tags","energy-kcal_100g"}.issubset(rows.fieldnames or []):
             p.error("Wrong format or missing required Open Food Facts TSV columns")
-        # DictReader silently applies last-column-wins when headers repeat.
-        # In a damaged dump this can reassign a GTIN or kcal to a different
-        # source value while still producing a syntactically valid catalog.
-        if len(rows.fieldnames)!=len(set(rows.fieldnames)):
-            p.error("Ambiguous OFF TSV: duplicate column names; catalog unchanged")
+        # DictReader silently applies last-column-wins for exact duplicates,
+        # and keeps visually equivalent headings such as "code" / " code " or
+        # "code" / BOM+"code" as independent keys. The importer would then
+        # ignore a conflicting barcode or kcal in the second source column.
+        # Refuse ambiguous evidence before writing anything to the catalog.
+        normalized_headers=[name.strip().lstrip("\ufeff").strip() for name in rows.fieldnames]
+        if len(normalized_headers)!=len(set(normalized_headers)):
+            p.error("Ambiguous OFF TSV: duplicate or equivalent column names; catalog unchanged")
         for row in rows:
             count+=1
             # DictReader silently puts excess fields under a None key and

@@ -154,6 +154,34 @@ assert.equal(imported[profileKey],JSON.stringify(profileGood),'valid older profi
 assert.equal(imported[plansKey],JSON.stringify(plansGood),'valid older menu bytes must be preserved');
 assert.ok(fullBackup.validProfile(JSON.parse(imported[profileKey])));
 assert.ok(fullBackup.validPlans(JSON.parse(imported[plansKey])));
+// During file:// -> HTTPS migration every legacy page has its own localStorage.
+// A valid but *different* profile or menu on an unpreferred origin previously
+// disappeared: the merger selected one snapshot and certified LEGACY_DONE.
+// Two unreconcilable valid copies must stop migration, retaining both legacy
+// sources for recovery rather than silently dropping personal measurements or
+// a saved day's plan. Reordered keys are the SAME record, not a conflict.
+const profileWithWeight={nickname:'Ayhan',measurements:[{date:'2026-11-29',weight:73}]};
+const profileWithNewWeight={nickname:'Ayhan',measurements:[{date:'2026-11-29',weight:73},{date:'2026-11-30',weight:72.5}]};
+const differingProfiles={...intact,
+ 'profile.html':{[profileKey]:JSON.stringify(profileWithWeight)},
+ 'history.html':{[profileKey]:JSON.stringify(profileWithNewWeight)}
+};
+const preservedProfiles=JSON.stringify(differingProfiles);
+assert.throws(()=>journal.mergeLegacySnapshots(differingProfiles,{strict:true}),/profile.*conflict|conflict.*profile/i,
+ 'a later valid profile measurement must not be lost to the preferred profile snapshot');
+assert.equal(JSON.stringify(differingProfiles),preservedProfiles,
+ 'failed profile migration must preserve every original file-origin byte');
+const differingPlans={...intact,
+ 'history.html':{[plansKey]:JSON.stringify({'2026-12-01':{version:1,
+   lines:[{meal:'Kahvaltı',id:'user-food-1',grams:130}]}})}
+};
+assert.throws(()=>journal.mergeLegacySnapshots(differingPlans,{strict:true}),/plan.*conflict|conflict.*plan/i,
+ 'a valid 130 g breakfast plan on another page must not disappear when preferred meal-builder plan differs');
+const equivalentProfile={...intact,
+ 'history.html':{[profileKey]:JSON.stringify({measurements:[],nickname:'Ayhan'})}
+};
+assert.doesNotThrow(()=>journal.mergeLegacySnapshots(equivalentProfile,{strict:true}),
+ 'a semantically identical profile with reordered keys must not block legacy migration');
 // During six-origin Android migration, measured-water logs from different
 // page origins are complete snapshots, not numbers that can be summed. Only
 // an identical/prefix log can be safely deduplicated. Two divergent logs must

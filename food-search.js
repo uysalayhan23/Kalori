@@ -69,6 +69,10 @@
     'Dill weed, fresh':'Taze dereotu',
     'Arugula, raw':'Çiğ roka',
     Artichoke:'Enginar (hazırlama türü belirtilmemiş)',
+    'Chard, raw':'Çiğ pazı',
+    'Okra, raw':'Çiğ bamya',
+    'Purslane, raw':'Çiğ semizotu',
+    'Asparagus, raw':'Çiğ kuşkonmaz',
     'Spices, parsley, dried':'Kurutulmuş maydanoz',
     'Spices, dill weed, dried':'Kurutulmuş dereotu',
     Hazelnuts:'Fındık',
@@ -116,7 +120,8 @@
     misir:'corn',bulgur:'bulgur',irmik:'semolina',un:'flour',bal:'honey',
     sarimsak:'garlic',brokoli:'broccoli',marul:'lettuce',zeytin:'olive',
     salata:'salad',sise:'bottled',pirasa:'leek',pancar:'beet',turp:'radish',
-    bezelye:'pea',lahana:'cabbage',incir:'fig',
+    bezelye:'pea',lahana:'cabbage',incir:'fig',pazi:'chard',bamya:'okra',
+    semizotu:'purslane',kuskonmaz:'asparagus',
     gogus:'breast',gogsu:'breast',sarisi:'yolk',aki:'white',sade:'plain',pilav:'pilaf',pilavi:'pilaf',
     maden:'mineral',soda:'soda',corbasi:'soup'
   });
@@ -172,6 +177,11 @@
     // nutrition/weights: preserve each original record and its preparation.
     maydanoz:'parsley raw',dereotu:'dill weed fresh',
     roka:'arugula raw',enginar:'artichoke',
+    // Each raw vegetable exists independently in the shipped FNDDS/SR
+    // source with exact kcal and portion grams. Bare Turkish ingredient
+    // lookups can surface that record, explicitly marked RAW on display.
+    pazi:'chard raw',bamya:'okra raw',semizotu:'purslane raw',
+    kuskonmaz:'asparagus raw',
     'kuru maydanoz':'spices parsley dried',
     'kuru dereotu':'spices dill weed dried',
     'misir yagi':'corn oil',

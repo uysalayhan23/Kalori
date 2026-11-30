@@ -141,6 +141,30 @@ function screen(kind,options={}){
   s.click('clearFilter');
 }
 {
+  // Old but valid period journals can omit the optional end date entirely.
+  // HTMLInputElement.value stringifies undefined; editing such a record must
+  // show an empty date, not "undefined" (which blocks a legitimate edit).
+  const old={id:'historic-no-end',start:'2026-11-20',flow:'Hafif',note:'Eski not',
+    importDetails:{source:'kişisel eski yedek'}};
+  assert.equal(api.validRecord('period',old),true,'the optional end date is validly omitted');
+  const original=JSON.stringify({records:[old]});
+  const s=screen('period',{initialEntries:[[api.KEYS.period,original]]});
+  let inputValue='';
+  Object.defineProperty(s.get('end'),'value',{
+    get(){return inputValue;},set(value){inputValue=String(value);}
+  });
+  s.get('records').children[0].children[1].children[0].dispatch('click');
+  assert.equal(s.storage.getItem(api.KEYS.period),original,
+    'opening an old period record must never rewrite its source data');
+  assert.equal(s.get('end').value,'',
+    'the omitted optional period end must render as a blank native date input, not undefined');
+  s.get('note').value='Düzenlenmiş eski not';s.submit();
+  const updated=api.read(s.storage,'period').records[0];
+  assert.equal(updated.note,'Düzenlenmiş eski not','an old open-ended cycle must remain editable');
+  assert.equal(updated.end,'','editing an open cycle must not invent a completion date');
+  assert.deepEqual(updated.importDetails,old.importDetails,'historical metadata must survive an edit');
+}
+{
   const s=screen('bp');
   s.get('day').value='2026-11-29';s.get('time').value='08:40';
   s.get('sys').value='120';s.get('dia').value='80';s.get('pulse').value='70';s.get('note').value='İlk ölçüm';
