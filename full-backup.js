@@ -170,10 +170,10 @@
   }
   function recoverableLegacyJournal(value){
     if(journal.valid(value))return true;
-    // Original owner-less markers could contain YYYY-MM-DD-shaped dates
-    // that were not real calendar days. Validate every other field against
-    // the original journal constraints, rather than trusting an `entries`
-    // array that might now contain null/corrupted meals or measured water.
+    // Both owner-less and later owner-bearing markers predate the stricter
+    // real-calendar-day and integral legacy-glass rules. Recover those old
+    // journal bytes without rounding unknown-volume glasses or treating a
+    // parseable but broken meal/measured-water history as valid rollback data.
     const oldDay=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d);
     if(!record(value)||!Array.isArray(value.entries)||value.entries.length>100000||
       !record(value.water))return false;
@@ -213,7 +213,7 @@
     if(raw===null)return true;
     try{
       const value=JSON.parse(raw);
-      // Owner-less v1 markers predate calendar/quantity and period-end
+      // Older v1 markers predate calendar/quantity and period-end
       // strictness; preserve those historical bytes. Even a legacy marker
       // must NOT restore a parseable but invalid meal/health/personal section
       // over currently readable records.
@@ -222,7 +222,7 @@
         name==='period'?recoverableLegacyPeriod(value):
         name==='profile'?recoverableProfile(value):
         name==='foods'?validFoods(value):recoverablePlans(value);
-      return name==='journal'?journal.valid(value):
+      return name==='journal'?recoverableLegacyJournal(value):
         name==='bp'||name==='period'?health.validData(name,value):
         name==='profile'?recoverableProfile(value):
         name==='foods'?validFoods(value):recoverablePlans(value);

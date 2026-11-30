@@ -73,7 +73,11 @@ public class MainActivity extends Activity {
         // shouldOverrideUrlLoading(). Immediately after the sixth legacy
         // capture, the new HTTPS page can still have old file:// entries
         // underneath it until restore succeeds and clears that history.
-        if(legacyNavigationAllowed)return true;
+        // During the initial six-page capture, every prior file-origin page
+        // has already had its snapshot persisted. Back would expose it for
+        // new edits that the eventual HTTPS restore could silently miss.
+        // Let native Back exit; restarting retries the unchanged old sources.
+        if(legacyNavigationAllowed)return false;
         WebBackForwardList history=browser.copyBackForwardList();
         if(history==null)return false;
         int index=history.getCurrentIndex();

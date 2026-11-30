@@ -65,6 +65,15 @@
     $('save').textContent=isBP?'Ölçümü kaydet':'Günleri kaydet';
     $('cancel').hidden=true;
   }
+  function retireSupersededEdit(){
+    if(!editing)return;
+    const current=data.records.find(row=>row.id===editing);
+    // The latest source can be read on a PDF tap before its StorageEvent
+    // arrives. Never leave an old private note visible once this exact row
+    // has been replaced, while preserving drafts for unrelated new rows.
+    if(blocked||!current||!editBaseline||
+      Object.keys({...current,...editBaseline}).some(key=>current[key]!==editBaseline[key]))reset();
+  }
   function button(label,kindName,onClick,accessibleLabel){
     const el=document.createElement('button');
     el.type='button';el.textContent=label;el.className=kindName;
@@ -230,7 +239,7 @@
       feedback('PDF için kayıtlar okunamadı. Eski rapor hazırlanmadı; depolamayı kontrol et.',true);
       return;
     }
-    data=fresh;render();
+    data=fresh;retireSupersededEdit();render();
     if(!fresh.records.length){feedback('PDF için kaydedilmiş kayıt bulunamadı.',true);return;}
     if(typeof globalThis.KaloriAndroid?.printReport==='function'){
       // MainActivity rejects UTF-8 HTML larger than 3,000,000 bytes. The
@@ -346,15 +355,9 @@
     if(event.key===null||event.key===api.KEYS[kind]||event.key==='kalori_restore_pending_v1'){
       const printCancelled=retireBrowserReports();
       reload();
-      if(editing){
-        const current=data.records.find(row=>row.id===editing);
-        // A different tab may edit a row without changing its ID. Its old
-        // private note must not remain exposed in the stale edit form after
-        // the storage event, even if the user has an unsaved draft. Preserve
-        // that draft only when this particular source row is unchanged.
-        if(blocked||!current||!editBaseline||
-          Object.keys({...current,...editBaseline}).some(key=>current[key]!==editBaseline[key]))reset();
-      }
+      // Both event delivery and an explicit PDF refresh must apply this
+      // same per-row privacy guard; events can be delayed by the browser.
+      retireSupersededEdit();
       if(printCancelled&&!blocked)
         feedback('Sağlık kayıtları başka sekmede değişti. Bekleyen PDF iptal edildi; yeniden deneyebilirsin.',true);
     }

@@ -40,6 +40,7 @@
     'Grapefruit, raw':'Çiğ greyfurt',
     'Blueberries, raw':'Çiğ yaban mersini',
     'Lime, raw':'Çiğ misket limonu',
+    'Passion fruit, raw':'Çiğ çarkıfelek meyvesi (marakuya)',
     'Fish, salmon, NFS':'Somon (hazırlama türü belirtilmemiş)',
     'Grapes, raw':'Çiğ üzüm',
     'Eggplant, raw':'Çiğ patlıcan',
@@ -278,6 +279,11 @@
     // Fresh whole lime is an existing FNDDS source fruit; its juice and
     // lemon are distinct foods with different nutrition and portions.
     'misket limonu':'lime raw',
+    // Real FNDDS raw passion fruit (2709248). Do not alias the generic plant
+    // or Turkish juice terms to the whole fruit's distinct source nutrition.
+    'carkifelek meyvesi':'passion fruit raw',
+    marakuya:'passion fruit raw',
+    'marakuya meyvesi':'passion fruit raw',
     kiraz:'cherries raw',visne:'cherries sour red raw',
     'kuru kiraz':'cherries dried',
     'hindistan cevizi':'coconut fresh',

@@ -321,7 +321,7 @@ class ImportIntegrationTests(unittest.TestCase):
                 self.assertEqual(target.read_bytes(),old,"failed import must preserve original bytes")
 
     def test_visually_duplicate_tsv_headers_cannot_hide_conflicting_gtin_or_kcal(self):
-        """A whitespace/BOM alias is source ambiguity, even if DictReader keys differ.
+        """Whitespace/BOM/zero-width aliases are ambiguous even if DictReader keys differ.
 
         The importer otherwise uses the first `code`/`energy-kcal_100g` and
         silently ignores a conflicting, visually equivalent source column.
@@ -334,6 +334,8 @@ class ImportIntegrationTests(unittest.TestCase):
             ("code", " code ", "8691234567883"),
             ("energy-kcal_100g", "energy-kcal_100g ", "850"),
             ("code", "\ufeffcode", "8691234567883"),
+            ("code", "code\u200b", "8691234567883"),
+            ("energy-kcal_100g", "energy-kcal_100g\u2060", "850"),
         ]:
             with self.subTest(alias=alias),tempfile.TemporaryDirectory() as tmp:
                 self.assertIn(original,columns)

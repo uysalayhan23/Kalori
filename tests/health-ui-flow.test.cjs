@@ -799,4 +799,34 @@ function screen(kind,options={}){
     assert.equal(api.read(s.storage,kind).records[0].note,'Yeni özel not','external revision must remain untouched');
   }
 }
+{
+  // Cross-tab StorageEvent delivery is asynchronous. A user can explicitly
+  // tap PDF *after* another tab replaced the very BP/period row they are
+  // editing, but *before* the event reaches this tab. PDF fetches the fresh
+  // source and must also retire the superseded sensitive edit form.
+  for(const kind of ['bp','period']){
+    const original=kind==='bp'
+      ?{id:'delayed-event',day:'2026-11-28',time:'09:30',sys:120,dia:80,pulse:70,note:'Gizli eski not'}
+      :{id:'delayed-event',start:'2026-11-20',end:'2026-11-24',flow:'Orta',note:'Gizli eski not'};
+    const s=screen(kind,{initialEntries:[[api.KEYS[kind],JSON.stringify({records:[original]})]]});
+    s.get('records').children[0].children[1].children[0].dispatch('click');
+    assert.equal(s.get('note').value,'Gizli eski not');
+    api.saveRow(s.storage,kind,{...original,note:'Yeni kaynak notu'},original);
+    s.click('print'); // storage event deliberately not delivered yet
+    assert.equal(s.get('note').value,'',kind+' fresh PDF read must hide a superseded private edit note before StorageEvent');
+    assert.equal(s.get('cancel').hidden,true,kind+' fresh PDF read must cancel stale edit session');
+    assert.equal(s.printed.length,1,kind+' PDF may still print the latest verified source');
+    assert.match(s.printed[0].html,/Yeni kaynak notu/,kind+' PDF must use the new source note');
+    assert.equal(api.read(s.storage,kind).records[0].note,'Yeni kaynak notu','privacy cleanup must not change the source');
+  }
+  const unchanged={id:'still-editable',day:'2026-11-28',time:'09:30',sys:120,dia:80,pulse:70,note:'Özgün not'};
+  const s=screen('bp',{initialEntries:[[api.KEYS.bp,JSON.stringify({records:[unchanged]})]]});
+  s.get('records').children[0].children[1].children[0].dispatch('click');
+  s.get('note').value='Kaydedilmemiş kendi notum';
+  api.createRow(s.storage,'bp',{id:'unrelated-external',day:'2026-11-29',time:'10:30',sys:125,dia:85,pulse:null,note:'Başka satır'});
+  s.click('print'); // event for unrelated row also delayed
+  assert.equal(s.get('note').value,'Kaydedilmemiş kendi notum','a fresh PDF read must preserve a draft when its exact source row is unchanged');
+  assert.equal(s.get('cancel').hidden,false,'the still-valid edit remains available');
+  assert.match(s.printed[0].html,/Başka satır/,'PDF includes the new independent record');
+}
 console.log('PASS: simulated health UI saves, stale edits, period overlaps and range filters, deletes and Android PDF bridge.');

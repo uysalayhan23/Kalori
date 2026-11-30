@@ -354,6 +354,43 @@ const differingPlans={...intact,
 };
 assert.throws(()=>journal.mergeLegacySnapshots(differingPlans,{strict:true}),/plan.*conflict|conflict.*plan/i,
  'a valid 130 g breakfast plan on another page must not disappear when preferred meal-builder plan differs');
+// A saved menu stores a personal food ID, not an independently saved nutrient
+// snapshot. If foods.html and meal-builder.html each hold a different food
+// under that same ID, migration renames the second food to ~legacy-N but
+// leaves the meal-builder plan linked to the first, incorrect kcal/source.
+// Both original libraries and the menu are valid on their own: this is an
+// ambiguous cross-origin link, not a malformed record that can be repaired.
+const sharedMenuFoodId='user-breakfast';
+const oldMenuFood={id:sharedMenuFoodId,name:'Ev yoğurdu',kcal:65};
+const newMenuFood={id:sharedMenuFoodId,name:'Ev böreği',kcal:320};
+const linkedMenu={'2026-11-30':{version:0,lines:[{meal:'Kahvaltı',id:sharedMenuFoodId,grams:125}]}};
+assert.equal(fullBackup.validFoods([oldMenuFood]),true);
+assert.equal(fullBackup.validFoods([newMenuFood]),true);
+assert.equal(fullBackup.validPlans(linkedMenu),true);
+const menuFoodConflict={...origins,
+ 'foods.html':{kalori_food_library_v1:JSON.stringify([oldMenuFood])},
+ 'meal-builder.html':{kalori_food_library_v1:JSON.stringify([newMenuFood]),
+  [plansKey]:JSON.stringify(linkedMenu)}};
+const menuFoodConflictRaw=JSON.stringify(menuFoodConflict);
+assert.throws(()=>journal.mergeLegacySnapshots(menuFoodConflict,{strict:true}),
+ /food.*plan.*conflict|plan.*food.*conflict/i,
+ 'strict migration must never reattach a saved 125 g breakfast to the wrong personal-food nutrition');
+assert.equal(JSON.stringify(menuFoodConflict),menuFoodConflictRaw,
+ 'failed cross-origin food-menu link must preserve both complete old libraries and the plan');
+const matchingMenuFood={...menuFoodConflict,
+ 'meal-builder.html':{kalori_food_library_v1:JSON.stringify([oldMenuFood]),
+  [plansKey]:JSON.stringify(linkedMenu)}};
+const migratedMatchingMenu=journal.mergeLegacySnapshots(matchingMenuFood,{strict:true});
+assert.equal(JSON.parse(migratedMatchingMenu.kalori_food_library_v1).length,1,
+ 'identical food revisions with a saved plan should still migrate once');
+assert.deepEqual(JSON.parse(migratedMatchingMenu[plansKey]),linkedMenu,
+ 'a plan linked to an unambiguous personal food must keep its ID and grams');
+const independentSourcePlan={...menuFoodConflict,
+ 'meal-builder.html':{kalori_food_library_v1:JSON.stringify([newMenuFood]),
+  [plansKey]:JSON.stringify({'2026-11-30':{version:0,
+   lines:[{meal:'Kahvaltı',id:'usda-2709170',grams:65}]}})}};
+assert.doesNotThrow(()=>journal.mergeLegacySnapshots(independentSourcePlan,{strict:true}),
+ 'a saved USDA plan unrelated to the colliding personal-food ID remains safe');
 const equivalentProfile={...intact,
  'history.html':{[profileKey]:JSON.stringify({measurements:[],nickname:'Ayhan'})}
 };

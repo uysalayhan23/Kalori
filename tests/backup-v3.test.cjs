@@ -560,6 +560,40 @@ assert.equal(ownedOldProfileMarkerStore.getItem(backup.KEYS.profile),oldProfile,
   'owned legacy profile bytes must be kept unchanged during recovery');
 assert.equal(ownedOldProfileMarkerStore.getItem(backup.TRANSACTION_KEY),null,
   'the successfully recovered owned historical marker must be removed');
+// Before the 24th round, the journal accepted finite fractional legacy glass
+// counts. Restore markers had transaction IDs well before validation tightened.
+// An interrupted owned restore from that version must still roll its exact
+// old bytes back; it must not invent a glass count or leave every meal/health
+// write blocked by an unrecoverable transaction marker. New backups must
+// continue rejecting the malformed fraction.
+const oldFractionalWater=JSON.stringify({...second.journal,water:{'2026-11-28':1.5}});
+assert.equal(journal.valid(JSON.parse(oldFractionalWater)),false,
+  'new journal validation must reject fractions of unknown-size legacy glasses');
+assert.equal(backup.validBundle({...saved,journal:JSON.parse(oldFractionalWater)}),false,
+  'an imported v3 backup must never certify a fractional legacy glass as valid');
+const ownedOldFractionMarkerStore=storage(second);
+for(const [key,value] of crashed.map)ownedOldFractionMarkerStore.map.set(key,value);
+ownedOldFractionMarkerStore.setItem(backup.TRANSACTION_KEY,JSON.stringify({...pending,
+  before:{...pending.before,journal:oldFractionalWater}}));
+assert.equal(backup.recoverPending(ownedOldFractionMarkerStore),true,
+  'owned restore markers from before strict legacy-glass validation must recover after upgrade');
+assert.equal(ownedOldFractionMarkerStore.getItem(backup.KEYS.journal),oldFractionalWater,
+  'historical unknown-size water count must be restored byte-for-byte, never rounded or converted to ml');
+assert.equal(ownedOldFractionMarkerStore.getItem(backup.TRANSACTION_KEY),null,
+  'recovered historical restore marker must not block future personal-data writes');
+const ownedDamagedFractionStore=storage(second);
+for(const [key,value] of crashed.map)ownedDamagedFractionStore.map.set(key,value);
+const damagedOldWater=JSON.stringify({entries:[null],water:{'2026-11-28':1.5}});
+const damagedOwnedMarker=JSON.stringify({...pending,
+  before:{...pending.before,journal:damagedOldWater}});
+ownedDamagedFractionStore.setItem(backup.TRANSACTION_KEY,damagedOwnedMarker);
+const beforeDamagedOwned=bytes(ownedDamagedFractionStore);
+assert.throws(()=>backup.recoverPending(ownedDamagedFractionStore),/invalid|protect/i,
+  'historical fractional water compatibility must not accept malformed meal records');
+assert.deepEqual(bytes(ownedDamagedFractionStore),beforeDamagedOwned,
+  'an invalid owned rollback marker must not overwrite any healthy personal section');
+assert.equal(ownedDamagedFractionStore.getItem(backup.TRANSACTION_KEY),damagedOwnedMarker,
+  'invalid owned marker evidence must remain intact for safe inspection');
 // Older versions used Number() for stored profile quantities and therefore
 // accepted non-decimal string notation. Recovery may retain those old bytes,
 // even though a NEW v3 restore must reject them for editable Android inputs.

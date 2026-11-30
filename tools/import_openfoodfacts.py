@@ -325,6 +325,11 @@ def run():
         # "code" / BOM+"code" as independent keys. The importer would then
         # ignore a conflicting barcode or kcal in the second source column.
         # Refuse ambiguous evidence before writing anything to the catalog.
+        # Zero-width format characters are equally misleading: `code` and
+        # `code\u200b` appear identical but DictReader treats them as separate
+        # source claims, silently ignoring a contradictory GTIN or kcal.
+        if any(unicodedata.category(char)=='Cf' for name in rows.fieldnames for char in name):
+            p.error("OFF TSV header contains invisible format characters; catalog unchanged")
         normalized_headers=[name.strip().lstrip("\ufeff").strip() for name in rows.fieldnames]
         if len(normalized_headers)!=len(set(normalized_headers)):
             p.error("Ambiguous OFF TSV: duplicate or equivalent column names; catalog unchanged")

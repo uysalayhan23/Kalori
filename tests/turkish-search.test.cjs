@@ -69,3 +69,28 @@ assert.equal(foodSearch.search(official,'1 adet misket limonu',1)[0]?.id,lime.id
 assert.ok(foodSearch.displayLabel(lime).startsWith('Çiğ misket limonu ('),
   'Turkish users should see the verified fruit name');
 assert.ok(foodSearch.displayLabel(lime).includes(lime.name));
+
+// The actual FNDDS raw passion fruit has its own measured nutrition and source
+// portion sizes. Turkish searches must find the fruit, not infer its juice.
+const passion=foodSearch.search(official,'çarkıfelek meyvesi',1)[0];
+assert.equal(passion?.id,'usda-2709248',
+  'Turkish çarkıfelek meyvesi must find the sourced whole passion fruit');
+assert.equal(passion.name,'Passion fruit, raw');
+assert.equal(passion.source,'USDA FNDDS 2021-2023');
+assert.equal(passion.kcal,97);
+assert.deepEqual([passion.protein,passion.carbs,passion.fat],[2.2,23.4,0.7]);
+assert.deepEqual(passion.portions,[
+  {grams:118,label:'Quantity not specified'},
+  {grams:236,label:'1 cup'},
+  {grams:18,label:'1 fruit'}
+]);
+assert.equal(foodSearch.search(official,'marakuya',1)[0]?.id,passion.id,
+  'marakuya is another Turkish name for the same source fruit');
+assert.equal(foodSearch.search(official,'1 adet çarkıfelek meyvesi',1)[0]?.id,passion.id,
+  'a Turkish count may locate the original record but must not invent grams');
+assert.equal(foodSearch.search(official,'çarkıfelek suyu',1).length,0,
+  'an unsourced Turkish juice query must not select the raw fruit');
+assert.ok(foodSearch.displayLabel(passion).startsWith('Çiğ çarkıfelek meyvesi ('),
+  'show the sourced fruit with its Turkish identity');
+assert.ok(foodSearch.displayLabel(passion).includes(passion.name),
+  'original English source name remains visible');

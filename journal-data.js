@@ -327,6 +327,7 @@
       else merged[KEY]=JSON.stringify(journal);
     }
     const foods=[];const foodIds=new Set(),foodRevisions=new Map();let foundFoods=false,foodMigrationSuffix=0;
+    const conflictingFoodIds=new Set();
     const explicitFoodRevisions=[];
     for(const source of [snapshots['foods.html'],snapshots['meal-builder.html'],...originals].filter(Boolean)){
       const data=parsed(source,'kalori_food_library_v1');
@@ -349,6 +350,12 @@
         revisions.add(revision);
         const known=foodRevisions.get(item.id);
         if(known?.has(revision))continue;
+        // Distinct complete origins can reuse a food ID for different foods.
+        // Keeping both with a ~legacy suffix is safe for the library itself,
+        // but a saved menu plan refers only to that bare ID. It cannot say
+        // which revision it originally selected, so strict migration must
+        // reject any plan referring to such an ambiguous ID.
+        if(strict&&known)conflictingFoodIds.add(item.id);
         // The preferred foods.html snapshot is visited again in originals.
         // Check the 20,000-record v3 limit only for a NEW revision: an exact
         // duplicate cannot consume another slot or block safe migration of
@@ -408,6 +415,9 @@
           const validator=key==='kalori_profile_v1'?'validProfile':'validPlans';
           if(typeof root.KaloriFullBackup?.[validator]!=='function'||
             !root.KaloriFullBackup[validator](value))throw Error('Legacy '+key+' incompatible with v3');
+          if(key==='kalori_daily_plans_v1'&&conflictingFoodIds.size&&
+            Object.values(value).some(plan=>plan.lines.some(line=>conflictingFoodIds.has(line.id))))
+            throw Error('Legacy food-plan conflict between page origins');
           const revision=legacyRevision(value);
           if(personalRevisions.has(key)&&personalRevisions.get(key)!==revision)
             throw Error('Legacy '+key+' conflict between page origins');

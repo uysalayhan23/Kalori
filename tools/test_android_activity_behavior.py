@@ -413,6 +413,31 @@ public final class ActivityBehaviorHarness {
    backActivity.onBackPressed();
    check(android.app.Activity.backFallbacks==beforeFallbacks+3,
      "empty WebView history should preserve native Back fallback");
+   // While the six old file-origin pages are being captured, Back can reopen
+   // a page whose snapshot was ALREADY committed. A user can then edit that
+   // stale page after capture, and the eventual HTTPS restore would certify
+   // the earlier snapshot instead of the newly entered personal record.
+   // Native Back safely exits; relaunch repeats capture from durable sources.
+   CheckActivity pendingCaptureBack=new CheckActivity();
+   ProbeWebView pendingCaptureBrowser=new ProbeWebView(pendingCaptureBack);
+   MigrationPrefs pendingCapturePrefs=new MigrationPrefs();
+   set(pendingCaptureBack,"migrationPrefs",pendingCapturePrefs);
+   set(pendingCaptureBack,"view",pendingCaptureBrowser);
+   set(pendingCaptureBack,"legacyNavigationAllowed",true);
+   set(pendingCaptureBack,"legacyPageIndex",2);
+   pendingCaptureBrowser.hasHistory=true;
+   pendingCaptureBrowser.lastUrl="file:///android_asset/foods.html";
+   pendingCaptureBrowser.backHistory=new String[]{
+     "file:///android_asset/index.html",
+     "file:///android_asset/meal-builder.html",
+     "file:///android_asset/foods.html"};
+   pendingCaptureBrowser.backCurrentIndex=2;
+   int beforePendingCaptureFallbacks=android.app.Activity.backFallbacks;
+   pendingCaptureBack.onBackPressed();
+   check(pendingCaptureBrowser.backNavigations==0 &&
+     android.app.Activity.backFallbacks==beforePendingCaptureFallbacks+1 &&
+     pendingCapturePrefs.commits==0,
+     "Back during legacy capture must not reopen a committed older diary source");
    // After six legacy file-origin snapshots have been durably captured, but
    // before HTTPS restoration has completed, the same live WebView can still
    // have old file:// entries behind the new HTTPS page. Back can traverse
