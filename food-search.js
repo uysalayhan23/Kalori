@@ -129,6 +129,10 @@
     'Oil, nutmeg butter':'Muskat yağı (nutmeg butter)',
     'Spices, parsley, dried':'Kurutulmuş maydanoz',
     'Spices, dill weed, dried':'Kurutulmuş dereotu',
+    'Pickles, NFS':'Turşu (türü belirtilmemiş)',
+    'Pickles, cucumber, sour':'Ekşi salatalık turşusu',
+    'Pickles, cucumber, sweet (includes bread and butter pickles)':'Tatlı salatalık turşusu (ekmek-tereyağı turşusu dâhil)',
+    'Pickles, cucumber, dill or kosher dill':'Dereotlu salatalık turşusu',
     Hazelnuts:'Fındık',
     'Olives, NFS':'Zeytin (türü belirtilmemiş)',
     'Tomatoes, raw':'Çiğ domates',
@@ -322,6 +326,14 @@
     'muskat yagi':'oil nutmeg butter',
     'kuru maydanoz':'spices parsley dried',
     'kuru dereotu':'spices dill weed dried',
+    // Real USDA pickle sources have different sour/sweet/dill compositions.
+    // A bare "turşu" must stay source-unspecified; a cucumber search offers
+    // the actual, explicitly labelled variants for the user's own choice.
+    tursu:'pickles nfs',
+    'salatalik tursusu':'pickles cucumber',
+    'eksi salatalik tursusu':'pickles cucumber sour',
+    'tatli salatalik tursusu':'pickles cucumber sweet',
+    'dereotlu salatalik tursusu':'pickles cucumber dill',
     'misir yagi':'corn oil',
     // Simple Turkish fruit/fish names must not resolve to strawberry-flavored
     // milk or a salmon salad merely because the translated single token is

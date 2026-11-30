@@ -200,6 +200,18 @@ const independentPersonalFoodOrigins={...origins,
  'history.html':{kalori_food_library_v1:JSON.stringify([privateFoodB])}};
 assert.equal(JSON.parse(journal.mergeLegacySnapshots(independentPersonalFoodOrigins,{strict:true}).kalori_food_library_v1).length,2,
  'independent non-subset custom foods still migrate together without arbitrary dropping');
+// Partly overlapping complete libraries are not independent additions. The
+// newer origin may have deleted A and added C while keeping B. Unioning
+// [A,B] with [B,C] would resurrect A and falsely finalize Android migration.
+const privateFoodC={id:'home-salad',name:'Ev salatası',kcal:65};
+const swappedPersonalFoods={...origins,
+ 'foods.html':{kalori_food_library_v1:JSON.stringify([privateFoodA,privateFoodB])},
+ 'history.html':{kalori_food_library_v1:JSON.stringify([privateFoodB,privateFoodC])}};
+const originalSwappedFoods=JSON.stringify(swappedPersonalFoods);
+assert.throws(()=>journal.mergeLegacySnapshots(swappedPersonalFoods,{strict:true}),/food.*conflict|conflict.*food/i,
+ 'overlapping divergent food libraries may hide a deletion and must not be unioned');
+assert.equal(JSON.stringify(swappedPersonalFoods),originalSwappedFoods,
+ 'the ambiguous original food snapshots must stay available for recovery');
 const equivalentPersonalFoodOrigins={...origins,
  'foods.html':{kalori_food_library_v1:JSON.stringify([privateFoodA,privateFoodB])},
  'history.html':{kalori_food_library_v1:JSON.stringify([
@@ -226,6 +238,16 @@ const partiallyDeletedMealOrigins={...origins,
  'history.html':{[journal.KEY]:JSON.stringify({entries:[sharedMeal],water:{}})}};
 assert.throws(()=>journal.mergeLegacySnapshots(partiallyDeletedMealOrigins,{strict:true}),/meal.*conflict|conflict.*meal/i,
  'same snapshot minus one meal is ambiguous deletion, not proof to restore the old meal');
+const unrelatedMealA={...entry,id:'possibly-deleted-meal'};
+const unrelatedMealC={...entry,id:'newer-meal'};
+const swappedMealOrigins={...origins,
+ 'index.html':{[journal.KEY]:JSON.stringify({entries:[sharedMeal,unrelatedMealA],water:{}})},
+ 'history.html':{[journal.KEY]:JSON.stringify({entries:[sharedMeal,unrelatedMealC],water:{}})}};
+const originalSwappedMeals=JSON.stringify(swappedMealOrigins);
+assert.throws(()=>journal.mergeLegacySnapshots(swappedMealOrigins,{strict:true}),/meal.*conflict|conflict.*meal/i,
+ 'overlapping divergent meal histories may include deletion+addition and cannot be unioned');
+assert.equal(JSON.stringify(swappedMealOrigins),originalSwappedMeals,
+ 'ambiguous meals remain unmodified in the six original file-origin snapshots');
 const absentMealOrigins={...origins,
  'index.html':{[journal.KEY]:JSON.stringify({entries:[entry],water:{}})}};
 assert.equal(JSON.parse(journal.mergeLegacySnapshots(absentMealOrigins,{strict:true})[journal.KEY]).entries.length,1,

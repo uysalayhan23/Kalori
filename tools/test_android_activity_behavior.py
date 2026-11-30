@@ -464,6 +464,32 @@ public final class ActivityBehaviorHarness {
    check(WebView.lastWebViewClient.shouldOverrideUrlLoading(null,externalRequest) &&
      blockedExternal.externalLaunches==2,
      "a later permitted external link should remain retryable");
+   // A WebView navigation callback can race a renderer teardown or receive
+   // an unreadable parcel. Broken request/URI metadata must not crash the
+   // Android Activity or navigate away from the trusted private origin.
+   int linksBeforeBroken=blockedExternal.externalLaunches;
+   int brokenLinkToasts=Toast.messages.size();
+   WebResourceRequest brokenNavigation=new WebResourceRequest(){
+     public Uri getUrl(){throw new IllegalStateException("stale renderer navigation metadata");}
+     public boolean isForMainFrame(){return true;}
+   };
+   check(WebView.lastWebViewClient.shouldOverrideUrlLoading(null,brokenNavigation),
+     "unreadable WebView navigation request must be blocked without crashing");
+   WebResourceRequest brokenScheme=new WebResourceRequest(){
+     public Uri getUrl(){return new Uri(){
+       @Override public String toString(){return "https://example.org/source";}
+       @Override public String getScheme(){throw new SecurityException("URI parcel unreadable");}
+     };}
+     public boolean isForMainFrame(){return true;}
+   };
+   check(WebView.lastWebViewClient.shouldOverrideUrlLoading(null,brokenScheme),
+     "unreadable HTTPS scheme must not crash or open an unverified target");
+   check(blockedExternal.externalLaunches==linksBeforeBroken &&
+     Toast.messages.size()>brokenLinkToasts,
+     "corrupt navigation metadata must not launch an external app and must explain retry in Turkish");
+   WebView.lastWebViewClient.onPageFinished(null,null);
+   check(blockedExternal.externalLaunches==linksBeforeBroken,
+     "a null finished page from a stale renderer must not trigger navigation");
    // A SAF picker can exist yet reject launch with a SecurityException. A
    // failed external Activity must not strand file import or retain private
    // backup bytes; both requests must work again after the restriction ends.

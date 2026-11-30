@@ -126,6 +126,42 @@ class ImportIntegrationTests(unittest.TestCase):
                 self.assertIsNone(row_to_product({**base,column:unsafe}),
                     "Invisible source-control characters must not spoof %s"%column)
 
+    def test_raw_gtin_controls_cannot_be_stripped_into_a_trusted_off_barcode(self):
+        """A control-delimited OFF code is not the same source GTIN.
+
+        Python str.strip() removes ASCII file/record/unit separators, which
+        would otherwise ratify a visibly hidden prefix or suffix as a real
+        barcode and associate the nutrition label with the stripped GTIN.
+        """
+        valid={"code":"8691234567890", "product_name_tr":"Sentetik kaynak testi",
+               "countries_tags":"en:turkey", "energy-kcal_100g":"135"}
+        self.assertIsNotNone(row_to_product(valid))
+        for contaminated in ("\x1c8691234567890", "8691234567890\x1e", "\x1f8691234567890"):
+            with self.subTest(contaminated=repr(contaminated)):
+                self.assertIsNone(row_to_product({**valid,"code":contaminated}),
+                    "OFF must not strip hidden source controls into a trusted GTIN")
+
+        # The real CLI streaming path must also exclude the corrupted source
+        # row while preserving preexisting rows and a separate valid GTIN.
+        fixture_lines=FIXTURE.read_text(encoding="utf-8").splitlines()
+        with tempfile.TemporaryDirectory() as tmp:
+            target=Path(tmp)/"packaged-foods.js"
+            original=historic_product("96385074","Korumalı sentetik ürün",210)
+            existing_catalog(target,[original])
+            source=Path(tmp)/"control-delimited-gtin.tsv"
+            forged_row=fixture_lines[1].replace("8691234567890", "\x1c8691234567890", 1)
+            source.write_text("\n".join([fixture_lines[0],forged_row,fixture_lines[3],""]),
+                              encoding="utf-8")
+            proc=subprocess.run([sys.executable,str(IMPORT),"--input",str(source),
+                                 "--output",str(target)],capture_output=True,text=True)
+            self.assertEqual(proc.returncode,0,proc.stderr)
+            catalog={product["barcode"]:product for product in read_catalog(target)}
+            self.assertNotIn("8691234567890",catalog,
+                "The control-delimited GTIN must not become a clean OFF source claim")
+            self.assertEqual(catalog[original["barcode"]],original)
+            self.assertIn("8691234567883",catalog,
+                "A separate valid community source row remains independently importable")
+
     def test_historic_off_visible_source_controls_do_not_republish(self):
         """A forged old source label remains available for manual review."""
         with tempfile.TemporaryDirectory() as tmp:

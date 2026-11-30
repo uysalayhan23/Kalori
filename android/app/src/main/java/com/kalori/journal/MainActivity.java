@@ -456,10 +456,25 @@ public class MainActivity extends Activity {
                 return assetLoader.shouldInterceptRequest(request.getUrl());
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
-                Uri uri=request.getUrl();
-                if (uri.toString().startsWith(ASSET_ORIGIN))return false;
-                for(String page:LEGACY_PAGES)if((LEGACY_ORIGIN+page).equals(uri.toString()))return false;
-                if (request.isForMainFrame() && "https".equals(uri.getScheme())) {
+                // The renderer or a malformed navigation parcel can throw
+                // while Android supplies the URI, string or scheme. A bad
+                // request must not crash the personal diary or launch a
+                // browser for an origin that was never verified.
+                final Uri uri;
+                final String target;
+                final boolean permittedExternal;
+                try{
+                    uri=request.getUrl();
+                    target=uri.toString();
+                    if(target.startsWith(ASSET_ORIGIN))return false;
+                    for(String page:LEGACY_PAGES)if((LEGACY_ORIGIN+page).equals(target))return false;
+                    permittedExternal=request.isForMainFrame() && "https".equals(uri.getScheme());
+                }catch(RuntimeException error){
+                    android.util.Log.e("Kalori","WebView navigation metadata unreadable",error);
+                    Toast.makeText(MainActivity.this,"Bağlantı adresi okunamadı. Lütfen yeniden deneyin.",Toast.LENGTH_LONG).show();
+                    return true;
+                }
+                if (permittedExternal) {
                     try {startActivity(new Intent(Intent.ACTION_VIEW,uri));}
                     catch(android.content.ActivityNotFoundException error){
                         android.util.Log.w("Kalori","No HTTPS handler");
@@ -476,6 +491,9 @@ public class MainActivity extends Activity {
                 return true;
             }
             @Override public void onPageFinished(WebView browser,String url){
+                // A failed renderer may report a missing navigation URL.
+                // Never treat an unreadable page as a completed migration.
+                if(url==null)return;
                 if(legacyPageIndex<LEGACY_PAGES.length && url.equals(LEGACY_ORIGIN+LEGACY_PAGES[legacyPageIndex])){
                     if(!legacyCaptureBusy){legacyCaptureBusy=true;readLegacyStorage(browser);}
                     return;

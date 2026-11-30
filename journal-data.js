@@ -201,7 +201,13 @@
         for(const earlier of explicitMealRevisions){
           const currentInsideEarlier=[...current].every(revision=>earlier.has(revision));
           const earlierInsideCurrent=[...earlier].every(revision=>current.has(revision));
-          if(currentInsideEarlier!==earlierInsideCurrent)
+          // [A,B] versus [B,C] can reflect an old A deletion followed by a
+          // new C addition. The shared B is evidence of divergent complete
+          // histories, not proof that the union is safe. Disjoint per-origin
+          // additions and reordered identical snapshots remain compatible.
+          const overlap=[...current].some(revision=>earlier.has(revision));
+          if(currentInsideEarlier!==earlierInsideCurrent||
+            (overlap&&!currentInsideEarlier&&!earlierInsideCurrent))
             throw Error('Legacy meal deletion conflict between page origins');
         }
         explicitMealRevisions.push(current);
@@ -339,7 +345,12 @@
         for(const previous of explicitFoodRevisions){
           const currentIsSubset=[...revisions].every(revision=>previous.has(revision));
           const previousIsSubset=[...previous].every(revision=>revisions.has(revision));
-          if(currentIsSubset!==previousIsSubset)
+          // Shared food B alongside conflicting A/C may be a deliberate
+          // deletion+addition. Never resurrect a deleted item by unioning
+          // two overlapping but divergent complete private libraries.
+          const overlap=[...revisions].some(revision=>previous.has(revision));
+          if(currentIsSubset!==previousIsSubset||
+            (overlap&&!currentIsSubset&&!previousIsSubset))
             throw Error('Legacy food library conflict between page origins');
         }
         explicitFoodRevisions.push(revisions);

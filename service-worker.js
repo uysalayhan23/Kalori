@@ -1,5 +1,5 @@
 /* Offline app shell only: never cache API responses or private diary data. */
-const VERSION="kalori-static-v64";
+const VERSION="kalori-static-v65";
 const SHELL=["./","./index.html","./foods.html","./meal-builder.html","./profile.html","./barcode.html","./history.html","./tracking.html","./blood-pressure.html","./period-tracker.html","./health-records.js","./health-ui.js","./food-search.js","./food-discovery.js","./food-catalog.js","./packaged-foods.js","./usda-foods.js","./usda-nutrients.json","./food-nutrition-ui.js","./food-quality.js","./journal-data.js","./full-backup.js","./kalori-ui.css","./kalori-nav.js","./apple-touch-icon.png","./icon-192.png","./icon-512.png","./manifest.webmanifest"];
 function trustedShellMime(url,response){
   // A 200 login/error document can be served at the exact same URL as a JS,
@@ -30,7 +30,9 @@ self.addEventListener("install",event=>{
       for(const relative of SHELL){
         const expected=new URL(relative,self.registration.scope).href;
         const response=await cache.match(expected);
-        if(!response||!response.ok||response.url!==expected||!trustedShellMime(new URL(expected),response))return false;
+        // Response.ok also covers HTTP 206 byte ranges. A partial page/script
+        // can render online but must never count as a complete offline shell.
+        if(!response||response.status!==200||response.url!==expected||!trustedShellMime(new URL(expected),response))return false;
       }
       return true;
     };
@@ -74,7 +76,7 @@ self.addEventListener("fetch",event=>{
     try{
       const cached=await caches.open(VERSION).then(cache=>cache.match(request));
       // Defend against mis-keyed/redirected entries even inside this cache.
-      return cached&&cached.ok&&cached.url===url.href&&trustedShellMime(url,cached)?cached:null;
+      return cached&&cached.status===200&&cached.url===url.href&&trustedShellMime(url,cached)?cached:null;
     }catch{
       // Storage access may be revoked even while HTTP fetch still works.
       // Preserve the actual HTTP response (or an offline error) in that case.
@@ -93,7 +95,7 @@ self.addEventListener("fetch",event=>{
       // A server may redirect an allowed app-shell URL to an unrelated page
       // (including a CORS-enabled external login). Never persist that body
       // under a trusted offline diary URL, even when HTTP status is 200.
-      if(response.ok&&response.url===url.href&&trustedShellMime(url,response)){
+      if(response.status===200&&response.url===url.href&&trustedShellMime(url,response)){
         const copy=response.clone();event.waitUntil(caches.open(VERSION).then(cache=>cache.put(request,copy)));
       }
       return response;

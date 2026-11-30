@@ -586,4 +586,57 @@ function screen(kind,options={}){
     assert.equal(s.storage.getItem(key),null,'the health UI must never recreate cleared raw data');
   }
 }
+{
+  // A cross-tab clear removes the source record, but the edit form is a
+  // second sensitive presentation. Clearing only the list/PDF leaves the
+  // deleted BP/period note visible in editable controls indefinitely.
+  for(const kind of ['bp','period']){
+    const row=kind==='bp'
+      ?{id:'editable-bp',day:'2026-11-28',time:'10:20',sys:131,dia:89,pulse:71,note:'Gizli tansiyon notu'}
+      :{id:'editable-period',start:'2026-11-20',end:'2026-11-24',flow:'Orta',note:'Gizli adet notu'};
+    const key=api.KEYS[kind],raw=JSON.stringify({records:[row]});
+    const s=screen(kind,{initialEntries:[[key,raw]]});
+    s.get('records').children[0].children[1].children[0].dispatch('click');
+    assert.equal(s.get('note').value,row.note,'fixture enters edit mode with a private note');
+    s.storage.removeItem(key);
+    s.window.dispatch('storage',{key:null});
+    assert.equal(s.get('note').value,'',kind+' cross-tab deletion must clear the old private edit note');
+    assert.equal(s.get('cancel').hidden,true,'deleted '+kind+' record must not remain in edit mode');
+    assert.equal(s.get('records').children[0].tag,'p','deleted '+kind+' row must remain absent from the list');
+    assert.equal(s.storage.getItem(key),null,'clearing a stale edit may not repopulate deleted source data');
+  }
+}
+{
+  // A pending six-section restore is also a private-data transition. An
+  // in-flight edit of the old health snapshot must not survive visibly in
+  // the form while the list is hidden and the restored section is unstable.
+  const row={id:'edit-old',day:'2026-11-28',time:'08:00',sys:120,dia:80,pulse:70,note:'Eski hassas ölçüm'};
+  const raw=JSON.stringify({records:[row]});
+  const s=screen('bp',{initialEntries:[[api.KEYS.bp,raw]]});
+  s.get('records').children[0].children[1].children[0].dispatch('click');
+  assert.equal(s.get('note').value,row.note);
+  s.storage.setItem('kalori_restore_pending_v1','{"phase":"restoring"}');
+  s.window.dispatch('storage',{key:'kalori_restore_pending_v1'});
+  assert.equal(s.get('records').children.length,0,'pending restore hides transitional history');
+  assert.equal(s.get('note').value,'','pending restore must also hide the old private edit note');
+  assert.equal(s.get('cancel').hidden,true,'pending restore must cancel the stale edit session');
+  assert.equal(s.storage.getItem(api.KEYS.bp),raw,'canceling only the UI edit never changes historical storage');
+}
+{
+  // A single-row deletion by another tab emits a named-key storage event,
+  // whereas an unrelated new measurement should not erase an unsaved edit.
+  const original={id:'row-to-edit',day:'2026-11-28',time:'12:00',sys:118,dia:78,pulse:68,note:'Özgün not'};
+  const s=screen('bp',{initialEntries:[[api.KEYS.bp,JSON.stringify({records:[original]})]]});
+  s.get('records').children[0].children[1].children[0].dispatch('click');
+  s.get('note').value='Kaydedilmemiş yeni not';
+  api.saveRow(s.storage,'bp',{id:'different-row',day:'2026-11-29',time:'13:00',sys:125,dia:83,pulse:69,note:'Diğer tab'});
+  s.window.dispatch('storage',{key:api.KEYS.bp});
+  assert.equal(s.get('note').value,'Kaydedilmemiş yeni not','an unrelated new BP entry must preserve an unsaved edit');
+  assert.equal(s.get('cancel').hidden,false,'a still-valid row stays editable');
+  api.removeRow(s.storage,'bp',original.id,original);
+  s.window.dispatch('storage',{key:api.KEYS.bp});
+  assert.equal(s.get('note').value,'','another-tab deletion of the edited row must clear its private form');
+  assert.equal(s.get('cancel').hidden,true,'the deleted row must no longer be offered for stale edits');
+  assert.equal(api.read(s.storage,'bp').records.length,1,'only the external deletion and addition determine source health data');
+}
 console.log('PASS: simulated health UI saves, stale edits, period overlaps and range filters, deletes and Android PDF bridge.');

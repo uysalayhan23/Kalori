@@ -24,9 +24,15 @@
     if(value===undefined)return true;
     if(typeof value!=='string'||value.length>40)return false;
     const match=/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:Z|[+-](\d{2}):(\d{2}))$/.exec(value);
+    const offsetHours=match?.[5]===undefined?0:Number(match[5]);
+    const offsetMinutes=match?.[6]===undefined?0:Number(match[6]);
+    // Date.parse accepts offsets such as +23:59, although an actual UTC
+    // time-zone offset cannot exceed 14:00. Do not certify source metadata
+    // from a purported full personal backup carrying an impossible zone.
     return !!match&&day(match[1])&&Number(match[2])<=23&&Number(match[3])<=59&&
-      Number(match[4])<=59&&(match[5]===undefined||Number(match[5])<=23)&&
-      (match[6]===undefined||Number(match[6])<=59)&&Number.isFinite(Date.parse(value));
+      Number(match[4])<=59&&offsetMinutes<=59&&
+      (offsetHours<14||(offsetHours===14&&offsetMinutes===0))&&
+      Number.isFinite(Date.parse(value));
   }
   const boundedString=(v,max)=>v===undefined||(typeof v==='string'&&v.length<=max);
   const decimalQuantity=v=>typeof v==='number'||(typeof v==='string'&&

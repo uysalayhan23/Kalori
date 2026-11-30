@@ -123,6 +123,29 @@ const familiarSources=[
 ];
 require('../usda-foods.js');
 const official=globalThis.KaloriUSDAFoods.foods;
+// The shipped USDA archive contains real, differently prepared cucumber
+// pickles, but none is discoverable from the Turkish word "turşu". A generic
+// request must remain NFS, while a cucumber request offers labelled source
+// variants; never assume sugar, dill, salt or a Turkish recipe.
+for(const [query,id,name,kcal] of [
+  ['turşu','usda-2710097','Pickles, NFS',14],
+  ['ekşi salatalık turşusu','usda-169379','Pickles, cucumber, sour',11],
+  ['tatlı salatalık turşusu','usda-169378','Pickles, cucumber, sweet (includes bread and butter pickles)',91],
+  ['dereotlu salatalık turşusu','usda-168558','Pickles, cucumber, dill or kosher dill',12]
+]){
+  const match=api.search(official,query,1)[0];
+  assert.equal(match?.id,id,`${query}: choose the exact sourced pickle and preparation`);
+  assert.equal(match.name,name,`${query}: retain the original USDA name`);
+  assert.equal(match.kcal,kcal,`${query}: retain kcal/100g without estimating a recipe`);
+  assert.match(match.source,/^USDA (FNDDS|SR Legacy) /);
+  assert.ok(match.portions.some(p=>p.grams>0),`${query}: retain source portion grams`);
+  assert.ok(api.displayLabel(match).includes(name),`${query}: preserve source identity in Turkish UI`);
+}
+const cucumberPickles=api.search(official,'salatalık turşusu',20).map(food=>food.id);
+assert.ok(cucumberPickles.includes('usda-169379'),'plain cucumber pickles must offer sour source without assuming it');
+assert.ok(cucumberPickles.includes('usda-169378'),'plain cucumber pickles must offer sweet source without silently omitting it');
+assert.equal(api.search(official,'1 adet turşu',1)[0]?.id,'usda-2710097',
+  'a counted pickle query must not invent a gram weight');
 // Real, distinct USDA SR Legacy seasoning sources are present already, but
 // Turkish names can return nothing or -- for muskat -- muskrat meat/wine.
 // Do not turn a fresh herb into a dried spice or a nutmeg into nutmeg butter.

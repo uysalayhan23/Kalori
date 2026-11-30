@@ -304,7 +304,13 @@
   window.addEventListener('storage',event=>{
     // A different tab's localStorage.clear() publishes key === null. Refresh
     // private health records too, so cleared data cannot remain on-screen.
-    if(event.key===null||event.key===api.KEYS[kind]||event.key==='kalori_restore_pending_v1')reload();
+    // The edit form holds a separate copy of a private note. Merely hiding
+    // the list leaves that deleted or temporarily restored note exposed.
+    if(event.key===null)reset();
+    if(event.key===null||event.key===api.KEYS[kind]||event.key==='kalori_restore_pending_v1'){
+      reload();
+      if(editing&&(blocked||!data.records.some(row=>row.id===editing)))reset();
+    }
   });
   reset();reload();
 })();

@@ -183,7 +183,13 @@ def reported_in_turkey(row):
 
 def row_to_product(row):
     if not reported_in_turkey(row):return None
-    barcode=(row.get("code") or "").strip()
+    raw_barcode=row.get("code") or ""
+    # Check the *raw* OFF code before strip(): Python treats ASCII file and
+    # record separators (\x1c-\x1f) as whitespace. Otherwise a hidden C0
+    # prefix/suffix would be removed and a different source token silently
+    # published as a trustworthy GTIN with its nutrition and OFF URL.
+    if not safe_source_label(raw_barcode):return None
+    barcode=raw_barcode.strip()
     # Validate complete raw source fields BEFORE strip()/split() hide controls
     # in leading whitespace or in secondary brand tokens. Otherwise the
     # published shorter prefix can look like trustworthy source evidence.
