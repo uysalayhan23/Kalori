@@ -136,7 +136,23 @@ public class MainActivity extends Activity {
                 }
                 try {
                     JSONObject value=new JSONObject(json);
-                    if(!(value.opt("entries") instanceof JSONArray) || !(value.opt("water") instanceof JSONObject)){
+                    Object version=value.opt("version");
+                    // The web UI exports a six-section v3 bundle. The old
+                    // top-level entries/water check rejected every valid
+                    // Android export before the document picker even opened.
+                    if(!"kalori_backup_v3".equals(value.opt("format")) ||
+                       !(version instanceof Number) || ((Number)version).doubleValue()!=3 ||
+                       !(value.opt("journal") instanceof JSONObject) ||
+                       !(value.opt("bp") instanceof JSONObject) ||
+                       !(value.opt("period") instanceof JSONObject) ||
+                       !(value.opt("profile") instanceof JSONObject) ||
+                       !(value.opt("foods") instanceof JSONArray) ||
+                       !(value.opt("plans") instanceof JSONObject)){
+                        backupError("Yedek verisi geçerli değil.");return;
+                    }
+                    JSONObject journal=(JSONObject)value.opt("journal");
+                    if(!(journal.opt("entries") instanceof JSONArray) ||
+                       !(journal.opt("water") instanceof JSONObject)){
                         backupError("Yedek verisi geçerli değil.");return;
                     }
                 } catch(Exception error){backupError("Yedek verisi okunamadı.");return;}
