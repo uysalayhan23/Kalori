@@ -145,3 +145,33 @@ assert.notEqual(foodSearch.search(official,'dut suyu',1)[0]?.id,mulberry.id,
   'mulberry juice must not inherit the raw fruit nutrition');
 assert.ok(foodSearch.displayLabel(mulberry).startsWith('Çiğ dut ('));
 assert.ok(foodSearch.displayLabel(mulberry).includes(mulberry.name));
+
+// "Taze" is a common Turkish qualifier for whole fruit, but its generic
+// "fresh" alias does not occur in these real USDA FNDDS "..., raw" titles.
+// Verify four exact measured source records; no gram/kcal or juice conversion.
+for(const [query,sourceId,sourceName,kcal,macros,portions,turkish] of [
+  ['taze armut','usda-2709254','Pear, raw',59,[0.37,15.2,0.15],
+    [[180,'1 fruit'],[25,'1 slice/chunk'],[180,'Quantity not specified'],[125,'1 cup']],'Çiğ armut'],
+  ['taze nar','usda-2709267','Pomegranate, raw',83,[1.67,18.7,1.17],
+    [[250,'1 fruit'],[175,'1 cup'],[88,'Quantity not specified']],'Çiğ nar'],
+  ['taze şeftali','usda-2709249','Peach, raw',46,[0.91,10.1,0.27],
+    [[20,'1 slice/chunk'],[150,'1 fruit'],[155,'1 cup'],[150,'Quantity not specified']],'Çiğ şeftali'],
+  ['taze kayısı','usda-2709221','Apricot, raw',48,[1.4,11.1,0.39],
+    [[35,'Quantity not specified'],[155,'1 cup'],[10,'1 slice/chunk'],[35,'1 apricot']],'Çiğ kayısı']
+]){
+  const found=foodSearch.search(official,query,1)[0];
+  assert.equal(found?.id,sourceId,`${query} must find the measured USDA raw whole fruit`);
+  assert.equal(found.name,sourceName);
+  assert.equal(found.source,'USDA FNDDS 2021-2023');
+  assert.equal(found.kcal,kcal);
+  assert.deepEqual([found.protein,found.carbs,found.fat],macros);
+  assert.deepEqual(found.portions,portions.map(([grams,label])=>({grams,label})));
+  assert.equal(foodSearch.search(official,`1 adet ${query}`,1)[0]?.id,sourceId,
+    'a user-entered count must never invent a portion gram amount');
+  assert.ok(foodSearch.displayLabel(found).startsWith(`${turkish} (`));
+  assert.ok(foodSearch.displayLabel(found).includes(sourceName));
+}
+assert.notEqual(foodSearch.search(official,'nar suyu',1)[0]?.id,'usda-2709267',
+  'real pomegranate juice must remain separate from whole raw pomegranate');
+assert.notEqual(foodSearch.search(official,'kuru kayısı',1)[0]?.id,'usda-2709221',
+  'a dried apricot must not receive raw apricot nutrition or grams');

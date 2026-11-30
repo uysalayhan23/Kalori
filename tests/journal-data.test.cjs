@@ -598,6 +598,40 @@ assert.equal(deepMerged.entries.length,1,
  'deep but valid provenance from two legacy screens must migrate exactly once');
 assert.equal(JSON.stringify(deepMerged.entries[0]),JSON.stringify(deepOriginal),
  'deep source metadata must retain every historical value and original order');
+// JSON.parse accepts an oversized JSON exponent as Infinity. The journal
+// schema must reject even a deeply nested extra source number that cannot
+// survive JSON.stringify: otherwise strict Android migration silently turns
+// a former personal source value into null and commits LEGACY_DONE.
+const overflowMealRaw=JSON.stringify({entries:[{...entry,id:'overflow-source',
+ sourceReference:{nutrition:{sourceMagnitude:0}}}],water:{}})
+ .replace('"sourceMagnitude":0','"sourceMagnitude":1e400');
+const overflowJournal=JSON.parse(overflowMealRaw);
+assert.equal(overflowJournal.entries[0].sourceReference.nutrition.sourceMagnitude,Infinity,
+ 'the old JSON exponent really overflows native JavaScript numbers');
+assert.equal(journal.valid(overflowJournal),false,
+ 'nonfinite nested source nutrition must not qualify as a safely round-trippable journal');
+const overflowOrigins={...origins,'index.html':{[journal.KEY]:overflowMealRaw}};
+const overflowOriginsBefore=JSON.stringify(overflowOrigins);
+assert.throws(()=>journal.mergeLegacySnapshots(overflowOrigins,{strict:true}),/journal invalid|unsafe numeric/i,
+ 'strict old-origin capture must fail closed before a 1e400 provenance value becomes null');
+assert.equal(JSON.stringify(overflowOrigins),overflowOriginsBefore,
+ 'failed capture must preserve the literal 1e400 in its original six file-origin snapshots');
+for(const nonfinite of [NaN,Infinity,-Infinity]){
+ const invalidMetadata={entries:[entry],water:{},privateNutrition:{nested:[{estimate:nonfinite}]}};
+ assert.equal(journal.valid(invalidMetadata),false,
+  'unknown personal metadata must not silently turn a '+nonfinite+' number into null');
+ const beforeWrite=JSON.stringify({entries:[entry],water:{}}),protectedDisk=storage(beforeWrite);
+ assert.throws(()=>journal.write(protectedDisk,invalidMetadata),/invalid/i,
+  'a bad nested numeric value must not mutate an existing meal diary');
+ assert.equal(protectedDisk.snapshot(),beforeWrite);
+}
+const legitimateExtremeFinite={entries:[{...entry,id:'finite-source',
+ sourceReference:{nutrition:[{magnitude:1e308},{magnitude:-1e308}]} }],water:{}};
+assert.equal(journal.valid(legitimateExtremeFinite),true,
+ 'large but finite historical source metadata stays compatible');
+assert.deepEqual(JSON.parse(journal.mergeLegacySnapshots({...origins,
+ 'index.html':{[journal.KEY]:JSON.stringify(legitimateExtremeFinite)}} ,{strict:true})[journal.KEY]),
+ legitimateExtremeFinite,'valid finite source values retain exact JSON meaning in strict migration');
 const brokenProfile={...intact,'profile.html':{[profileKey]:JSON.stringify({nickname:22,measurements:[]})}};
 assert.throws(()=>journal.mergeLegacySnapshots(brokenProfile,{strict:true}),/profile/i,
   'a wrong-type profile field must not receive Android LEGACY_DONE');

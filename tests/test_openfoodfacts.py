@@ -162,6 +162,21 @@ class OFFTests(unittest.TestCase):
         self.assertIsNone(row_to_product(row))
         row=self.valid();row["proteins_100g"]="0"
         self.assertEqual(row_to_product(row)["protein"],0)
+    def test_invisible_numeric_source_controls_do_not_become_verified_nutrition(self):
+        # Python float() silently strips C0 vertical-tab/form-feed around a
+        # value. An OFF source containing those hidden controls is not clean
+        # nutrition evidence, including a macro containing only controls:
+        # str.strip() must not transform a forged field into "unknown".
+        for column in ("energy-kcal_100g", "proteins_100g", "fat_100g",
+                       "carbohydrates_100g"):
+            for corrupted in (self.valid()[column]+"\x0b", "\x0c"+self.valid()[column]):
+                with self.subTest(column=column,corrupted=repr(corrupted)):
+                    row=self.valid();row[column]=corrupted
+                    self.assertIsNone(row_to_product(row))
+            if column!="energy-kcal_100g":
+                with self.subTest(column=column,corrupted="control-only"):
+                    row=self.valid();row[column]="\x0b"
+                    self.assertIsNone(row_to_product(row))
     def test_zero_energy_chocolate_rejected(self):
         row=self.valid();row["product_name_tr"]="Çikolata";row["energy-kcal_100g"]="0"
         self.assertIsNone(row_to_product(row))

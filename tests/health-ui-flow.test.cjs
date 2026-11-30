@@ -940,4 +940,49 @@ function screen(kind,options={}){
     assert.equal(unchanged.get('cancel').hidden,false,kind+' unchanged row stays editable despite delayed event');
   }
 }
+{
+  // An imported BP/period record may carry nested historical annotations.
+  // JSON.parse creates fresh annotation objects after any other-tab write.
+  // An unrelated new row must not discard the user's unsaved, valid edit
+  // just because the identical annotation is no longer reference-equal.
+  for(const kind of ['bp','period']){
+    const original=kind==='bp'
+      ?{id:'annotated-edit',day:'2026-11-28',time:'09:30',sys:120,dia:80,pulse:70,note:'Özgün özel not'}
+      :{id:'annotated-edit',start:'2026-11-20',end:'2026-11-24',flow:'Orta',note:'Özgün özel not'};
+    original.importDetails={origin:{section:'legacy-health',sequence:[1,{v:'kaynak'}]}};
+    const key=api.KEYS[kind],raw=JSON.stringify({records:[original]});
+    const s=screen(kind,{initialEntries:[[key,raw]]});
+    s.get('records').children[0].children[1].children[0].dispatch('click');
+    s.get('note').value='Kaydedilmemiş özel taslağım';
+    const unrelated=kind==='bp'
+      ?{id:'second',day:'2026-11-29',time:'10:00',sys:125,dia:82,pulse:null,note:'Başka ölçüm'}
+      :{id:'second',start:'2026-11-27',end:'2026-11-30',flow:'Hafif',note:'Başka dönem'};
+    api.createRow(s.storage,kind,unrelated);
+    const changedRaw=s.storage.getItem(key);
+    s.window.dispatch('storage',{key});
+    assert.equal(s.get('note').value,'Kaydedilmemiş özel taslağım',
+      kind+' unchanged annotated source row must retain its valid unsaved edit after an unrelated StorageEvent');
+    assert.equal(s.get('cancel').hidden,false,kind+' same annotated row stays editable');
+    assert.equal(s.storage.getItem(key),changedRaw,kind+' draft protection never rewrites personal source bytes');
+    s.click('print');
+    assert.equal(s.get('note').value,'Kaydedilmemiş özel taslağım',
+      kind+' an explicit PDF refresh must also retain unchanged annotated edits');
+    assert.equal(s.printed.length,1,kind+' verified current health history is still printable');
+    s.submit();
+    const updated=api.read(s.storage,kind).records.find(row=>row.id==='annotated-edit');
+    assert.equal(updated.note,'Kaydedilmemiş özel taslağım',kind+' annotated row must remain savable');
+    assert.deepEqual(updated.importDetails,original.importDetails,kind+' imported metadata must be preserved exactly');
+    assert.equal(api.read(s.storage,kind).records.length,2,kind+' unrelated row must survive the draft save');
+
+    const stale=screen(kind,{initialEntries:[[key,raw]]});
+    stale.get('records').children[0].children[1].children[0].dispatch('click');
+    const revised={...original,importDetails:{origin:{section:'corrected-source',sequence:[1,{v:'kaynak'}]}}};
+    api.saveRow(stale.storage,kind,revised,original);
+    stale.window.dispatch('storage',{key});
+    assert.equal(stale.get('note').value,'',kind+' changed nested source evidence must still retire the stale sensitive edit');
+    assert.equal(stale.get('cancel').hidden,true,kind+' changed nested evidence must exit obsolete edit mode');
+    assert.deepEqual(api.read(stale.storage,kind).records[0].importDetails,revised.importDetails,
+      kind+' cancelling stale editing must never rewrite changed imported evidence');
+  }
+}
 console.log('PASS: simulated health UI saves, stale edits, period overlaps and range filters, deletes and Android PDF bridge.');

@@ -7,6 +7,23 @@
     const date=new Date(day+'T12:00:00Z');
     return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===day;
   }
+  function finiteNestedNumbers(value){
+    // JSON.parse accepts 1e400 as Infinity, but JSON.stringify silently
+    // replaces it with null. Unknown legacy meal provenance and private
+    // journal metadata must survive migration/write without that data loss.
+    // Walk iteratively so historical deeply nested JSON does not overflow
+    // the call stack; shared object references do not require rechecking.
+    const pending=[value],seen=new WeakSet();
+    while(pending.length){
+      const current=pending.pop();
+      if(typeof current==='number'&&!Number.isFinite(current))return false;
+      if(current&&typeof current==='object'&&!seen.has(current)){
+        seen.add(current);
+        for(const child of Object.values(current))pending.push(child);
+      }
+    }
+    return true;
+  }
   function valid(data){
     if(!data||typeof data!=='object'||Array.isArray(data)||!Array.isArray(data.entries)||!data.water||typeof data.water!=='object'||Array.isArray(data.water))return false;
     if(data.entries.length>100000)return false;
@@ -29,7 +46,7 @@
           !servings.every(v=>Number.isSafeInteger(v)&&v>0&&v<=5000))return false;
       }
     }
-    return true;
+    return finiteNestedNumbers(data);
   }
   function read(storage){
     // The home screen recovers v3 transactions first, but history and meal

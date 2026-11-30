@@ -43,6 +43,10 @@
     'Passion fruit, raw':'Çiğ çarkıfelek meyvesi (marakuya)',
     'Kiwi fruit, raw':'Çiğ kivi',
     'Mulberries, raw':'Çiğ dut',
+    'Pear, raw':'Çiğ armut',
+    'Pomegranate, raw':'Çiğ nar',
+    'Peach, raw':'Çiğ şeftali',
+    'Apricot, raw':'Çiğ kayısı',
     'Fish, salmon, NFS':'Somon (hazırlama türü belirtilmemiş)',
     'Grapes, raw':'Çiğ üzüm',
     'Eggplant, raw':'Çiğ patlıcan',
@@ -293,6 +297,13 @@
     // "Dut" is the genuine SR Legacy mulberry, not an English "Dutch"
     // meat/food prefix. Only the fresh/raw source is explicitly selected.
     'taze dut':'mulberries raw',
+    // The shipped FNDDS titles call fresh whole fruit "raw", not "fresh".
+    // These exact Turkish phrases select measured fruit sources only; juice,
+    // dried fruit, nutrition and gram portions stay separate and unchanged.
+    'taze armut':'pear raw',
+    'taze nar':'pomegranate raw',
+    'taze seftali':'peach raw',
+    'taze kayisi':'apricot raw',
     kiraz:'cherries raw',visne:'cherries sour red raw',
     'kuru kiraz':'cherries dried',
     'hindistan cevizi':'coconut fresh',

@@ -90,8 +90,7 @@
     // The latest source can be read on a PDF tap before its StorageEvent
     // arrives. Never leave an old private note visible once this exact row
     // has been replaced, while preserving drafts for unrelated new rows.
-    if(blocked||!current||!editBaseline||
-      Object.keys({...current,...editBaseline}).some(key=>current[key]!==editBaseline[key]))reset();
+    if(blocked||!current||!editBaseline||!sameSourceRow(current,editBaseline))reset();
   }
   function refreshAfterPdfConflict(){
     // A PDF's final raw-data comparison can discover a newer health row

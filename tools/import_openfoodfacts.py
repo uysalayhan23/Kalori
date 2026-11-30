@@ -245,6 +245,15 @@ def row_to_product(row):
     if not all(safe_source_label(value) for value in
                (name_tr,name_original,raw_brand,raw_stores,quantity,modified)):
         return None
+    # Nutrition source evidence deserves the same raw-control check as source
+    # names and GTINs. float("490\v") is 490.0 and "\v".strip() is empty:
+    # without this check, C0-contaminated energy becomes a clean-looking
+    # measured kcal and a contaminated macro can become an invented unknown.
+    # Do this before float()/strip(), retaining real numeric API values.
+    for column in ("energy-kcal_100g", "proteins_100g", "fat_100g",
+                   "carbohydrates_100g"):
+        raw=row.get(column)
+        if isinstance(raw,str) and not safe_source_label(raw):return None
     name=name_tr.strip() or name_original.strip()
     if not valid_gtin(barcode) or not name or not safe_source_label(name):return None
     # OFF community fields are source evidence. Character clipping would

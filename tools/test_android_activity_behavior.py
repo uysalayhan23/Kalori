@@ -632,8 +632,30 @@ public final class ActivityBehaviorHarness {
    CheckActivity capturingOldOrigin=new CheckActivity();
    capturingOldOrigin.startupPrefs=new MigrationPrefs();
    capturingOldOrigin.onCreate(null);
-   check(!WebView.lastWebViewClient.shouldOverrideUrlLoading(null,oldOriginRequest),
-     "unfinished migration must still allow its six explicitly supported file-origin pages");
+   // Initial six-page capture is driven by native loadUrl(), never by
+   // user-initiated links. An old page can contain normal cross-page links;
+   // once a source was captured, following one can expose its stale editor.
+   // New entries made there would be absent from the durable snapshot later
+   // certified as the HTTPS diary. Fail closed for all user file:// links,
+   // including a previous page, a future page, and the current page.
+   set(capturingOldOrigin,"legacyPageIndex",2);
+   for(String legacyUrl:new String[]{
+     "file:///android_asset/index.html",
+     "file:///android_asset/foods.html",
+     "file:///android_asset/profile.html"
+   }){
+     WebResourceRequest link=new WebResourceRequest(){
+       public Uri getUrl(){return new Uri(){
+         @Override public String getScheme(){return "file";}
+         @Override public String toString(){return legacyUrl;}
+       };}
+       public boolean isForMainFrame(){return true;}
+     };
+     check(WebView.lastWebViewClient.shouldOverrideUrlLoading(null,link),
+       "user link must not reopen/cross a legacy file-origin editor during six-page capture: "+legacyUrl);
+   }
+   check(capturingOldOrigin.startupPrefs.commits==0,
+     "blocked legacy link must never alter captured raw sources or migration flags");
    // A WebView navigation callback can race a renderer teardown or receive
    // an unreadable parcel. Broken request/URI metadata must not crash the
    // Android Activity or navigate away from the trusted private origin.

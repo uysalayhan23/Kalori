@@ -558,8 +558,16 @@ public class MainActivity extends Activity {
                     uri=request.getUrl();
                     target=uri.toString();
                     if(target.startsWith(ASSET_ORIGIN))return false;
-                    if(legacyNavigationAllowed){
-                        for(String page:LEGACY_PAGES)if((LEGACY_ORIGIN+page).equals(target))return false;
+                    // The six old file origins are opened only by our native
+                    // loadUrl() capture sequence (which does not call this
+                    // override). User links between old pages could reopen
+                    // a source whose snapshot was already committed, making
+                    // new meal edits silently vanish in the HTTPS restore.
+                    // Block even same-page links during capture; native
+                    // retries and the six-source snapshot loop still work.
+                    if(legacyNavigationAllowed && target.startsWith(LEGACY_ORIGIN)){
+                        Toast.makeText(MainActivity.this,"Eski kayıtlar aktarılıyor. Lütfen bekleyin.",Toast.LENGTH_LONG).show();
+                        return true;
                     }
                     permittedExternal=request.isForMainFrame() && "https".equals(uri.getScheme());
                 }catch(RuntimeException error){
