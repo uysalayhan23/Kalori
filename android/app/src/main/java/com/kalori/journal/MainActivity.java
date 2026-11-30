@@ -53,17 +53,19 @@ public class MainActivity extends Activity {
         runOnUiThread(()->Toast.makeText(MainActivity.this,message,Toast.LENGTH_LONG).show());
     }
     private void readLegacyStorage(WebView browser){
-        String script="(function(){var data={};var keys=['kalori_journal_v1','kalori_food_library_v1','kalori_profile_v1','kalori_daily_plans_v1'];"+
-                "for(var i=0;i<keys.length;i++){try{var value=localStorage.getItem(keys[i]);if(value!==null)data[keys[i]]=value;}catch(error){}}"+
+        String script="(function(){var data={},failed=false;var keys=['kalori_journal_v1','kalori_food_library_v1','kalori_profile_v1','kalori_daily_plans_v1'];"+
+                "for(var i=0;i<keys.length;i++){try{var value=localStorage.getItem(keys[i]);if(value!==null)data[keys[i]]=value;}catch(error){failed=true;}}"+
+                "if(failed)return JSON.stringify({__kaloriMigrationError:true});"+
                 "return JSON.stringify(data);})()";
         browser.evaluateJavascript(script,result->{
             if(browser!=view || migrationPrefs==null)return;
-            String payload="{}";
+            String payload;
             try {
                 Object decoded=new JSONArray("["+result+"]").get(0);
                 if(!(decoded instanceof String))throw new IllegalArgumentException("Migration response not text");
                 payload=(String)decoded;
                 JSONObject legacy=new JSONObject(payload);
+                if(Boolean.TRUE.equals(legacy.opt("__kaloriMigrationError")))throw new IllegalStateException("Legacy origin unreadable");
                 if(payload.getBytes(StandardCharsets.UTF_8).length>MAX_BACKUP_BYTES)throw new IllegalArgumentException("Migration too large");
                 for(String key:LEGACY_KEYS){
                     Object value=legacy.opt(key);
@@ -71,8 +73,9 @@ public class MainActivity extends Activity {
                 }
             } catch(Exception error){
                 android.util.Log.e("Kalori","Legacy migration read failed",error);
-                Toast.makeText(this,"Eski kayıtlar henüz aktarılamadı. Lütfen yedeğinizi koruyun.",Toast.LENGTH_LONG).show();
-                payload="{}";
+                Toast.makeText(this,"Eski kayıtlar okunamadı. Veriler korunuyor; uygulamayı yeniden açıp tekrar deneyin.",Toast.LENGTH_LONG).show();
+                legacyCaptureBusy=false;
+                return; // Do not certify an empty capture after a failed read.
             }
             try {
                 JSONObject copies=new JSONObject(migrationPrefs.getString(LEGACY_PENDING,"{}"));
@@ -80,7 +83,9 @@ public class MainActivity extends Activity {
                 migrationPrefs.edit().putString(LEGACY_PENDING,copies.toString()).apply();
             } catch(Exception error){
                 android.util.Log.e("Kalori","Legacy migration snapshot failed",error);
-                Toast.makeText(this,"Eski kayıtların bir bölümü aktarılamadı; kaynağı silinmedi.",Toast.LENGTH_LONG).show();
+                Toast.makeText(this,"Eski kayıtlar saklanamadı. Veriler korunuyor; uygulamayı yeniden açıp tekrar deneyin.",Toast.LENGTH_LONG).show();
+                legacyCaptureBusy=false;
+                return; // A failed preference write must never advance the page.
             }
             legacyPageIndex++;
             legacyCaptureBusy=false;

@@ -1,6 +1,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
+const vm=require('node:vm');
 const root=path.resolve(__dirname,'..');
 const java=fs.readFileSync(path.join(root,'android/app/src/main/java/com/kalori/journal/MainActivity.java'),'utf8');
 const gradle=fs.readFileSync(path.join(root,'android/app/build.gradle.kts'),'utf8');
@@ -22,6 +23,34 @@ assert.match(java,/putBoolean\(LEGACY_DONE,true\)/);
 assert.doesNotMatch(java,/\.remove\(LEGACY_PENDING\)/,'raw legacy copies must be retained for recovery');
 assert.match(java,/browser\.reload\(\)/);
 assert.match(java,/browser\.clearHistory\(\)/,'migration must not leave legacy pages on the Android back stack');
+// Exercise the exact JavaScript string embedded in MainActivity instead of
+// independently reimplementing the legacy capture logic in this test.
+const capture=java.match(/private void readLegacyStorage\(WebView browser\)\{\s*String script=([\s\S]*?);\s*browser\.evaluateJavascript\(script,result->/);
+assert.ok(capture,'legacy capture script must be present');
+const parts=[...capture[1].matchAll(/"((?:\\.|[^"\\])*)"/g)];
+assert.ok(parts.length>=2,'legacy capture script must include complete expression');
+const capturedScript=parts.map(part=>JSON.parse('"'+part[1]+'"')).join('');
+const runCapture=storage=>JSON.parse(vm.runInNewContext(capturedScript,{localStorage:storage},{timeout:1000}));
+const legacyRaw='{"entries":[{"id":"old","day":"2026-11-29","food":"Yumurta"}],"water":{}}';
+assert.equal(runCapture({getItem:key=>key==='kalori_journal_v1'?legacyRaw:null}).kalori_journal_v1,legacyRaw,
+  'available legacy journal bytes must be captured exactly');
+assert.deepEqual(runCapture({getItem:()=>null}),{},'truly empty legacy storage is not a failed read');
+const failedCapture=runCapture({getItem(){throw Error('old file origin denied')}});
+assert.equal(failedCapture.__kaloriMigrationError,true,
+  'a storage permission failure must not be treated as an intentionally empty legacy origin');
+const partialCapture=runCapture({getItem:key=>{if(key==='kalori_journal_v1')return legacyRaw;throw Error('other legacy key denied')}});
+assert.equal(partialCapture.__kaloriMigrationError,true,
+  'even a partially readable origin must not be declared fully migrated');
+assert.equal(partialCapture.kalori_journal_v1,undefined,'partial snapshots must not masquerade as complete');
+const captureJava=java.slice(java.indexOf('private void readLegacyStorage'),java.indexOf('private void restoreLegacyStorage'));
+assert.match(captureJava,/Boolean\.TRUE\.equals\(legacy\.opt\("__kaloriMigrationError"\)\)/,
+  'Java must treat failed legacy reads as errors');
+assert.doesNotMatch(captureJava,/payload="\{\}";/,
+  'Java must not replace failed reads with an empty snapshot and mark migration complete');
+assert.match(captureJava,/legacyCaptureBusy=false;\s*return;/,
+  'on capture or preferences failure, the migration must remain pending for a later retry');
+assert.equal([...captureJava.matchAll(/catch\(Exception error\)\{[\s\S]*?legacyCaptureBusy=false;\s*return;[\s\S]*?\}/g)].length,2,
+  'both unreadable origin and failed preference snapshot must stop migration rather than certify the next page');
 assert.match(java,/setAllowFileAccessFromFileURLs\(false\)/);
 assert.match(java,/setAllowUniversalAccessFromFileURLs\(false\)/);
 assert.doesNotMatch(java,/setAllowUniversalAccessFromFileURLs\(true\)/);
