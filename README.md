@@ -46,7 +46,7 @@ Türkçe, mobil uyumlu, ilk sürümü internet olmadan kullanılabilen beslenme 
 4. İsteğe bağlı hesap/senkronizasyon; veriler cihazlar arasında otomatik taşınmaz
 5. iPhone/PWA testi (Android'den sonra)
 
-Geliştirme: GitHub Actions çalıştırılmadan, commitlerde [skip ci]. Saatlik otomasyon ve manuel çalışma [geliştirme devri protokolünü](docs/DEVELOPMENT_HANDOFF.md) izler.
+Geliştirme: GitHub Actions çalıştırılmadan, commitlerde [skip ci]. Saatlik otomasyon ve manuel çalışma [geliştirme devri protokolünü](docs/DEVELOPMENT_HANDOFF.md) izler. Yeni sohbete devretmek için [eksiksiz başlangıç/kurallar dosyasını](docs/NEW_CHAT_HANDOFF.md) önce oku.
 
 **Test ve teslim kuralı:** Geliştirme boyunca kullanıcıdan APK yüklemesi veya test yapması istenmez. Tüm yapılabilir otomatik fonksiyon, ekran, Android ve veri bütünlüğü kontrolleri tamamlanınca **tek bir son kabul APK'sı** sunulur. Uygulanacak denetlenebilir kapılar: [Tek son kabul kontrol listesi](docs/RELEASE_GATES.md).
 

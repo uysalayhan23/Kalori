@@ -83,7 +83,9 @@
   }
   function markerValid(marker){
     if(!record(marker)||marker.version!==1||!Array.isArray(marker.keys)||
-       !marker.keys.length||!record(marker.before)||!record(marker.next))return false;
+       !marker.keys.length||!record(marker.before)||!record(marker.next)||
+       (marker.transactionId!==undefined&&
+        (typeof marker.transactionId!=='string'||!marker.transactionId||marker.transactionId.length>120)))return false;
     const seen=new Set();
     for(const name of marker.keys){
       if(!own(KEYS,name)||seen.has(name)||!own(marker.before,name)||!own(marker.next,name))return false;
@@ -98,6 +100,8 @@
     if(raw===null)return false;
     const marker=JSON.parse(raw);
     if(!markerValid(marker))throw Error('Pending restore marker is invalid; data protected');
+    if(storage.getItem(TRANSACTION_KEY)!==raw)
+      throw Error('Concurrent recovery marker changed; records protected');
     // Check every key before touching any; never overwrite another tab's newer data.
     for(const name of marker.keys){
       const current=storage.getItem(KEYS[name]),old=marker.before[name];
@@ -105,6 +109,8 @@
         throw Error('Pending restore conflicts with newer changes');
     }
     for(const name of [...marker.keys].reverse()){
+      if(storage.getItem(TRANSACTION_KEY)!==raw)
+        throw Error('Concurrent recovery marker changed; records protected');
       const key=KEYS[name],old=marker.before[name],current=storage.getItem(key);
       if(current===old)continue;
       // Another tab may have updated a later key after the preflight pass.
@@ -114,6 +120,8 @@
       if(old===null)storage.removeItem(key);
       else storage.setItem(key,old); // A failed write must never delete the surviving value.
     }
+    if(storage.getItem(TRANSACTION_KEY)!==raw)
+      throw Error('Concurrent recovery marker changed; records protected');
     storage.removeItem(TRANSACTION_KEY);
     return true;
   }
@@ -151,7 +159,11 @@
     }
     const data=kind==='legacy'?{journal:value}:value;
     const serialized={};for(const name of keys)serialized[name]=JSON.stringify(data[name]);
-    const marker={version:1,keys,before:{},next:{}};
+    // Two restores with identical source/target records otherwise produce
+    // byte-identical markers, so raw equality alone cannot prove ownership.
+    // This is an internal write-ahead ID; older v1 markers remain readable.
+    const transactionId=root.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2);
+    const marker={version:1,transactionId,keys,before:{},next:{}};
     for(const name of keys){marker.before[name]=before[name];marker.next[name]=fingerprint(serialized[name]);}
     // If there is no room to keep a recovery marker, refuse to touch any records.
     // A different tab may have started its restore during our snapshot or
@@ -159,15 +171,28 @@
     // replace it with ours and silently destroy its crash-recovery path.
     if(storage.getItem(TRANSACTION_KEY)!==null)
       throw Error('Concurrent restore pending; records protected');
-    storage.setItem(TRANSACTION_KEY,JSON.stringify(marker));
+    const markerRaw=JSON.stringify(marker);
+    storage.setItem(TRANSACTION_KEY,markerRaw);
     let applied=false;
     try{
       for(const name of keys){
+        // A second tab can replace our marker after the initial check. Never
+        // write records on behalf of an operation whose recovery ownership
+        // has changed.
+        if(storage.getItem(TRANSACTION_KEY)!==markerRaw)
+          throw Error('Concurrent restore took over the recovery marker');
         if(storage.getItem(KEYS[name])!==before[name])throw Error('Records changed during restore');
         storage.setItem(KEYS[name],serialized[name]);applied=true;
       }
+      if(storage.getItem(TRANSACTION_KEY)!==markerRaw)
+        throw Error('Concurrent restore took over the recovery marker');
       storage.removeItem(TRANSACTION_KEY);
     }catch(error){
+      // In particular, the no-write catch path must not erase a *foreign*
+      // write-ahead record. Only the operation that owns a marker may clean
+      // it up or use it to roll back a partly applied restore.
+      if(storage.getItem(TRANSACTION_KEY)!==markerRaw)
+        throw Error('Concurrent restore marker changed; foreign recovery protected: '+error.message);
       if(applied){
         try{recoverPending(storage)}
         catch(rollback){throw Error('Restore failed and automatic rollback is pending: '+rollback.message)}

@@ -121,10 +121,21 @@
     if(blocked)return;
     let fresh,html;
     try{
+      // A v3 restore can leave health sections temporarily inconsistent while
+      // its write-ahead recovery marker exists. Never export a partial PDF;
+      // unlike unreadable storage this is retryable after home recovery.
+      const recoveryPending=()=>localStorage.getItem('kalori_restore_pending_v1')!==null;
+      const retryRecovery=()=>feedback('Yedek geri yüklemesi tamamlanmadı. Ana ekranı açıp kurtarmayı tamamla, ardından PDF çıktısını tekrar dene.',true);
+      if(recoveryPending()){retryRecovery();return;}
       // The storage event from another tab may not have arrived yet. Export
       // the latest validated records, never a stale on-screen snapshot.
       fresh=api.read(localStorage,kind);
+      // Another tab may begin recovery during the storage read itself.
+      if(recoveryPending()){retryRecovery();return;}
       if(fresh.records.length)html=api.reportHtml(kind,fresh.records);
+      // Report formatting can take time for a long history. Recheck just
+      // before handing its snapshot to the native PDF/print bridge.
+      if(recoveryPending()){retryRecovery();return;}
     }catch(error){
       blocked=true;render();
       feedback('PDF için kayıtlar okunamadı. Eski rapor hazırlanmadı; depolamayı kontrol et.',true);

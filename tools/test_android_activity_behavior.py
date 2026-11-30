@@ -23,8 +23,10 @@ import android.widget.Toast;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Arrays;
 
 public final class ActivityBehaviorHarness {
  static class MigrationPrefs implements SharedPreferences {
@@ -111,6 +113,26 @@ public final class ActivityBehaviorHarness {
       };
    }
  }
+ // SAF ContentProviders are permitted to leave the prior trailing bytes
+ // when mode "w" is requested. An existing, larger JSON must never be
+ // followed by stale bytes after the app reports a successful export.
+ static class ExistingDocumentActivity extends CheckActivity {
+   byte[] documentBytes=new byte[256];
+   String openedMode="";
+   int cursor=0;
+   ExistingDocumentActivity(){Arrays.fill(documentBytes,(byte)'X');}
+   @Override public ContentResolver getContentResolver(){return new ContentResolver(){
+     @Override public OutputStream openOutputStream(Uri uri,String mode){
+       openedMode=mode;
+       if("wt".equals(mode))documentBytes=new byte[0];
+       cursor=0;
+       return new OutputStream(){@Override public void write(int value){
+         if(cursor==documentBytes.length)documentBytes=Arrays.copyOf(documentBytes,cursor+1);
+         documentBytes[cursor++]=(byte)value;
+       }};
+     }
+   };}
+ }
  static void set(MainActivity activity,String name,Object value)throws Exception{
    Field field=MainActivity.class.getDeclaredField(name);field.setAccessible(true);field.set(activity,value);
  }
@@ -141,6 +163,15 @@ public final class ActivityBehaviorHarness {
    check(a.opened==1 && a.closed==1,"successful backup must close stream");
    check(a.contents.size()>0,"backup must write bytes");
    check(get(a,"pendingBackup")==null,"backup must release payload");
+
+   ExistingDocumentActivity existing=new ExistingDocumentActivity();
+   String newJson="{\"entries\":[],\"water\":{}}";
+   set(existing,"pendingBackup",newJson);
+   existing.handle(302,-1,document());
+   check("wt".equals(existing.openedMode),
+     "backup must request explicit truncation; SAF mode w can retain stale tail bytes");
+   check(newJson.equals(new String(existing.documentBytes,StandardCharsets.UTF_8)),
+     "a shorter replacement backup must not contain prior document trailing bytes");
 
    a.failWrite=true;
    set(a,"pendingBackup","{\"entries\":[],\"water\":{}}");

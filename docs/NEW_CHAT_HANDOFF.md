@@ -1,0 +1,71 @@
+# Kalori — yeni sohbete eksiksiz geliştirme devri
+
+Bu belge, Ayhan Uysal'ın Kalori Android projesinin sohbetler arasında aynı ürün, güvenlik ve teslimat kurallarıyla geliştirilmesini sağlar. Anlık durum/commit için **her zaman canlı GitHub `main`** tek kaynak kabul edilir; geçmiş sohbetin yazdığı SHA başlangıç ipucudur, son söz değildir.
+
+## Zorunlu okuma sırası
+
+1. Bu belge ve [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md), [DEVELOPMENT_HANDOFF.md](DEVELOPMENT_HANDOFF.md), [RELEASE_GATES.md](RELEASE_GATES.md), `README.md`, `android/README.md`.
+2. Canlı `https://github.com/uysalayhan23/Kalori` `main` HEAD/tree, yerel `git status`, son commit'ler, `.github/workflows` olay/paths filtreleri. Yeni sohbetin eski çalışma kopyasının güncel olduğunu **varsayma**.
+3. Aktif **Kalori Güvenli Geliştirme** otomasyonu: `Automation_002e8377d3e48191a932a28bb56158d2`; `RRULE:FREQ=HOURLY`, 59. dakikada; son test edilmiş devir SHA'sı ve prompt'u. **Yeni saatlik otomasyon oluşturma veya mevcut saat/zaman dilimini sıfırlama.** Çakışmış başka tur önce tamamlandıysa yalnız en yeni `main` üzerinden ilerle.
+4. Son yüklenen `[skip ci]` commit'inin `docs` ve test kapsamını yeniden gözden geçir. Uzaktaki kodla eşleşmeyen tarihsel anlatımdan kod çıkarma.
+
+## Ürün ve UX değişmezleri
+
+- **Birincil ürün kalori/yiyecek/öğün ve su takibidir.** Tansiyon ve adet yalnız **Takip** içindeki isteğe bağlı alt özelliklerdir. Beş alt menü: **Bugün · Öğün ekle · Yiyecekler · Takip · Profil**.
+- Son derece sade, modern, profesyonel, dokunması kolay Türkçe Android ekranları; ilk ekranda hızlı işlemler ve özet. Karmaşık sayfa, sonsuz kaydırma, anlamsız derin menü yok; büyük listeler 6–8 öğelik sayfalama veya isteğe bağlı kısa açılır bölüm kullanır. 320–430 px, %200 yazı, en az 44–48 px dokunma hedefi, semantik etiket, klavye odağı, ekran okuyucu, 4.5:1 metin kontrastı hedefi.
+- Kullanıcı **ara APK kurmayacak/test etmeyecek**; yalnız tüm yapılabilir dahili otomatik testler, Android kaynak ve son kalite kapıları bittikten sonra **bir kez** Android fiziksel cihaz kabulü istenebilir. **iPhone en sondadır.** Gerçek cihaz/emülatör/TalkBack/Android PDF/SAF testleri yapılmadıysa yapılmış gibi anlatma.
+- Su: 250 ve 500 ml hızlı ekleme, günlük toplam ve Pazartesi–Pazar haftalık özet; eski `water` bardak sayımları **bilinmeyen hacimli** ve ayrı tutulur, 200/250 ml tahminiyle kesinlikle ml toplamına katılmaz. Yeni `waterServings` olayları kendi kesin ml değerlerini tutar. Undo son ml olayını, yalnız yoksa eski bardak sayısını azaltır.
+- Yiyecek bulma: 13.224 gerçek USDA FNDDS/SR Legacy çevrimdışı kaydı ve özgün kaynak kimlikleri/gram porsiyonları korunur; Türkçe sorgu eşlemesi özgün kaynak adını değiştirmez. `%2 süt`, `3,25% süt`, `%100 meyve suyu` gibi yüzde ifadeleri ürün niteliğidir; gerçekte %3 yoksa %3,7 ürünü yanlış eşleşmez. 100 g/100 ml, çiğ/pişmiş, gram/sıvı birimi ve kaynak güvenilirliği açık olmalı. Besin değeri, gramaj, kalori **uydurulmaz**; eksik enerji 0 yapılmaz. Kaynak bulunamazsa kullanıcı adıyla enerji bilinmiyor olarak öğüne ekleyebilir. Open Food Facts yalnız kullanıcı başlatınca sorgulanır; API verisi/barkod özel kayıtları ezemez.
+- Tansiyon/adet: tarihsel düzenleme, silme ve filtreleme; yerel PDF çıkışı. Tanı/tedavi/tıbbi tahmin üretme. Sağlık verisi, PDF, yedekleme hassastır; HTML/JS enjeksiyonuna ve eski sekmeden güncel verinin ezilmesine karşı koruma şarttır.
+
+## Kalıcı veri ve Android mimarisi
+
+- Ortak HTML/CSS/JavaScript Android WebView/çevrimdışı kabukla çalışır; `android/app/src/main/java/com/kalori/journal/MainActivity.java` yerel Android köprüsüdür. `tools/sync_android_assets.py`, `android/app/build.gradle.kts` Android web varlıklarını üretir; `service-worker.js` sürümü **web dosyası değiştiğinde** test-first artırılır.
+- Tek kullanıcının cihaz içi verileri: `kalori_journal_v1`, `kalori_bp_v1`, `kalori_period_v1`, `kalori_profile_v1`, `kalori_food_library_v1`, `kalori_daily_plans_v1` ve geri yükleme işareti `kalori_restore_pending_v1`. V3 tek JSON yedek bu **altı bölümün hepsini** saklar; eski v1/v2 formatların uyumu korunur. `journal-data.js`, `full-backup.js`, `health-records.js` şema ve korumaları ana sözleşmedir. Bozuk/eksik/kota dolu depolamayı sessizce sıfırlama, eski kullanıcı verisini keyfi silme veya yeniden yorumlama.
+- Eski Android `file:///android_asset/` sayfalarının altı ayrı yerel depolama kökeni, yeni güvenli HTTPS `appassets` kökenine tam ve kayıpsız aktarılır. Katı v3 uyumlu veri kontrolleri, eski kaynakların korunması, kurtarma markeri kalıcılığı, `SharedPreferences.commit()` doğrulaması, callback URL/indeks sabitlemesi, çok anahtarlı rollback ve çakışmada başarısızlığı açık bildirme korunmalı. Gerçek Web Storage atomik CAS sağlamaz: snapshot recheck yarış penceresini azaltır ancak fiziksel atomiklik iddia edilmez.
+- Android SAF JSON yedeği, var olan daha büyük dosyanın son baytlarının kalmaması için açık truncate (`openOutputStream(...,"wt")`) ister. Gerçek belge sağlayıcısı kabulü son aşamada açık kalır.
+- Günlük/öğün/su, sağlık ve yedekleme işlemleri başka sekmedeki güncel verileri sessizce ezemez; pending restore sırasında PDF/export güvenle durmalı. İmkânsız takvim tarihleri geçerli günlük veya v3 yedek olarak kabul edilmemeli; gerçek artık yıllar korunmalı.
+
+## Değişmez çok ajanlı iş akışı
+
+Her turda mümkün olan **en fazla gerçekten yararlı uzman ajanı** farklı dosya sahipliklerinde paralel çalıştır; örnek altı rol: (1) Android native/SAF/legacy, (2) v3 yedek/transaction, (3) gerçek USDA ve Türkçe besin, (4) sağlık/adet/tansiyon/PDF, (5) mobil günlük/su/erişilebilirlik, (6) salt-okunur bağımsız QA/red-team. Root ayrıca ilgili çapraz veri/journal regresyonunu ve bütünleştirmeyi sahiplenir. Dosya çatışmasını baştan önle; alt ajanlar **commit/push yapmaz**.
+
+1. **TESPİT:** Güncel canlı `main` ve kaynak/test sözleşmesi üzerinden yüksek öncelikli, kullanıcıyı etkileyen gerçek kusuru seç.
+2. **KANIT/RED:** Deterministik negatif test önce başarısız olsun; eski regresyon ve yeniden üretilemeyen varsayımı iş tamamlandı diye sunma.
+3. **ONAR:** Gereken en dar tutarlı değişikliği yap; USDA gerçek besin kaynakları, tüm eski kayıtlar, v3 yedek ve Android migration sınırlarını koru.
+4. **GREEN:** Hedef test, çapraz negatif QA, **bütün** yerel Python/Node/DOM/Android davranış/şema/erişilebilirlik testleri, asset eşleşmesi ve **gerçek Java kaynak derlemesi** geçsin. Ara APK yok.
+5. **TESLİM:** `.github/workflows` dosyasına dokunma, Actions/PR/branch/create/workflow_dispatch/re-run/Pages dağıtımı başlatma. Canlı uzak `main` SHA ve yerel parent eşleşmesini doğrula. `[skip ci]` commit, GitHub **expected_sha** kilidi ve **force=false**, fast-forward; uzaktan geri oku ve yerel/uzak tree birebir eşleşmesini doğrula. Çakışırsa force yok, yeniden devral.
+6. **OTOMASYON:** Yalnız **var olan** saatlik otomasyonun prompt'una yeni SHA, tree, RED→GREEN düzeltmeler, tam test sonuçları ve açık gerçek cihaz kapılarını ekle. Zamanlama/etkinlik/çok ajanlı kural değişmesin; yeniden peek ile doğrula.
+7. **DEVİR:** Bu belge, `DEVELOPMENT_HANDOFF.md`, `RELEASE_GATES.md` ve sonraki sohbet prompt'u en yeni gerçek commit ile tutarlı kalsın; her turun sonunda kullanıcının istediği **Devam et** butonu sun.
+
+## Yerel doğrulama yolları
+
+Çalışma ortamı her sohbette yeniden başlatılabilir; aşağıdaki yollar varsa kullan, **yoksa keşfet** ve eksik derleme aracını PASS gösterme:
+
+```bash
+JAVA_HOME=/workspace/scratch/6490ab364cb6/kalori-toolchain/jdk-17.0.21.1+2 \
+PATH=/workspace/scratch/6490ab364cb6/kalori-toolchain/jdk-17.0.21.1+2/bin:$PATH \
+python3 tools/verify_pre_apk.py --release
+```
+
+```bash
+JAVA_HOME=/workspace/scratch/6490ab364cb6/kalori-toolchain/jdk-17.0.21.1+2 \
+ANDROID_HOME=/workspace/scratch/6490ab364cb6/kalori-toolchain/sdk \
+GRADLE_USER_HOME=/workspace/scratch/6490ab364cb6/kalori-toolchain/gradle-cache \
+PATH=/workspace/scratch/6490ab364cb6/kalori-toolchain/jdk-17.0.21.1+2/bin:$PATH \
+/workspace/scratch/6490ab364cb6/kalori-toolchain/gradle-8.9/bin/gradle \
+  -p android --no-daemon --console plain --max-workers=2 \
+  :app:mergeDebugAssets :app:compileDebugJavaWithJavac
+```
+
+**YASAK:** Gradle APK paketleme görevleri, GitHub Actions kullanımı, tekrar tekrar kullanıcıya cihaz testi yaptırma, uydurma kaynak/gram/kcal, force push, main dışı yeni dal/PR, eski kullanıcı kayıtlarını temizleme.
+
+## Son kabulde açık kalanlar
+
+Android fiziksel cihazda eski sürümden yükseltme, farklı WebView depolama kökenleri, güç kesintisi/izin/depolama hatası, gerçek Android SAF kaydet/geri yükle, Android yazdırma PDF, TalkBack ve %200 metin/320–430 px ekran, tamamen çevrimdışı davranış; ardından tek final APK kabulü. iPhone ancak bundan **sonra**. Yerel testlerin geçtiğini cihaz PASS diye adlandırma.
+
+## Sohbet devri için açılış şablonu
+
+Yeni sohbete aşağıdaki talimatı yapıştır; `main` ve saatlik otomasyondan **canlı** bilgi okunmadan yeni değişiklik yapma:
+
+> `uysalayhan23/Kalori` Android projesini bu sohbetin devamı olarak devral. Önce GitHub canlı `main` HEAD/tree, çalışma kopyası, mevcut **Kalori Güvenli Geliştirme** saatlik otomasyonu (`Automation_002e8377d3e48191a932a28bb56158d2`) ve repodaki `docs/NEW_CHAT_HANDOFF.md`, `docs/PRODUCT_BRIEF.md`, `docs/DEVELOPMENT_HANDOFF.md`, `docs/RELEASE_GATES.md` belgelerini oku. O belgelerdeki TÜM ürün ilkelerini, veri/USDA/porsiyon doğruluğunu, su-eski bardak ayrımını, adet/tansiyon/PDF, v3 yedek ve eski Android veri geçişi garantilerini, Android önceliğini ve maksimum yararlı uzman ajanlı test-first geliştirme protokolünü aynen uygula. Sıradaki kanıtlanabilir yüksek öncelikli hatayı bağımsız RED testle bul, en dar onarımı yap, tüm yerel test/Android asset/gerçek Java derlemesini çalıştır. `[skip ci]` ile beklenen HEAD `force=false` yalnız mevcut `main`e güvenle teslim et; yeni commit'i bu aynı saatlik otomasyonun prompt'una eşitle. GitHub Actions, workflow değiştirme, branch/PR/create, Pages dağıtımı, ara APK ve benden test isteme yok. Tamamlananları ve açık gerçek cihaz kabul kapılarını dürüstçe aktar. Yeni sohbette de bu düzenle otomatik ilerle ve her tamamlanan tur sonunda **Devam et** butonu ver. Kullanıcı bu iş kapsamındaki olağan onarım ve testlere izin verdi; erişim/koruma engellerini aşmadan işlemleri yürüt.`

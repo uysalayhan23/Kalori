@@ -4,9 +4,9 @@ const path=require('node:path');
 const vm=require('node:vm');
 const api=require('../health-records.js');
 const code=fs.readFileSync(path.join(__dirname,'../health-ui.js'),'utf8');
-function screen(kind){
+function screen(kind,options={}){
   const values=new Map(),nodes=new Map(),printed=[];
-  const storage={getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>values.set(k,v)};
+  const storage={getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
   function element(tag){
     return {tag,children:[],listeners:{},style:{},hidden:false,value:'',textContent:'',className:'',
       addEventListener(event,fn){this.listeners[event]=fn;},
@@ -20,7 +20,8 @@ function screen(kind){
   const document={body:{dataset:{kaloriKind:kind},appendChild(){}},getElementById:id=>nodes.get(id),createElement:element};
   const window={addEventListener(){}};
   const bridge={printReport:(html,title)=>printed.push({html,title})};
-  const context={document,window,localStorage:storage,KaloriHealthRecords:api,KaloriAndroid:bridge,confirm:()=>true,
+  const sourceApi=options.afterReport?{...api,reportHtml(...args){const html=api.reportHtml(...args);options.afterReport(storage);return html;}}:api;
+  const context={document,window,localStorage:storage,KaloriHealthRecords:sourceApi,KaloriAndroid:bridge,confirm:()=>true,
     Date,Math,setTimeout:()=>{},globalThis:null};
   context.globalThis=context;
   vm.runInNewContext(code,context,{timeout:1000});
@@ -92,5 +93,38 @@ function screen(kind){
   s.click('print');
   assert.equal(s.printed.length,1,'unreadable health storage must not print a stale personal report');
   assert.match(s.get('status').textContent,/okunamadı|açılamadı|kontrol/i);
+}
+{
+  const s=screen('period');
+  s.get('start').value='2026-11-20';s.get('end').value='2026-11-24';s.get('flow').value='Hafif';s.get('note').value='Kişisel dönem';s.submit();
+  const key='kalori_restore_pending_v1';
+  s.storage.setItem(key,'{"version":1,"keys":["period"]}');
+  s.click('print');
+  assert.equal(s.printed.length,0,'a combined v3 recovery transaction must prevent exporting potentially partial period records');
+  assert.match(s.get('status').textContent,/geri yükleme|kurtarma|yedek/i,'the user needs a clear retry warning');
+  s.storage.removeItem(key);s.click('print');
+  assert.equal(s.printed.length,1,'PDF export can resume after the backup recovery marker clears');
+}
+{
+  const s=screen('bp');
+  s.get('day').value='2026-11-29';s.get('time').value='10:00';s.get('sys').value='123';s.get('dia').value='81';s.get('pulse').value='72';s.get('note').value='Eşzamanlı';s.submit();
+  const key='kalori_restore_pending_v1',originalGet=s.storage.getItem.bind(s.storage);
+  let interleaved=false;
+  s.storage.getItem=keyRead=>{
+    const value=originalGet(keyRead);
+    if(keyRead===api.KEYS.bp&&!interleaved){interleaved=true;s.storage.setItem(key,'{"version":1,"keys":["bp"]}');}
+    return value;
+  };
+  s.click('print');
+  assert.equal(interleaved,true,'test must inject an active recovery after the initial guard and during health snapshot read');
+  assert.equal(s.printed.length,0,'recovery starting during BP snapshot must not export a potentially partial report');
+  assert.match(s.get('status').textContent,/geri yükleme|kurtarma|yedek/i);
+}
+{
+  const s=screen('bp',{afterReport:storage=>storage.setItem('kalori_restore_pending_v1','{"version":1,"keys":["bp"]}')});
+  s.get('day').value='2026-11-29';s.get('time').value='11:15';s.get('sys').value='120';s.get('dia').value='80';s.get('pulse').value='65';s.get('note').value='PDF hazırlığı';s.submit();
+  s.click('print');
+  assert.equal(s.printed.length,0,'v3 recovery starting while formatting the printable HTML must also block partial PDF export');
+  assert.match(s.get('status').textContent,/geri yükleme|kurtarma|yedek/i);
 }
 console.log('PASS: simulated health UI saves, stale edits, period overlaps and range filters, deletes and Android PDF bridge.');

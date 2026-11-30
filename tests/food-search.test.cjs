@@ -123,6 +123,39 @@ const familiarSources=[
 ];
 require('../usda-foods.js');
 const official=globalThis.KaloriUSDAFoods.foods;
+// An unqualified "yoğurt" must not default to a sweetened tube, and a plain
+// yogurt request must not fuzzy-match "sade" to "made" in a fruit smoothie.
+// These are different USDA foods and have different sourced energy values.
+const genericYogurt=official.find(food=>food.id==='usda-2705414'&&food.name==='Yogurt, NFS');
+const plainYogurt=official.find(food=>food.id==='usda-2705417'&&food.name==='Yogurt, NS as to type of milk, plain');
+assert.ok(genericYogurt&&plainYogurt&&genericYogurt.kcal===94&&plainYogurt.kcal===63,
+  'source records for generic and plain yogurt must remain unchanged');
+assert.equal(api.search(official,'yoğurt',1)[0]?.id,genericYogurt.id,
+  'generic yogurt must rank before a yogurt tube or flavored recipe');
+for(const query of ['sade yoğurt','yoğurt sade','1 kase sade yoğurt'])
+  assert.equal(api.search(official,query,1)[0]?.id,plainYogurt.id,
+    'plain yogurt must not become a strawberry banana smoothie via fuzzy matching: '+query);
+assert.equal(api.search(official,'sade soda',1)[0]?.name,'Beverages, carbonated, club soda',
+  'adding a verified plain-food adjective must preserve sourced club-soda search');
+// A diet cola has a real source record. "Rum and diet cola" is a different,
+// alcoholic food (60 kcal/100g) and must never be the first non-alcoholic
+// cola suggestion merely because its English word order matches the query.
+const dietCola=official.find(food=>food.id==='usda-2710542'&&food.name==='Soft drink, cola, diet');
+assert.ok(dietCola&&dietCola.kcal===2&&/^USDA FNDDS/.test(dietCola.source),
+  'a verified non-alcoholic USDA FNDDS diet-cola source must be present');
+for(const query of ['diyet kola','kola diyet','light kola','kola light','diet cola','cola diet'])
+  assert.equal(api.search(official,query,1)[0]?.id,dietCola.id,
+    'non-alcoholic diet cola must rank before alcoholic rum/vodka/whiskey cocktails: '+query);
+for(const query of ['diyet kola','light kola','diet cola']){
+  const suggestions=api.search(official,query,20);
+  assert.ok(suggestions.length>0&&suggestions.every(food=>
+    /^Soft drink, cola,/.test(food.name)&&/diet/.test(food.name)),
+  'diet cola suggestions must not mix alcoholic cocktails into subsequent meal choices: '+query);
+}
+for(const [query,expectedId] of [['Rum and diet cola','usda-2710661'],
+  ['Vodka and diet cola','usda-2710667'],['Whiskey and diet cola','usda-2710658']])
+  assert.equal(api.search(official,query,1)[0]?.id,expectedId,
+    'explicit alcoholic cocktail searches must still find their own unchanged USDA source: '+query);
 const milkTwoPercent=official.find(food=>food.id==='usda-2705386'&&food.name==='Milk, reduced fat (2%)');
 assert.ok(milkTwoPercent&&milkTwoPercent.kcal===50,'the real USDA 2% milk source is present without invented nutrition');
 const sourcedPlainTwoPercentMilk=official.filter(food=>food.name==='Milk, reduced fat (2%)'||

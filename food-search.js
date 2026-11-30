@@ -70,7 +70,7 @@
     misir:'corn',bulgur:'bulgur',irmik:'semolina',un:'flour',bal:'honey',
     sarimsak:'garlic',brokoli:'broccoli',marul:'lettuce',zeytin:'olive',
     salata:'salad',sise:'bottled',
-    gogus:'breast',gogsu:'breast',sarisi:'yolk',aki:'white',pilav:'pilaf',pilavi:'pilaf',
+    gogus:'breast',gogsu:'breast',sarisi:'yolk',aki:'white',sade:'plain',pilav:'pilaf',pilavi:'pilaf',
     maden:'mineral',soda:'soda',corbasi:'soup'
   });
   // One Turkish word may translate to multiple complete English food terms.
@@ -80,6 +80,9 @@
     'maden suyu':'mineral water','gazli su':'carbonated club soda',
     'sade soda':'carbonated club soda','sise su':'water bottled',gazoz:'soft drink',
     kola:'soft drink cola','sise kola':'soft drink cola',
+    'diyet kola':'soft drink cola diet','kola diyet':'soft drink cola diet',
+    'light kola':'soft drink cola diet','kola light':'soft drink cola diet',
+    'diet cola':'soft drink cola diet','cola diet':'soft drink cola diet',
     'patates kizartmasi':'potato french fries','elma suyu':'apple juice',
     'uzum suyu':'grape juice','nar suyu':'pomegranate juice',
     'mercimek corbasi':'soup lentil',
@@ -168,12 +171,18 @@
     const queryPercents=[...String(query).matchAll(/(?:%(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)%)/g)]
       .map(match=>Number((match[1]||match[2]).replace(',','.')));
     const percentQuery=queryPercents.length>0;
+    const verifiedDietCola=phraseAliases[q]==='soft drink cola diet';
     const ranking=[],seen=new Set();
     function collect(tokens,penalty,strict=[]){
       const phrase=tokens.join(' ');
       for(const food of foods){
         if(seen.has(food))continue;
         const {title,full,tokens:terms,percents}=indexed(food),barcode=String(food.barcode||'');
+        // An unqualified soft drink cannot be an alcoholic mixer. For this
+        // verified USDA phrase, display only actual sourced soft-drink cola
+        // variants; do not silently hide the user's own non-USDA foods.
+        if(verifiedDietCola&&/^USDA (FNDDS|SR Legacy) /.test(food.source||'')&&
+          !(title.startsWith('soft drink cola')&&title.includes('diet')))continue;
         // Percentages identify a different composition, not a prefix token:
         // 3% milk must not match 3.7% or 3.25% milk. This check uses only
         // percentages explicitly present in the unmodified source name.
@@ -190,9 +199,12 @@
         const exactTerms=tokens.every(word=>terms.includes(word));
         // Default to a recognizable basic ingredient rather than a recipe
         // ("egg" -> whole egg before egg burrito; "water" -> tap water).
+        const plainUnspecifiedYogurt=tokens.length===2&&tokens.includes('yogurt')&&tokens.includes('plain')&&
+          title==='yogurt ns as to type of milk plain';
         const basic=tokens.length===1&&((tokens[0]==='egg'&&title.startsWith('egg whole '))||
           (tokens[0]==='milk'&&title.startsWith('milk whole'))||
           (tokens[0]==='water'&&title.startsWith('water tap'))||
+          (tokens[0]==='yogurt'&&title==='yogurt nfs')||
           (tokens[0]==='soda'&&title==='beverages carbonated club soda'))||
           (tokens.length===2&&tokens[0]==='ice'&&tokens[1]==='cream'&&title==='ice cream nfs')||
           (tokens.length===2&&tokens[0]==='soft'&&tokens[1]==='drink'&&title==='soft drink nfs');
@@ -202,9 +214,19 @@
         const percentIngredient=percentQuery&&tokens.length===2&&(
           (/^\d+$/.test(tokens[0])&&terms[0]===tokens[1]&&terms.includes(tokens[0]))||
           (/^\d+$/.test(tokens[1])&&terms[0]===tokens[0]&&terms.includes(tokens[1])));
-        const score=(title===phrase?0:title.startsWith(phrase)?1:full.includes(phrase)?2:3)+penalty+(exactTerms?0:2)-(basic?1:0);
+        // "sade yoğurt" and "yoğurt sade" must resolve to the same FNDDS
+        // plain yogurt with milk type unspecified, not a randomly ranked
+        // low-fat/whole-milk variant with materially different nutrition.
+        const score=(title===phrase?0:title.startsWith(phrase)?1:full.includes(phrase)?2:3)+penalty+(exactTerms?0:2)-
+          (plainUnspecifiedYogurt?3:basic?1:0);
         ranking.push({food,score,percentIngredient});seen.add(food);
       }
+    }
+    // Search exact non-alcoholic diet cola before short cocktail matches can
+    // occupy the de-duplication set; no nutrition or source field is altered.
+    if(verifiedDietCola){
+      const canonical=phraseAliases[q].split(' ');
+      collect(canonical,0,canonical.map(()=>true));
     }
     collect(words,0);
     // Preserve source-qualified Turkish multiword aliases, e.g. "100%
@@ -218,7 +240,7 @@
     if(phraseAliases[phraseKey]){
       const translated=phraseAliases[phraseKey].split(' ');
       if(phraseKey!==q)translated.push(phraseKey===prefixKey?percentPrefix:percentSuffix);
-      collect(translated,2,translated.map(()=>true));
+      if(!verifiedDietCola)collect(translated,2,translated.map(()=>true));
     }
     for(const row of expansions(words))collect(row.tokens,2,row.strict);
     // Typo suggestions are deliberately considered only when there is no exact/prefix match.

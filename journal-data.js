@@ -2,22 +2,27 @@
 (function(root){
   'use strict';
   const KEY='kalori_journal_v1';
+  function calendarDay(day){
+    if(typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day))return false;
+    const date=new Date(day+'T12:00:00Z');
+    return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===day;
+  }
   function valid(data){
     if(!data||typeof data!=='object'||Array.isArray(data)||!Array.isArray(data.entries)||!data.water||typeof data.water!=='object'||Array.isArray(data.water))return false;
     if(data.entries.length>100000)return false;
     const ids=new Set();
     for(const e of data.entries){
-      if(!e||typeof e!=='object'||Array.isArray(e)||typeof e.id!=='string'||!e.id||e.id.length>160||ids.has(e.id)||typeof e.day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(e.day)||typeof e.food!=='string'||!e.food.trim()||e.food.length>300)return false;
+      if(!e||typeof e!=='object'||Array.isArray(e)||typeof e.id!=='string'||!e.id||e.id.length>160||ids.has(e.id)||!calendarDay(e.day)||typeof e.food!=='string'||!e.food.trim()||e.food.length>300)return false;
       ids.add(e.id);
       for(const k of ['kcal','protein','fat','carbs'])if(e[k]!=null&&(typeof e[k]!=='number'||!Number.isFinite(e[k])||e[k]<0||e[k]>10000))return false;
     }
-    for(const [day,v] of Object.entries(data.water))if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||typeof v!=='number'||!Number.isFinite(v)||v<0||v>1000)return false;
+    for(const [day,v] of Object.entries(data.water))if(!calendarDay(day)||typeof v!=='number'||!Number.isFinite(v)||v<0||v>1000)return false;
     // Legacy "water" values are glass counts of unknown size. New measured
     // servings stay separate; never silently convert historical glasses to ml.
     if(data.waterServings!==undefined){
       if(!data.waterServings||typeof data.waterServings!=='object'||Array.isArray(data.waterServings)||Object.keys(data.waterServings).length>36500)return false;
       for(const [day,servings] of Object.entries(data.waterServings)){
-        if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Array.isArray(servings)||servings.length>1000||
+        if(!calendarDay(day)||!Array.isArray(servings)||servings.length>1000||
           !servings.every(v=>Number.isSafeInteger(v)&&v>0&&v<=5000))return false;
       }
     }
@@ -41,7 +46,7 @@
   function water(data,day,delta){const count=data.water[day]||0;return {...data,water:{...data.water,[day]:Math.min(1000,Math.max(0,count+delta))}}}
   function waterSummary(data,day){return {ml:(data.waterServings?.[day]||[]).reduce((total,ml)=>total+ml,0),legacyGlasses:data.water[day]||0}}
   function waterWeek(data,selectedDay){
-    if(typeof selectedDay!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(selectedDay))return null;
+    if(!calendarDay(selectedDay))return null;
     const date=new Date(selectedDay+'T12:00:00Z');
     if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==selectedDay)return null;
     date.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7);
@@ -55,7 +60,7 @@
       mlTotal:days.reduce((sum,d)=>sum+d.ml,0),legacyGlassesTotal:days.reduce((sum,d)=>sum+d.legacyGlasses,0)};
   }
   function addWaterMl(data,day,ml){
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isSafeInteger(ml)||ml<=0||ml>5000)throw Error('Invalid water amount or day');
+    if(!calendarDay(day)||!Number.isSafeInteger(ml)||ml<=0||ml>5000)throw Error('Invalid water amount or day');
     const servings=data.waterServings?.[day]||[];
     if(servings.length>=1000)throw Error('Invalid water log length');
     return {...data,waterServings:{...(data.waterServings||{}),[day]:[...servings,ml]}};

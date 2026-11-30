@@ -322,7 +322,9 @@ public class MainActivity extends Activity {
             }
             if(resultCode==RESULT_OK && data!=null && data.getData()!=null && json!=null){
                 boolean saved=false;
-                try(OutputStream stream=getContentResolver().openOutputStream(data.getData(),"w")){
+                // SAF providers may leave stale trailing bytes in mode "w".
+                // Explicit truncation keeps a shorter replacement JSON valid.
+                try(OutputStream stream=getContentResolver().openOutputStream(data.getData(),"wt")){
                     if(stream==null)throw new IOException("No output stream");
                     stream.write(json.getBytes(StandardCharsets.UTF_8));
                 }

@@ -31,6 +31,20 @@ const badBackup={entries:[{...entry,kcal:-5}],water:{}};
 assert.equal(journal.valid(badBackup),false);
 assert.equal(journal.valid({entries:[entry,entry],water:{}}),false);
 assert.equal(journal.valid({entries:[entry],water:{[day]:1}}),true);
+// Regex-only dates previously accepted impossible days. Once imported, those
+// records hide from real calendar navigation and corrupt v3 history semantics.
+for(const invalidDay of ['2026-02-30','2025-02-29','2026-04-31','2026-13-01','2026-00-15']){
+ assert.equal(journal.valid({entries:[{...entry,day:invalidDay}],water:{}}),false,
+  'an impossible meal day must never enter the journal: '+invalidDay);
+ assert.equal(journal.valid({entries:[],water:{[invalidDay]:2}}),false,
+  'an impossible legacy glass day must never enter a v3 backup: '+invalidDay);
+ assert.equal(journal.valid({entries:[],water:{},waterServings:{[invalidDay]:[250]}}),false,
+  'an impossible measured-water day must never enter a v3 backup: '+invalidDay);
+ assert.throws(()=>journal.addWaterMl({entries:[],water:{}},invalidDay,250),/invalid/i,
+  'quick-add must reject an impossible calendar day: '+invalidDay);
+}
+assert.equal(journal.valid({entries:[{...entry,day:'2024-02-29'}],water:{'2024-02-29':1}}),true,
+ 'real leap days must remain compatible with historical data');
 const restored=storage(JSON.stringify({entries:[],water:{}}));
 journal.write(restored,{entries:[entry],water:{[day]:2}});
 assert.equal(journal.read(restored).entries.length,1);

@@ -151,6 +151,28 @@ async function scenario(failWrite=false,initial=null,restoreFile=null,confirmRes
  assert.match(tabs.get('feedback').textContent,/okunamadı/);
  tabs.get('waterAdd').click();
  assert.match(tabs.get('feedback').textContent,/önce yedekleyin/);
+ // Another tab can write after the home page reads the shared journal but
+ // before its quick water, meal or delete action commits. Its newer meal must
+ // never disappear behind the older in-memory snapshot.
+ const competing=await scenario(false);
+ const otherTab=journal.add(journal.read(competing.store),{
+  id:'other-tab-meal',day:'2026-10-12',food:'Başka sekmenin yeni öğünü',kcal:120
+ });
+ const otherRaw=JSON.stringify(otherTab);
+ const originalRead=competing.store.getItem.bind(competing.store);
+ let changedAfterRead=false;
+ competing.store.getItem=key=>{
+  const raw=originalRead(key);
+  if(key===journal.KEY&&!changedAfterRead){changedAfterRead=true;competing.backing.set(key,otherRaw)}
+  return raw;
+ };
+ competing.get('waterAdd').click();
+ assert.equal(competing.backing.get(journal.KEY),otherRaw,
+  'home quick water add must not overwrite a newer meal written by another tab after journal read');
+ assert.equal(competing.get('water').textContent,'0 ml',
+  'a rejected concurrent water update must not pretend that water was saved');
+ assert.match(competing.get('feedback').textContent,/başka sekmede|değişti|yenile/i,
+  'home screen should explain concurrent record changes and the safe retry');
  const racing=await scenario(false);
  let resolveFile;
  const deferred=new Promise(resolve=>{resolveFile=resolve});

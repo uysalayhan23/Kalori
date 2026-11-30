@@ -146,6 +146,90 @@ assert.deepEqual(bytes(parallelTarget),parallelBefore,
   'a concurrent restore marker must prevent all unrelated personal-data overwrites');
 assert.equal(parallelTarget.getItem(backup.TRANSACTION_KEY),foreignMarker,
   'the first tab’s write-ahead marker must be retained byte-for-byte for crash recovery');
+// A second tab can replace the marker AFTER our restore writes its own marker.
+// If the first section has concurrently changed, the old catch branch must
+// never delete the second tab's crash-recovery marker.
+const markerTakeover=storage(second);
+const concurrentJournal=JSON.stringify(first.journal);
+let ownMarkerWritten=false,markerTakeoverDone=false;
+const interruptedBySecondRestore={
+  getItem(key){
+    if(key===backup.KEYS.journal&&ownMarkerWritten&&!markerTakeoverDone){
+      markerTakeoverDone=true;
+      markerTakeover.setItem(backup.TRANSACTION_KEY,foreignMarker);
+      markerTakeover.setItem(journal.KEY,concurrentJournal);
+    }
+    return markerTakeover.getItem(key);
+  },
+  setItem(key,value){markerTakeover.setItem(key,value);if(key===backup.TRANSACTION_KEY)ownMarkerWritten=true;},
+  removeItem:key=>markerTakeover.removeItem(key)
+};
+assert.throws(()=>backup.restore(interruptedBySecondRestore,saved),/changed|concurrent|restore/i,
+  'a stale restore must abort when another tab takes over its pending marker');
+assert.equal(markerTakeover.getItem(backup.TRANSACTION_KEY),foreignMarker,
+  'aborting the first restore must NEVER delete the second restore recovery marker');
+assert.equal(markerTakeover.getItem(journal.KEY),concurrentJournal,
+  'the second tab\'s newly written meal must survive an interrupted restore');
+// A foreign marker created after the last section write must also survive the
+// successful path; otherwise the first restore falsely reports success and
+// erases the second restore's recovery evidence.
+const lateTakeover=storage(second);
+const takeoverAfterLastWrite={
+  getItem:key=>lateTakeover.getItem(key),
+  setItem(key,value){
+    lateTakeover.setItem(key,value);
+    if(key===backup.KEYS.plans)lateTakeover.setItem(backup.TRANSACTION_KEY,foreignMarker);
+  },
+  removeItem:key=>lateTakeover.removeItem(key)
+};
+assert.throws(()=>backup.restore(takeoverAfterLastWrite,saved),/concurrent|restore|changed/i,
+  'a concurrent marker takeover after writes must not be reported as success');
+assert.equal(lateTakeover.getItem(backup.TRANSACTION_KEY),foreignMarker,
+  'success-path marker cleanup must not delete the second tab\'s recovery marker');
+// A recovery started against marker A must likewise not roll back personal
+// records using A and then delete a replacement marker B. Crash-recovery
+// ownership is checked again after reading the marker and before mutations.
+const recoveryTakeoverMap=new Map(crashed.map);
+const ownPendingRaw=recoveryTakeoverMap.get(backup.TRANSACTION_KEY);
+const replacingPendingRaw=JSON.stringify({...pending,transactionId:'another-tab-recovery'});
+let markerReplacedDuringRecovery=false;
+const recoveryTakeoverStore={
+  getItem(key){
+    const value=recoveryTakeoverMap.get(key)??null;
+    if(key===backup.TRANSACTION_KEY&&!markerReplacedDuringRecovery){
+      markerReplacedDuringRecovery=true;
+      recoveryTakeoverMap.set(backup.TRANSACTION_KEY,replacingPendingRaw);
+    }
+    return value;
+  },
+  setItem:(key,value)=>recoveryTakeoverMap.set(key,String(value)),
+  removeItem:key=>recoveryTakeoverMap.delete(key)
+};
+assert.ok(ownPendingRaw&&ownPendingRaw!==replacingPendingRaw,
+  'recovery marker handoff must represent a different transaction owner');
+const oldRecoveryRecords=keys().map(key=>recoveryTakeoverMap.get(key));
+assert.throws(()=>backup.recoverPending(recoveryTakeoverStore),/changed|concurrent|recovery/i,
+  'recovery must stop if another tab replaces its marker after the initial read');
+assert.equal(recoveryTakeoverMap.get(backup.TRANSACTION_KEY),replacingPendingRaw,
+  'recovery may never erase another tab\'s crash-recovery marker');
+assert.deepEqual(keys().map(key=>recoveryTakeoverMap.get(key)),oldRecoveryRecords,
+  'the stale recovery transaction must not roll back any newer section');
+const badOwnerMarkerStore=storage(second);
+badOwnerMarkerStore.setItem(backup.TRANSACTION_KEY,JSON.stringify({...pending,transactionId:0}));
+assert.throws(()=>backup.recoverPending(badOwnerMarkerStore),/invalid/i,
+  'a malformed transaction-owner identity must never be used for rollback');
+assert.ok(badOwnerMarkerStore.getItem(backup.TRANSACTION_KEY),
+  'invalid recovery markers must remain for manual diagnosis instead of erasing records');
+// Older released marker-v1 records had no transaction ID. They must remain
+// recoverable without a migration or data rewrite.
+const legacyMarkerStore=storage(second);
+for(const [key,value] of crashed.map)legacyMarkerStore.map.set(key,value);
+const oldPending={...pending};delete oldPending.transactionId;
+legacyMarkerStore.setItem(backup.TRANSACTION_KEY,JSON.stringify(oldPending));
+assert.equal(backup.recoverPending(legacyMarkerStore),true,
+  'previously written v1 recovery markers must remain readable');
+assert.deepEqual(bytes(legacyMarkerStore),crashBefore,
+  'recovering an older marker restores every original record byte-for-byte');
 // Backup capture also begins with recoverPending, then spends time reading six
 // records. Another tab may install a restore marker in that window without
 // changing those records yet. The export cannot pretend the state is settled.

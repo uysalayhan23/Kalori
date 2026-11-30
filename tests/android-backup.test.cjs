@@ -12,7 +12,8 @@ assert.match(java,/Intent\.ACTION_OPEN_DOCUMENT/);
 assert.match(java,/BACKUP_SAVE_REQUEST=302/);
 assert.match(java,/resultCode==RESULT_OK && data!=null && data\.getData\(\)!=null && json!=null/);
 assert.match(java,/pendingBackup=null;/);
-assert.match(java,/openOutputStream\(data\.getData\(\),"w"\)/);
+assert.match(java,/openOutputStream\(data\.getData\(\),"wt"\)/,
+  'SAF export must request truncation so a shorter JSON cannot retain an old file suffix');
 assert.match(java,/if\(stream==null\)throw new IOException/);
 assert.match(java,/Yedek kaydedilemedi/);
 assert.match(java,/JSON yedeği kaydedildi/);
