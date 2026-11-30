@@ -1,5 +1,7 @@
 # Türkiye odaklı yiyecek ve market kapsamı
 
+**30 Kasım yeni kanıt/gıda arama koruması:** Resmî Open Food Facts Türkiye API denemesi yine HTTP **503** döndürdüğünden kaynak+lisans+GTIN+besin etiketi doğrulanan yeni paketli ürün **0**; önceki **85 OFF**, `18921102` tarihi şüphesi, **13.224 USDA** ve Anpa Gross sıfır kaynak market bağı aynen kalır. OFF TSV'de `stores` alanını 200 karakterde kesip daha uzun `BİM kırtasiye` benzeri farklı mağaza adını `BİM` şeklinde sunmak **uydurulmuş mağaza kanıtıdır**; yalnız ayırıcılarla tamamlanan gerçek kaynak segmentleri korunur. Yalın `mısır` gerçek USDA `Corn, raw` 2709783 / 86 kcal/100g ve `mercimek` `Lentils, NFS` 2707423 / 166 kcal/100g kaydına öncelik verir; kaynak adları/makroları/gram porsiyonları değişmez. Diğer ürünler açık sorguyla bulunabilir. Hiçbir OFF bildirimi güncel stok kanıtı değildir.
+
 Kalori'nin hedef kitlesi Türkiye'de yaşayan Türkçe konuşan kullanıcılardır. Beslenme
 ve öğün ekleme ekranlarında Türk mutfağı ile Türkiye'deki ürün/markalar önceliklidir;
 besin verisinin asıl kaynağı, doğruluk kuralı ve eski kayıt formatı değişmez.

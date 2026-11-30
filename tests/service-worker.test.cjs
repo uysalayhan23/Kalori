@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'..','service-worker.js'),'utf8');
-assert.match(source,/kalori-static-v51/,'new PDF, backup, health, journal and food-search changes must refresh the offline shell');
+assert.match(source,/kalori-static-v52/,'the merged main and offline integrity changes must refresh the offline shell');
 const handlers={};
 const cache=new Map();
 const deleted=[];
@@ -13,8 +13,8 @@ const cacheAPI={
   const expected=new URL(u,'https://example.test/app/').href;
   cache.set(expected,{ok:true,url:poisonInstall&&u==='./index.html'?'https://unrelated.test/sign-in':expected,source:'precache',clone(){return this}});
  }},put:async(req,res)=>{cache.set(req.url,res)},match:async req=>cache.get(typeof req==='string'?req:req.url)}),
- keys:async()=>['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','other-app-cache'],
- delete:async key=>{deleted.push(key);if(key==='kalori-static-v51')cache.clear();return true;},
+ keys:async()=>['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','kalori-static-v52','other-app-cache'],
+ delete:async key=>{deleted.push(key);if(key==='kalori-static-v52')cache.clear();return true;},
  match:async req=>cache.get(typeof req==='string'?req:req.url)
 };
 let online=true;
@@ -52,7 +52,7 @@ handlers.install(install);
  const activate={waitUntil(p){this.promise=p}};
  handlers.activate(activate);
  await activate.promise;
- assert.deepEqual(deleted,['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50'],'activation must remove only older Kalori shells, not other caches');
+ assert.deepEqual(deleted,['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51'],'activation must remove only older Kalori shells, not other caches');
  const route='https://example.test/app/index.html';
  let promise;let updates=[];
  handlers.fetch({request:{method:'GET',url:route},waitUntil(p){updates.push(p)},respondWith(p){promise=p}});
@@ -82,6 +82,25 @@ handlers.install(install);
  handlers.fetch({request:{method:'GET',url:route},waitUntil(p){updates.push(p)},respondWith(p){promise=p}});
  assert.equal((await promise).source,'network',
    'a cross-origin redirect must not poison the cached diary shell for the next offline launch');
+ // A legacy/foreign cache can still hold an unsafe response for a trusted
+ // request key. A cache HIT is not, by itself, proof of response provenance.
+ const trustedCached=cache.get(route);
+ cache.set(route,{ok:true,url:'https://unrelated.test/sign-in',source:'poisoned-legacy-cache'});
+ online=true;
+ serverStatus=503;
+ handlers.fetch({request:{method:'GET',url:route},waitUntil(p){updates.push(p)},respondWith(p){promise=p}});
+ assert.equal((await promise).status,503,
+   'a 503 must be shown when the only cached shell is an untrusted redirect');
+ online=false;
+ handlers.fetch({request:{method:'GET',url:route},waitUntil(p){updates.push(p)},respondWith(p){promise=p}});
+ assert.equal((await promise).error,true,
+   'offline fallback must not render an untrusted cached document');
+ cache.set(route,{ok:true,url:'https://example.test/app/profile.html',source:'wrong-shell-document'});
+ handlers.fetch({request:{method:'GET',url:route},waitUntil(p){updates.push(p)},respondWith(p){promise=p}});
+ assert.equal((await promise).error,true,
+   'a cached response for a different in-app route must not masquerade as the diary');
+ cache.set(route,trustedCached);
+ serverStatus=null;
  online=true;
  promise=undefined;
  handlers.fetch({request:{method:'GET',url:'https://example.test/api/v2/search'},respondWith(p){promise=p}});

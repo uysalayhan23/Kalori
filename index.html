@@ -32,11 +32,39 @@ const KEY='kalori_journal_v1';const $=id=>document.getElementById(id);
 const initial={entries:[],water:{}};let db;let journalUnreadable=false;
 try{KaloriFullBackup.recoverPending(localStorage);db=KaloriJournal.read(localStorage)}catch{db=initial;journalUnreadable=true}
 const clockNow=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};const safeText=v=>String(v??'');const dateString=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');const dateLocal=()=>dateString(new Date());$('day').value=dateLocal();$('mealTime').value=clockNow();
-let writing=false,entryPage=0;const entriesPerPage=8;function saveData(transform){if(writing)return false;if(journalUnreadable){$('feedback').textContent='Eski günlük okunamıyor: önce yedekleyin.';return false}writing=true;try{const beforeRaw=localStorage.getItem(KEY);const latest=KaloriJournal.read(localStorage);const next=transform(latest);if(localStorage.getItem(KEY)!==beforeRaw){$('feedback').textContent='Günlük başka sekmede değişti. Yeni kayıtları korumak için sayfayı yenileyip tekrar deneyin.';return false}KaloriJournal.write(localStorage,next);db=next;$('feedback').textContent='';return true}catch(error){$('feedback').textContent=error?.message==='STALE_ACTION'?'Kayıt başka sekmede değişti. Görmediğin yeni bir kaydı silmemek için işlem iptal edildi. Sayfayı yenileyip tekrar dene.':'Kayıt saklanamadı. Depolamayı kontrol edin.';return false}finally{writing=false}}
+// Older imported journal records may have a non-string/invalid optional time.
+// Keep those raw records intact, but never let an unusable time crash sorting.
+const mealTime=value=>typeof value==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(value)?value:'';
+let writing=false,entryPage=0;const entriesPerPage=8;function saveData(transform){
+  if(writing)return false;
+  if(journalUnreadable){$('feedback').textContent='Eski günlük okunamıyor: önce yedekleyin.';return false}
+  writing=true;let next,commitAttempted=false;
+  try{
+    const beforeRaw=localStorage.getItem(KEY),latest=KaloriJournal.read(localStorage);
+    next=transform(latest);
+    if(localStorage.getItem(KEY)!==beforeRaw){$('feedback').textContent='Günlük başka sekmede değişti. Yeni kayıtları korumak için sayfayı yenileyip tekrar deneyin.';return false}
+    commitAttempted=true;
+    KaloriJournal.write(localStorage,next);
+    db=next;$('feedback').textContent='';return true;
+  }catch(error){
+    // setItem can write the exact desired snapshot and still throw. A blind
+    // failure makes a second tap duplicate meals or water; trust only an exact
+    // post-write readback while no v3 restore marker is active.
+    if(commitAttempted){
+      try{
+        if(localStorage.getItem('kalori_restore_pending_v1')===null&&localStorage.getItem(KEY)===JSON.stringify(next)){
+          db=next;$('feedback').textContent='';return true;
+        }
+      }catch{}
+    }
+    $('feedback').textContent=error?.message==='STALE_ACTION'?'Kayıt başka sekmede değişti. Görmediğin yeni bir kaydı silmemek için işlem iptal edildi. Sayfayı yenileyip tekrar dene.':'Kayıt saklanamadı. Depolamayı kontrol edin.';
+    return false;
+  }finally{writing=false}
+}
 function waterDaySnapshot(data,day){return JSON.stringify([data.water?.[day]||0,data.waterServings?.[day]||[]])}
 function num(id){const x=$(id).value.trim();return x===''?null:Number(x)}
 function format(v){return Number(v.toFixed(1)).toLocaleString('tr-TR')}
-function render(){const selected=$('day').value;$('todayDay').hidden=selected===dateLocal();const items=db.entries.filter(e=>e.day===selected).sort((a,b)=>(a.time||'').localeCompare(b.time||''));const pages=Math.max(1,Math.ceil(items.length/entriesPerPage));entryPage=Math.max(0,Math.min(entryPage,pages-1));
+function render(){const selected=$('day').value;$('todayDay').hidden=selected===dateLocal();const items=db.entries.filter(e=>e.day===selected).sort((a,b)=>mealTime(a.time).localeCompare(mealTime(b.time)));const pages=Math.max(1,Math.ceil(items.length/entriesPerPage));entryPage=Math.max(0,Math.min(entryPage,pages-1));
 function knownTotal(key,unit){const known=items.filter(e=>typeof e[key]==='number'&&Number.isFinite(e[key]));if(!known.length)return '—';const sum=format(known.reduce((total,e)=>total+e[key],0));return sum+' '+unit+(known.length!==items.length?' (kısmi)':'')} $('count').textContent=items.length;$('energy').textContent=knownTotal('kcal','kcal');$('protein').textContent=knownTotal('protein','g');$('fatTotal').textContent=knownTotal('fat','g');$('carbTotal').textContent=knownTotal('carbs','g');const water=KaloriJournal.waterSummary(db,selected);$('water').textContent=water.ml?water.ml+' ml':water.legacyGlasses?water.legacyGlasses+' bardak':'0 ml';$('waterLegacyNote').textContent=(water.ml?'Bu gün '+water.ml+' ml kayıtlı.':water.legacyGlasses?'Yeni ml kaydı yok.':'Henüz su kaydı yok.')+(water.legacyGlasses?' Eski kayıt: '+water.legacyGlasses+' bardak (hacmi bilinmediği için ml toplamına eklenmedi).':'');$('waterRemove').disabled=water.ml===0&&water.legacyGlasses===0;renderWaterWeek(selected);
 function renderWaterWeek(selected){
   const week=KaloriJournal.waterWeek(db,selected),list=$('waterWeekDays');list.replaceChildren();
@@ -56,16 +84,16 @@ function renderWaterWeek(selected){
   }
 }
 const wrap=$('entries');wrap.replaceChildren();$('journalPager').hidden=pages===1;$('journalPageInfo').textContent=entryPage+1+' / '+pages;$('journalPrevPage').disabled=entryPage===0;$('journalNextPage').disabled=entryPage>=pages-1;if(!items.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='Bu güne ait kayıt yok. İlk öğününü ekleyebilirsin.';wrap.append(empty)}
-for(const e of items.slice(entryPage*entriesPerPage,(entryPage+1)*entriesPerPage)){const row=document.createElement('div');row.className='entry';row.setAttribute('role','listitem');const name=globalThis.KaloriFoodSearch?.displayJournalEntry?.(e)??e.food;const left=document.createElement('div');const title=document.createElement('strong');title.textContent=name;const details=document.createElement('span');details.textContent=[e.meal,e.time||'Saat belirtilmemiş',e.portion,Number.isFinite(e.kcal)?format(e.kcal)+' kcal':''].filter(Boolean).join(' · ');left.append(title,details);const del=document.createElement('button');del.className='danger';del.textContent='Sil';del.setAttribute('aria-label',name+' kaydını sil');del.addEventListener('click',()=>{if(!confirm(name+' kaydı silinsin mi? Bu işlem geri alınamaz.'))return;if(saveData(latest=>{const current=latest.entries.find(item=>item.id===e.id);if(!current||JSON.stringify(current)!==JSON.stringify(e))throw Error('STALE_ACTION');return KaloriJournal.remove(latest,e.id)})){render();wrap.focus?.({preventScroll:true})}});row.append(left,del);wrap.append(row)}renderHistory()}
+for(const e of items.slice(entryPage*entriesPerPage,(entryPage+1)*entriesPerPage)){const row=document.createElement('div');row.className='entry';row.setAttribute('role','listitem');const name=globalThis.KaloriFoodSearch?.displayJournalEntry?.(e)??e.food;const left=document.createElement('div');const title=document.createElement('strong');title.textContent=name;const details=document.createElement('span');details.textContent=[e.meal,mealTime(e.time)||'Saat belirtilmemiş',e.portion,Number.isFinite(e.kcal)?format(e.kcal)+' kcal':''].filter(Boolean).join(' · ');left.append(title,details);const del=document.createElement('button');del.className='danger';del.textContent='Sil';del.setAttribute('aria-label',name+' kaydını sil');del.addEventListener('click',()=>{if(!confirm(name+' kaydı silinsin mi? Bu işlem geri alınamaz.'))return;if(saveData(latest=>{const current=latest.entries.find(item=>item.id===e.id);if(!current||JSON.stringify(current)!==JSON.stringify(e))throw Error('STALE_ACTION');return KaloriJournal.remove(latest,e.id)})){render();wrap.focus?.({preventScroll:true})}});row.append(left,del);wrap.append(row)}renderHistory()}
 $('journalPrevPage').addEventListener('click',()=>{if(entryPage>0){entryPage--;render();$('entries').focus?.({preventScroll:true});}});
 $('journalNextPage').addEventListener('click',()=>{entryPage++;render();$('entries').focus?.({preventScroll:true});});
 $('foodForm').addEventListener('submit',ev=>{ev.preventDefault();const kcal=num('kcal'),protein=num('grams'),carbs=num('carbs'),fat=num('fat');const valid=[kcal,protein,carbs,fat].every(v=>v===null||(Number.isFinite(v)&&v>=0));if(!valid)return;const entry={id:globalThis.crypto?.randomUUID?.()||String(Date.now())+Math.random(),day:$('day').value,meal:$('meal').value,time:$('mealTime').value,food:$('food').value.trim(),portion:$('portion').value.trim(),kcal,protein,carbs,fat};if(!saveData(latest=>KaloriJournal.add(latest,entry)))return;$('foodForm').reset();$('mealTime').value=clockNow();entryPage=Number.MAX_SAFE_INTEGER;render()});
 let insightsDb=null;function renderHistory(){if(insightsDb===db)return;insightsDb=db;const timing=$('timing'),history=$('history');timing.replaceChildren();history.replaceChildren();
-const timed=db.entries.filter(e=>typeof e.time==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(e.time));const kinds=['Kahvaltı','Öğle','Akşam','Ara öğün','Atıştırmalık'];
+const timed=db.entries.filter(e=>mealTime(e.time));const kinds=['Kahvaltı','Öğle','Akşam','Ara öğün','Atıştırmalık'];
 for(const meal of kinds){const rows=timed.filter(e=>e.meal===meal);if(!rows.length)continue;const avg=Math.round(rows.reduce((sum,e)=>sum+Number(e.time.slice(0,2))*60+Number(e.time.slice(3,5)),0)/rows.length);const el=document.createElement('p');el.className='muted';el.textContent=meal+' genel kayıt saati: '+String(Math.floor(avg/60)%24).padStart(2,'0')+':'+String(avg%60).padStart(2,'0')+' ('+rows.length+' kayıt)';timing.append(el)}
 if(!timing.childNodes.length){const e=document.createElement('p');e.className='muted';e.textContent='Henüz saatli öğün kaydı yok.';timing.append(e)}
 const groups=new Map();for(const e of db.entries){if(typeof e.day!=='string')continue;if(!groups.has(e.day))groups.set(e.day,[]);groups.get(e.day).push(e)}
-for(const day of [...groups.keys()].sort().reverse().slice(0,7)){const rows=groups.get(day);const n=rows.filter(e=>typeof e.kcal==='number'&&Number.isFinite(e.kcal));const p=document.createElement('p');p.className='muted';const times=rows.filter(e=>e.time);p.textContent=day+' · '+rows.length+' kayıt · '+(n.length?format(n.reduce((sum,e)=>sum+e.kcal,0))+' kcal kayıtlı'+(n.length===rows.length?'':' (kısmi: '+(rows.length-n.length)+' kaydın enerjisi bilinmiyor)'):'Kalori bilgisi girilmemiş')+(times.length?' · '+times.slice(0,3).map(e=>e.meal+' '+e.time).join(', ')+(times.length>3?'…':''):'');history.append(p)}
+for(const day of [...groups.keys()].sort().reverse().slice(0,7)){const rows=groups.get(day);const n=rows.filter(e=>typeof e.kcal==='number'&&Number.isFinite(e.kcal));const p=document.createElement('p');p.className='muted';const times=rows.filter(e=>mealTime(e.time));p.textContent=day+' · '+rows.length+' kayıt · '+(n.length?format(n.reduce((sum,e)=>sum+e.kcal,0))+' kcal kayıtlı'+(n.length===rows.length?'':' (kısmi: '+(rows.length-n.length)+' kaydın enerjisi bilinmiyor)'):'Kalori bilgisi girilmemiş')+(times.length?' · '+times.slice(0,3).map(e=>e.meal+' '+mealTime(e.time)).join(', ')+(times.length>3?'…':''):'');history.append(p)}
 if(groups.size>7){const p=document.createElement('p');p.className='muted';p.textContent='Son 7 kayıtlı gün özetlendi. Daha eski günler Takip → Öğün geçmişim ekranında ve JSON yedeğinde korunur.';history.append(p)}
 }
 globalThis.addEventListener?.('storage',event=>{if(event.key!==KEY&&event.key!==null)return;try{db=KaloriJournal.read(localStorage);journalUnreadable=false;render();$('feedback').textContent='Günlük başka bir sekmede güncellendi; görünüm yenilendi.'}catch{journalUnreadable=true;$('feedback').textContent='Başka sekmedeki günlük değişikliği okunamadı; kayıtlar korunuyor. Lütfen depolamayı kontrol edin.'}});

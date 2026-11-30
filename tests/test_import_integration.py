@@ -49,6 +49,30 @@ class ImportIntegrationTests(unittest.TestCase):
                     "ambiguous OFF header must not allow a later column to forge barcode or kcal")
                 self.assertEqual(target.read_bytes(),old,"failed import must preserve original bytes")
 
+    def test_truncated_off_store_name_cannot_invent_a_bim_market_report(self):
+        """Cutting a long store field after 'BİM' must not turn another store into BİM."""
+        # The original OFF field describes a different, longer shop name.
+        # The 200-character storage cap used to cut it at precisely 'BİM'.
+        original_stores=("x" * 196) + ",BİM kırtasiye"
+        row={"code":"8691234567890","product_name_tr":"Sentetik fixture",
+             "countries_tags":"en:turkey","energy-kcal_100g":"123",
+             "stores":original_stores}
+        self.assertEqual(len(original_stores[:200]),200)
+        self.assertEqual(original_stores[:200][-3:],"BİM")
+        product=row_to_product(row)
+        self.assertIsNotNone(product)
+        self.assertEqual(product["reportedMarketTags"],[],
+                         "A truncated different shop must not become a reported BİM association")
+        self.assertFalse(product["reportedStores"].endswith("BİM"),
+                         "Do not retain a partial store segment as source evidence")
+
+        # A genuinely complete BİM segment must still survive while a later
+        # incomplete A101 look-alike segment is discarded.
+        stores="BİM,"+("x" * 192)+",A101 manav"
+        record=row_to_product({**row,"stores":stores})
+        self.assertEqual(record["reportedMarketTags"],["BİM"])
+        self.assertFalse(record["reportedStores"].endswith("A101"))
+
     def test_real_shipped_85_records_remain_identical_after_additive_import(self):
         """Fixture growth must never drop historical GTIN anomalies or change data."""
         with tempfile.TemporaryDirectory() as tmp:

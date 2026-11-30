@@ -123,6 +123,29 @@ const familiarSources=[
 ];
 require('../usda-foods.js');
 const official=globalThis.KaloriUSDAFoods.foods;
+// Plain Turkish staple searches must not advertise a corn dog or lentil curry
+// as the foundational food when the original FNDDS provides an exact raw /
+// unspecified-preparation record with measured source portions. No invented
+// kcal or recipe equivalences are allowed.
+for(const [query,expectedId,expectedName,expectedKcal] of [
+  ['mısır','usda-2709783','Corn, raw',86],
+  ['mercimek','usda-2707423','Lentils, NFS',166]
+]){
+  const source=api.search(official,query,1)[0];
+  assert.equal(source?.id,expectedId,`${query}: whole/unspecified food must precede unrelated recipe`);
+  assert.equal(source.name,expectedName,`${query}: keep original USDA FNDDS source name`);
+  assert.equal(source.kcal,expectedKcal,`${query}: source kcal/100g must not be inferred`);
+  assert.match(source.source,/^USDA FNDDS/);
+  assert.ok(source.portions.some(p=>Number.isFinite(p.grams)&&p.grams>0&&p.label!=='Quantity not specified'),
+    `${query}: at least one original source gram portion must survive`);
+  assert.ok(api.displayLabel(source).includes(expectedName),'display must retain exact source name');
+}
+assert.equal(api.search(official,'corn dog',1)[0]?.id,'usda-2707044',
+  'explicit corn dog is still a different and accessible sourced recipe');
+assert.equal(api.search(official,'lentil curry',1)[0]?.id,'usda-2707431',
+  'explicit lentil curry is still a different and accessible sourced recipe');
+assert.equal(api.search(official,'mercimek çorbası',1)[0]?.id,'usda-2707462',
+  'explicit lentil soup continues to use the original sourced recipe');
 // The one-word Turkish ingredient queries must not prefer a flavored milk
 // or a prepared salad solely because those English product titles start with
 // the singular translated token. Both whole foods are already in our actual

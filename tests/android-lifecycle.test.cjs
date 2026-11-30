@@ -8,7 +8,12 @@ const journal=require('../journal-data.js');
 assert.match(java,/void onSaveInstanceState\(Bundle outState\)/);
 assert.match(java,/view\.saveState\(webState\)/);
 assert.match(java,/view\.restoreState\(previous\)/);
-assert.match(java,/restoreState\(previous\)==null\)\{view\.loadUrl\(ASSET_ORIGIN\+"index\.html"\)/);
+assert.match(java,/view\.restoreState\(previous\)==null/,
+ 'a saved WebView state is still attempted on normal recreation');
+assert.match(java,/view\.getUrl\(\)==null\s*\|\|\s*!view\.getUrl\(\)\.startsWith\(ASSET_ORIGIN\)/,
+ 'an old file-origin saved page must not be trusted after HTTPS migration');
+assert.match(java,/view\.loadUrl\(ASSET_ORIGIN\+"index\.html"\)/,
+ 'a non-HTTPS saved page must fall back to the safe HTTPS home');
 assert.match(java,/migrationPrefs\.getBoolean\(LEGACY_DONE,false\)/);
 assert.match(java,/getString\(LEGACY_PENDING,"\{\}"\)/);
 assert.match(java,/existing===null\)plan\.push\(\{key:key,value:value\}\)/);

@@ -1,5 +1,12 @@
 # Kalori — eşzamanlı geliştirme ve saatlik otomasyon devri
 
+## 30 Kasım 2026 — sekizinci tur: yeni canlı `main` devri ve RED→GREEN
+
+- Kullanıcıdan gelen `f7131bb…` tarihsel SHA yerine canlı `main` `d118a54ff6daa21875f6cc0b69834cd305d58fe3` / `2daa0f307f19e7c2035fd6d5cfb6c0ab4ea0639c` okundu ve temiz yerel `main` güvenli fast-forward ile eşitlendi. Altı uzman birbirinden ayrık Android native, v3 yedek, USDA Türkçe eşleme, BP/adet, günlük/su ve OFF kaynak dosyalarında ayrı RED→GREEN yaptı; root çevrimdışı cache korumasını sahiplendi.
+- Native eski file:// kaydedilmiş WebView geçmişi göç bitince HTTPS uygulamayı geri atamaz. V3 marker silme sessiz başarısızlığı sahte restore tamamlandı üretmez. Tansiyon/adet ve ana günlük/su `setItem` yazıp sonra hata atarsa yalnız marker temiz ve ham kayıt birebir eşitse başarı kabul edilir; yabancı yazıcı korunur. Eski `time:930` değeri tüm Bugün ekranını çökerterek kullanıcıyı kayıtlarından mahrum edemez; veri yeniden yazılmadan saati bilinmiyor gösterilir.
+- Gerçek USDA `Corn, raw` / `Lentils, NFS` yalın mısır/mercimek sorgularında yanlış hazır gıda yerine öncelikli; kaynak ID/kcal/makro/porsiyon değişmedi. OFF `stores` alanının kör kesilmesi BİM gibi kaynaksız mağaza bağı yaratamaz. Eşzamanlı uzak `main` `7f49d0828b8164af4e938fafb18c48b289372edf` ile bütün kaynaklı pirinç/balık/Android/PDF/backup korumaları da devralındı. Resmî OFF API 503: **yeni gerçek ürün 0**, **85 OFF**, **13.224 USDA** ve Anpa Gross sıfır market bağı sabit. Birleşik web shell `v52` eski bozuk harici/yanlış shell yanıtlarını offline veya 503 fallback olarak kabul etmez.
+- Uzman hedef testleri önce RED, sonra GREEN. Final bütünleşik Python/Node/DOM/JVM release, Gradle Java 18 görev ve 28 asset byte eşitliği **yeniden çalıştırıldıktan sonra** teslim edilebilir; gerçek cihaz/emülatör/SAF/PDF/TalkBack/%200/file-HTTPS yükseltme ve güç-kesintisi **açık** kalır. Yalnız `[skip ci]` canlı expected-HEAD ve `force=false` mevcut main; sonra aynı otomasyonun **yalnız prompt'u** SHA/tree ve testlerle eşitlenir.
+
 Bu dosya, bu sohbet ve mevcut **Kalori Güvenli Geliştirme** saatlik otomasyonunun çakışmadan çalışması içindir. Ana ürün belgesi [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md), final kalite kapıları [RELEASE_GATES.md](RELEASE_GATES.md).
 
 ## Başlama ve devralma protokolü

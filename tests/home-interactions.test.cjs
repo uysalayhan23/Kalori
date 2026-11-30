@@ -59,6 +59,63 @@ async function scenario(failWrite=false,initial=null,restoreFile=null,confirmRes
  assert.equal(translated.backing.get(journal.KEY),persistedBeforeRedraw,'repeated daily journal rendering cannot alter any existing stored bytes');
  assert.equal(journal.read(translated.store).entries[0].food,'Soup, lentil','existing journal raw food name must not change');
  assert.deepEqual(journal.read(translated.store).water,{'2023-11-12':2},'old water data is preserved during journal view');
+ // Valid historical diary JSON need not contain a string in every optional
+ // time field. A non-string legacy time must not crash the entire home screen
+ // while sorting another record; its raw value must remain untouched.
+ const historicalTimes=await scenario(false,{entries:[
+  {id:'new-time',day:'2026-10-12',food:'Yeni kayıt',time:'10:30',kcal:70},
+  {id:'old-time',day:'2026-10-12',food:'Eski kayıt',time:930,kcal:45}
+ ],water:{}});
+ assert.equal(historicalTimes.get('count').textContent,3,
+  'a legacy non-string time cannot prevent current meal records from rendering');
+ assert.ok(historicalTimes.get('entries').children.some(row=>
+  row.children?.[0]?.children?.[0]?.textContent==='Eski kayıt'),
+  'the historical meal remains visible when its time is unusable');
+ const oldRow=historicalTimes.get('entries').children.find(row=>
+  row.children?.[0]?.children?.[0]?.textContent==='Eski kayıt');
+ assert.match(oldRow.children[0].children[1].textContent,/Saat belirtilmemiş/,
+  'invalid legacy time is explicitly unknown, not invented as 09:30');
+ const oldHistory=historicalTimes.get('history').children.find(row=>row.textContent.includes('2026-10-12'));
+ assert.doesNotMatch(oldHistory.textContent,/930/,
+  'the compact history cannot pass a numeric legacy time off as a clock');
+ assert.equal(journal.read(historicalTimes.store).entries.find(e=>e.id==='old-time').time,930,
+  'viewing a historical time must not silently rewrite stored user data');
+ // A storage implementation can persist an update, then throw. The home
+ // screen must read back the exact bytes before telling users to retry,
+ // otherwise retrying a 250 ml tap silently double-counts the same water.
+ const writeThenThrow=await scenario();
+ writeThenThrow.store.setItem=(key,value)=>{writeThenThrow.backing.set(key,value);throw Error('write completed but callback failed')};
+ writeThenThrow.get('waterAdd').click();
+ assert.deepEqual(journal.waterSummary(journal.read(writeThenThrow.store),'2026-10-12').ml,250,
+  'the first water serving really persisted even though storage threw');
+ assert.equal(writeThenThrow.get('water').textContent,'250 ml',
+  'the app must acknowledge an exactly verified water write instead of inviting duplicate retry');
+ assert.match(writeThenThrow.get('feedback').textContent,/Su eklendi/,
+  'a verified post-write exception must not be shown as a failed water save');
+ const foreignWrite=await scenario();
+ foreignWrite.store.setItem=(key,value)=>{
+  const combined=journal.add(JSON.parse(value),{
+   id:'foreign-after-write',day:'2026-10-12',food:'Başka sekmenin öğünü'
+  });
+  foreignWrite.backing.set(key,JSON.stringify(combined));
+  throw Error('newer tab wrote after water was saved');
+ };
+ foreignWrite.get('waterAdd').click();
+ assert.equal(foreignWrite.get('water').textContent,'0 ml',
+  'the app cannot acknowledge a post-write result subsequently replaced by another tab');
+ assert.ok(journal.read(foreignWrite.store).entries.some(e=>e.id==='foreign-after-write'),
+  'the newer writer must not be rolled back in response to an uncertain write');
+ const pendingAfterWrite=await scenario();
+ pendingAfterWrite.store.setItem=(key,value)=>{
+  pendingAfterWrite.backing.set(key,value);
+  pendingAfterWrite.backing.set(backup.TRANSACTION_KEY,'{"inProgress":true}');
+  throw Error('restore started after water was written');
+ };
+ pendingAfterWrite.get('waterAdd').click();
+ assert.equal(pendingAfterWrite.get('water').textContent,'0 ml',
+  'a matching journal readback is not success when v3 restoration is pending');
+ assert.ok(pendingAfterWrite.backing.has(backup.TRANSACTION_KEY),
+  'a conflicting restore marker must be left intact for recovery');
  // The compact seven-day history must not present a sum of only some known
  // meals as the complete day's energy when another meal has unknown kcal.
  const historyLine=translated.get('history').children.find(child=>child.textContent.includes('2026-10-12'));

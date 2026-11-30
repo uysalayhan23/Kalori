@@ -203,6 +203,11 @@
     if(storage.getItem(TRANSACTION_KEY)!==raw)
       throw Error('Concurrent recovery marker changed; records protected');
     storage.removeItem(TRANSACTION_KEY);
+    // Storage adapters can silently fail to persist a removal. Until the
+    // write-ahead marker is observably gone, recovery is still pending and
+    // a caller must never treat it as completed.
+    if(storage.getItem(TRANSACTION_KEY)!==null)
+      throw Error('Pending restore marker cleanup did not persist; recovery remains pending');
     return true;
   }
   function capture(storage){
@@ -276,6 +281,10 @@
       if(storage.getItem(TRANSACTION_KEY)!==markerRaw)
         throw Error('Concurrent restore took over the recovery marker');
       storage.removeItem(TRANSACTION_KEY);
+      // A no-op marker removal would otherwise return a false success while
+      // every later write is blocked by the still-pending restore.
+      if(storage.getItem(TRANSACTION_KEY)!==null)
+        throw Error('Restore marker cleanup did not persist');
     }catch(error){
       // Only the owner of the marker may recover it. Even the FIRST setItem
       // can have persisted bytes before an adapter reports a write error;

@@ -53,15 +53,21 @@
     if(expectedRaw!==undefined&&storage.getItem(KEYS[type])!==expectedRaw)
       throw recordError('Health records changed during save','STALE_EDIT');
     const savedRaw=JSON.stringify(data);
-    storage.setItem(KEYS[type],savedRaw);
+    let writeError;
+    try{storage.setItem(KEYS[type],savedRaw);}
+    catch(error){writeError=error;}
     // A restore may begin (or a second tab may replace this journal) while
-    // setItem is in progress. Do not tell the UI that a record was committed
-    // if the stored snapshot is already different. Never roll back an unknown
-    // writer or the combined restore transaction.
+    // setItem is in progress. Some storage providers also throw *after*
+    // committing the exact bytes. Verify the final stored snapshot before
+    // reporting failure, otherwise retrying a saved health entry duplicates
+    // a measurement. Never roll back another writer or a restore transaction.
     if(storage.getItem('kalori_restore_pending_v1')!=null)
       throw Error('Combined restore pending; open the home screen to recover before writing');
-    if(storage.getItem(KEYS[type])!==savedRaw)
+    const actualRaw=storage.getItem(KEYS[type]);
+    if(actualRaw!==savedRaw){
+      if(writeError&&(expectedRaw===undefined||actualRaw===expectedRaw))throw writeError;
       throw recordError('Health records changed during save','STALE_EDIT');
+    }
     return data;
   }
   function recordError(message,code){

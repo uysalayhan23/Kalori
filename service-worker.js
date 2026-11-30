@@ -1,5 +1,5 @@
 /* Offline app shell only: never cache API responses or private diary data. */
-const VERSION="kalori-static-v51";
+const VERSION="kalori-static-v52";
 const SHELL=["./","./index.html","./foods.html","./meal-builder.html","./profile.html","./barcode.html","./history.html","./tracking.html","./blood-pressure.html","./period-tracker.html","./health-records.js","./health-ui.js","./food-search.js","./food-discovery.js","./food-catalog.js","./packaged-foods.js","./usda-foods.js","./usda-nutrients.json","./food-nutrition-ui.js","./food-quality.js","./journal-data.js","./full-backup.js","./kalori-ui.css","./kalori-nav.js","./apple-touch-icon.png","./icon-192.png","./icon-512.png","./manifest.webmanifest"];
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(VERSION).then(async cache=>{
@@ -25,13 +25,19 @@ self.addEventListener("fetch",event=>{
   if(url.origin!==self.location.origin)return;
   const allowed=SHELL.some(relative=>new URL(relative,self.registration.scope).href===url.href);
   if(!allowed)return;
+  const trustedFallback=async()=>{
+    const cached=await caches.match(request);
+    // Old shell caches or other origin caches may have been poisoned before
+    // install-time verification existed. A matching key alone is insufficient.
+    return cached&&cached.ok&&cached.url===url.href?cached:null;
+  };
   event.respondWith(
     fetch(request).then(async response=>{
       // A temporary origin failure must not strand an offline-capable diary
       // on an HTTP error page when its previously verified shell is cached.
       // Keep real 4xx responses visible, and never cache unsuccessful responses.
       if(response.status>=500&&response.status<600){
-        const cached=await caches.match(request);
+        const cached=await trustedFallback();
         if(cached)return cached;
       }
       // A server may redirect an allowed app-shell URL to an unrelated page
@@ -41,6 +47,6 @@ self.addEventListener("fetch",event=>{
         const copy=response.clone();event.waitUntil(caches.open(VERSION).then(cache=>cache.put(request,copy)));
       }
       return response;
-    }).catch(()=>caches.match(request).then(cached=>cached||Response.error()))
+    }).catch(()=>trustedFallback().then(cached=>cached||Response.error()))
   );
 });

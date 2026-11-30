@@ -40,6 +40,7 @@
     'Grapes, raw':'Çiğ üzüm',
     'Eggplant, raw':'Çiğ patlıcan',
     'Chickpeas, NFS':'Nohut (hazırlama türü belirtilmemiş)',
+    'Lentils, NFS':'Mercimek (hazırlama türü belirtilmemiş)',
     'Onions, raw':'Çiğ soğan',
     'Mushrooms, raw':'Çiğ mantar',
     'Oats, raw':'Çiğ yulaf',
@@ -141,6 +142,9 @@
     // The source's whole onion/mushroom/oat/bean is not a dip, soup, milk
     // or cake. Use exact existing USDA terms without changing their values.
     sogan:'onions raw',mantar:'mushrooms raw',yulaf:'oats raw',fasulye:'beans nfs',
+    // A bare Turkish ingredient is neither corn dog/oil nor lentil curry.
+    // Both exact foundational source names and measured grams are in FNDDS.
+    mercimek:'lentils nfs',
     'yulaf sutu':'oat milk',
     domates:'tomatoes raw',havuc:'carrots raw',
     'patates puresi':'potato mashed nfs',

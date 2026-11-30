@@ -235,6 +235,33 @@ public final class ActivityBehaviorHarness {
    check(WebView.loadedUrls.size()==1 &&
      "https://appassets.androidplatform.net/assets/index.html".equals(WebView.loadedUrls.get(0)),
      "already-complete migration must not need obsolete capture flag to open current records");
+   // Android may recreate an Activity using WebView navigation history saved
+   // while a legacy file:// page was still open. Migration may meanwhile
+   // finish on disk, so blindly restoring that stale file-origin history
+   // strands the user on an obsolete origin instead of HTTPS journal data.
+   android.os.Bundle.savedWebState=new android.os.Bundle();
+   WebView.restoredStateReturn=new Object();
+   WebView.restoredStateUrl="file:///android_asset/foods.html";
+   CheckActivity staleStateActivity=new CheckActivity();
+   staleStateActivity.startupPrefs=new MigrationPrefs();
+   staleStateActivity.startupPrefs.migrationComplete=true;
+   WebView.loadedUrls.clear();
+   staleStateActivity.onCreate(new android.os.Bundle());
+   check(WebView.loadedUrls.size()==1 &&
+     "https://appassets.androidplatform.net/assets/index.html".equals(WebView.loadedUrls.get(0)),
+     "completed migration must discard saved file:// WebView history and reopen HTTPS records");
+   // A normal saved HTTPS screen should still be restored in place.
+   WebView.restoredStateUrl="https://appassets.androidplatform.net/assets/foods.html";
+   CheckActivity goodStateActivity=new CheckActivity();
+   goodStateActivity.startupPrefs=new MigrationPrefs();
+   goodStateActivity.startupPrefs.migrationComplete=true;
+   WebView.loadedUrls.clear();
+   goodStateActivity.onCreate(new android.os.Bundle());
+   check(WebView.loadedUrls.isEmpty(),
+     "completed migration should preserve legitimate HTTPS saved navigation history");
+   android.os.Bundle.savedWebState=null;
+   WebView.restoredStateReturn=null;
+   WebView.restoredStateUrl=null;
    // Android may reject an external HTTPS ACTION_VIEW with a security policy
    // exception even when a browser exists. Tapping an attribution/source
    // link must not crash the nutrition journal or navigate its WebView away.
@@ -642,6 +669,14 @@ def main():
                     'public void setWebChromeClient(WebChromeClient c){lastChromeClient=c;}')
                 body=body.replace('public void setWebViewClient(WebViewClient c){}',
                     'public void setWebViewClient(WebViewClient c){lastWebViewClient=c;}')
+                body=body.replace('public Object restoreState(Bundle b){return null;}',
+                    'public static Object restoredStateReturn;public static String restoredStateUrl;'+
+                    'public Object restoreState(Bundle b){return restoredStateReturn;}')
+                body=body.replace('public String getUrl(){return null;}',
+                    'public String getUrl(){return restoredStateUrl;}')
+            if name=="android/os/Bundle.java":
+                body=body.replace('public Bundle getBundle(String key){return null;}',
+                    'public static Bundle savedWebState;public Bundle getBundle(String key){return savedWebState;}')
             if name=="org/json/JSONObject.java":
                 # Minimal v3 stub: lets the native bridge reach Android's
                 # picker; the real JSON schema is tested separately in JS.

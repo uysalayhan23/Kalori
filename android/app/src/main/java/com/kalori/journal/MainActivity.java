@@ -409,7 +409,13 @@ public class MainActivity extends Activity {
             view.loadUrl(captureDone?ASSET_ORIGIN+"index.html":LEGACY_ORIGIN+LEGACY_PAGES[0]);
         } else {
             Bundle previous=savedInstanceState==null?null:savedInstanceState.getBundle(WEBVIEW_STATE);
-            if(previous==null || view.restoreState(previous)==null){view.loadUrl(ASSET_ORIGIN+"index.html");}
+            // The saved WebView history can predate the durable migration
+            // flag (for example during Activity recreation). Never restore
+            // an obsolete file:// page after HTTPS becomes authoritative.
+            if(previous==null || view.restoreState(previous)==null ||
+               view.getUrl()==null || !view.getUrl().startsWith(ASSET_ORIGIN)){
+                view.loadUrl(ASSET_ORIGIN+"index.html");
+            }
         }
     }
     @Override protected void onSaveInstanceState(Bundle outState) {

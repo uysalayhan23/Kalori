@@ -1,5 +1,7 @@
 # Kalori: kullanıcıyı yormayan tek son kabul süreci
 
+**Sekizinci tur (30 Kasım) ilave negatif kapıları:** Android göçü tamamlandıktan sonra eski `file://` WebView savedInstanceState HTTPS günlüğünü gölgeleyemez; geçerli HTTPS gezinmesi korunur. V3 restore marker kalıcı silinmediyse sahte başarı dönülmez. BP/adet/öğün/su `setItem` yazıp hata fırlatınca tam ham readback + pasif restore marker ile çifte tekrar engellenir, başka sekmenin kaydı ezilmez. Tarihsel sayısal bozuk öğün saati Bugün ekranını çökertmez, saat uydurulmaz ve ham veri değiştirilmez. Yalın `mısır`/`mercimek` gerçek USDA temel ürünü bulur; kimlik/besin/porsiyon değişmez. OFF mağaza kaynak alanı kısmi 200 karakter kesmeyle sahte `BİM` raporu üretemez. Sonradan canlı `7f49d08…` main teslimi de kayıpsız devralındı; offline shell ortak `v52`, eski harici veya başka app sayfası cache içeriğini 5xx/çevrimdışı ana ekran olarak göstermez. **Tüm Python/Node/DOM/JVM, gerçek Gradle Java ve 28/28 byte eşitliği** teslimden önce bağımsız zorunlu; fiziksel cihaz/SAF/PDF/TalkBack/emülatör/%200/güç kaybı kabulü açık, OFF API 503 yeni doğrulanmış ürün 0.
+
 Bu kayıt, kullanıcının **ara APK gönderme ve tekrar tekrar telefonda test yaptırma yasağını** kalıcı olarak uygular. Her geliştirme turu yeni test, düzeltme ve kaydedilmiş kaynak kod sağlayabilir; hiçbir ara tur kullanıcıdan APK kurmasını veya test yapmasını istemez. "Mükemmel" ifadesi, doğrulanmamış başarı iddiası değil, aşağıdaki nesnel kalite kapıları ve açık hataların kapatılması hedefidir.
 
 ## Otomatik tamamlanması gereken kapılar

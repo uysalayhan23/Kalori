@@ -38,6 +38,20 @@ def reported_market_tags(stores):
     return [canonical for canonical,pattern in MARKET_PATTERN
             if any(re.fullmatch(pattern,segment) for segment in segments)]
 
+def bounded_reported_stores(stores,limit=200):
+    """Keep only complete OFF store segments within the bounded source field.
+
+    A blind character cut can turn an unrecognized longer shop such as
+    'BİM kırtasiye' into the *different* exact 'BİM' shop name.  Such an
+    invented historical market tag then looks sourced in the app.  Drop the
+    incomplete final comma/semicolon/pipe segment instead of inventing it.
+    """
+    if len(stores)<=limit:return stores
+    prefix=stores[:limit]
+    if stores[limit] in ',;|' or prefix[-1] in ',;|':return prefix
+    boundary=max(prefix.rfind(separator) for separator in ',;|')
+    return prefix[:boundary] if boundary>=0 else ''
+
 def safe_number(raw, max_value):
     # JSON booleans are not observed nutrition measurements, even though
     # Python silently coerces True/False to 1.0/0.0 via float().
@@ -123,11 +137,11 @@ def row_to_product(row):
     # Never promote such quantities as a manufacturer/brand label.
     if re.fullmatch(r"\d+(?:[.,]\d+)?\s*(?:g|gr|kg|l|ml)\.?",brand,re.IGNORECASE):
         brand=""
-    stores=(row.get("stores") or "").strip()
+    stores=bounded_reported_stores((row.get("stores") or "").strip())
     # 'stores' is crowdsourced historical metadata, NOT verified current availability.
     return {"id":"off-"+barcode,"barcode":barcode,"name":name[:160],
-            "brand":brand,"store":"","reportedStores":stores[:200],
-            "reportedMarketTags":reported_market_tags(stores[:200]),
+            "brand":brand,"store":"","reportedStores":stores,
+            "reportedMarketTags":reported_market_tags(stores),
             "category":"Paketli market ürünleri","kcal":kcal,**nutrition,
             "quantity":(row.get("quantity") or "")[:80],
             "source":"Open Food Facts","verification":"community_reported",

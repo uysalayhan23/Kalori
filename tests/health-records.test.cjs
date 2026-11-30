@@ -255,6 +255,40 @@ assert.equal(postWriteOverride.snapshot(),postWriteOverride.otherRaw,
   'a concurrent health writer must remain byte-exact; no unsafe rollback');
 assert.equal(postWriteOverride.writes(),1,'interrupted BP write is attempted exactly once');
 
+// Web Storage implementations can throw after committing the requested
+// bytes. Treating that as a failed edit makes the user retry with a new ID,
+// duplicating the BP measurement or period despite the original save.
+for(const [kind,row] of [['bp',bp('committed-bp')],['period',period('committed-period')]]){
+  const afterCommit=(()=>{
+    const values=new Map();let interrupted=false;
+    return {
+      getItem:key=>values.has(key)?values.get(key):null,
+      setItem(key,value){
+        values.set(key,value);
+        if(key===api.KEYS[kind]&&!interrupted){interrupted=true;throw Error('Storage exception after physical write');}
+      }
+    };
+  })();
+  assert.doesNotThrow(()=>api.createRow(afterCommit,kind,row),
+    `a fully committed ${kind} save with post-write exception must not appear failed`);
+  assert.deepEqual(api.read(afterCommit,kind).records,[row],
+    `post-write exception must preserve exactly one ${kind} measurement`);
+}
+const foreignAfterThrow=(()=>{
+  let raw=null;
+  const foreign=JSON.stringify({records:[bp('concurrent-bp',{sys:145})]});
+  return {
+    getItem:key=>key===api.KEYS.bp?raw:null,
+    setItem(key,value){raw=value;raw=foreign;throw Error('Interrupted storage write');},
+    snapshot:()=>raw,foreign
+  };
+})();
+assert.throws(()=>api.createRow(foreignAfterThrow,'bp',bp('not-acknowledged')),
+  error=>error.code==='STALE_EDIT',
+  'a post-write exception must not declare success when another tab actually owns the stored bytes');
+assert.equal(foreignAfterThrow.snapshot(),foreignAfterThrow.foreign,
+  'foreign BP journal bytes cannot be rolled back after a failed write');
+
 const interruptedRestore=(()=>{
   const values=new Map();
   return {

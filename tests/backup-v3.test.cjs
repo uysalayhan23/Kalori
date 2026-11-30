@@ -92,6 +92,27 @@ assert.equal(restored.restoredKeys.length,6);
 assert.deepEqual(bytes(destination),bytes(source),'all records, edits and deletion markers restored');
 assert.equal(destination.getItem(backup.TRANSACTION_KEY),null);
 
+// A storage bridge may acknowledge removeItem() but fail to persist deletion
+// of the write-ahead marker. Reporting a successful restore here strands all
+// subsequent journal writes behind an invisible "restore pending" marker.
+const ignoredCleanup=storage(second);
+let cleanupBlocked=true;
+const ignoredCleanupStore={
+  getItem:key=>ignoredCleanup.getItem(key),
+  setItem:(key,value)=>ignoredCleanup.setItem(key,value),
+  removeItem(key){if(key===backup.TRANSACTION_KEY&&cleanupBlocked)return;
+    ignoredCleanup.removeItem(key)}
+};
+assert.throws(()=>backup.restore(ignoredCleanupStore,saved),/pending|restore|cleanup/i,
+  'a restore must never claim success while its write-ahead marker still exists');
+assert.ok(ignoredCleanup.getItem(backup.TRANSACTION_KEY),
+  'the uncancellable marker must remain intact for later recovery');
+cleanupBlocked=false;
+assert.equal(backup.recoverPending(ignoredCleanupStore),true,
+  'recovery must resume when the marker can finally be deleted');
+assert.deepEqual(bytes(ignoredCleanup),bytes(storage(second)),
+  'a failed marker cleanup must not lose any of the pre-restore records');
+
 // The old combined v2 backup must not erase any newer profile, custom food or plan.
 const v2={format:'kalori_backup_v2',version:2,journal:first.journal,bp:first.bp,period:first.period};
 const older=storage(second),untouched=bytes(older).slice(3);
