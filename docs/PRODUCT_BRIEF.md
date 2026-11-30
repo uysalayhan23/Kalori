@@ -32,6 +32,16 @@ Beş alt menüden fazlasını açma: **Bugün · Öğün ekle · Yiyecekler · T
 - **Genişleme:** USDA FoodData Central'ın kamu malı FNDDS ve SR Legacy veri kümelerinden **13.224 özgün İngilizce kayıt ve 12.964 kaydın porsiyon bilgileri** çevrimdışı entegre edildi. Her kayıt FDC kimliği, 100 g besin değerleri ve kaynak ağırlığı taşır; 474 tanımlı nutrient alanı ayrı ve isteğe bağlı yüklenir. Türkçe aramada sınırlı, açıkça eşlemeli terim sözlüğü vardır; tam/insan onaylı çeviri henüz yok. TürKomp yalnızca uygun yeniden kullanım lisansı/izni sağlanırsa dahil edilebilir.
 - **Her zaman çalışan kaçış yolu:** Hiçbir veri kaynağında bulunmayan yemek isimle, kcal bilinmiyor olarak eklenir; kullanıcı isterse sonradan besin bilgisi girer.
 
+**Yeni ithalat kalitesi (30 Kasım 2026):** Kaynak veride yazan küçük makrolar
+yuvarlanıp 0 yapılmaz; yeni GS1 barkodları kontrol basamağına uymalıdır.
+Mevcut paketli katalogda kaynağı henüz yeniden doğrulanamayan barkod verisi
+otomatik silinmez. OFF API'den örnek sayfa birleştirmesi yalnız yeni barkodları
+ekler, mevcut 85 kaydın kcal/marka/market etiketini sessizce yenilemez.
+Çevrimiçi boş enerji `0 kcal` sanılmaz; ham OFF market bildirimi ile çelişen
+hazır etiket market kanıtı sayılmaz. Kaynak kayıt erişimi kapalıysa üçüncü
+taraf aynasından tahminî toplu genişleme yapılmaz. Ayrıntılar:
+[Türkiye stratejisi](TURKIYE_GIDA_VE_MARKET_STRATEJISI.md).
+
 ## Sonraki geliştirme işleri (APK istemeden)
 
 - Yiyecek araması, paketli ürün sorgusu, su/öğün kayıt akışı ve PDF çıktısını mümkün olduğunca otomatik tarayıcı/Android testleriyle doğrulama; fiziksel cihaz testi yalnızca son kabul adımı.

@@ -19,6 +19,20 @@ assert.equal(normalized.kcal,245);
 assert.equal(normalized.protein,3);
 assert.equal(normalized.carbs,null,'missing macros must not be invented');
 assert.equal(normalized.source,'Open Food Facts');
+assert.equal(api.numeric(' \t ',900),null,'blank source nutrient text is unknown, not measured zero');
+assert.equal(api.numeric(false,900),null,'boolean OFF nutrient payloads are not nutritional measurements');
+assert.equal(api.normalize({...sample,nutriments:{'energy-kcal_100g':'  '}}),null,
+  'an OFF product with blank energy must never enter the library as a verified zero-calorie food');
+assert.equal(api.normalize({...sample,nutriments:{'energy-kcal_100g':false}}),null,
+  'a malformed boolean energy value must not be misread as 0 kcal');
+assert.equal(api.normalize({...sample,nutriments:{'energy-kcal_100g':80,proteins_100g:' '}})?.protein,null,
+  'missing protein must remain null rather than inventing 0 g');
+const englishOnlyName=api.normalize({...sample,product_name_tr:' \t ',product_name:'Plain yogurt'});
+assert.equal(englishOnlyName?.name,'Plain yogurt',
+  'OFF whitespace-only Turkish product name must fall back to its actual sourced original name');
+const quantityAsBrand=api.normalize({...sample,brands:'50 g'});
+assert.equal(quantityAsBrand?.brand,'',
+  'a package weight mistakenly reported in OFF brands must not appear as a Turkish brand');
 const marketSample={...sample,stores:'BİM, A101; Şok Marketler | Migros Jet, Anpa Gross Market'};
 const reported=api.normalize(marketSample);
 assert.equal(reported.store,'','OFF free-text stores must not be presented as guaranteed product availability');

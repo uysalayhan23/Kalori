@@ -36,7 +36,11 @@
       .map(([canonical])=>canonical);
   }
   function numeric(value,max){
-    if(value===null||value===undefined||value==='')return null;
+    // Number('   '), Number(false) and Number([]) are zero in JavaScript,
+    // but none is an observed nutrient value. Keep unknown distinct from 0.
+    if(typeof value==='string'){
+      if(!/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim()))return null;
+    }else if(typeof value!=='number')return null;
     const n=Number(value);
     return Number.isFinite(n)&&n>=0&&n<=max?n:null;
   }
@@ -44,7 +48,10 @@
     if(!product||typeof product!=='object')return null;
     const code=String(product.code||'').trim();
     if(!/^\d{8,14}$/.test(code))return null;
-    const name=String(product.product_name_tr||product.product_name||'').trim();
+    // OFF may supply a Turkish field containing only whitespace; prefer a
+    // non-empty sourced name rather than discarding the real English label.
+    const name=(typeof product.product_name_tr==='string'&&product.product_name_tr.trim())||
+      (typeof product.product_name==='string'&&product.product_name.trim())||'';
     const energy=numeric(product.nutriments?.['energy-kcal_100g'],900);
     if(!name||energy===null)return null;
     const nutrients=product.nutriments;
@@ -56,9 +63,13 @@
         .some(word=>name.toLocaleLowerCase('tr').includes(word))||[protein,carbs,fat].some(value=>value!==null&&value>0))return null;
     }
     const reportedStores=typeof product.stores==='string'?product.stores.trim().slice(0,200):'';
+    let brand=typeof product.brands==='string'?product.brands.split(',')[0].trim().slice(0,80):'';
+    // Occasionally OFF's community brand field contains only the pack size.
+    // Match the offline importer: that is not evidence of a manufacturer.
+    if(/^\d+(?:[.,]\d+)?\s*(?:g|gr|kg|l|ml)\.?$/i.test(brand))brand='';
     return {
       id:'user-off-'+code,barcode:code,name:name.slice(0,120),
-      brand:String(product.brands||'').split(',')[0].trim().slice(0,80),store:'',
+      brand,store:'',
       reportedStores,reportedMarketTags:reportedMarketTags(reportedStores),
       category:'Paketli market ürünleri',kcal:energy,
       protein,carbs,fat,

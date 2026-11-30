@@ -67,7 +67,10 @@ def main():
             for entry in previous:
                 if not isinstance(entry,dict) or not isinstance(entry.get("barcode"),str):
                     raise ValueError("invalid existing product")
-                products.setdefault(entry["barcode"],entry)
+                # A later community response can be incomplete or corrected without
+                # review. This *additive* acquisition must never silently replace
+                # a product already shipped with an existing barcode.
+                products[entry["barcode"]]=entry
         except (ValueError,TypeError) as exc:
             p.exit(5,f"Existing catalog invalid; refusing to overwrite: {exc}\\n")
         ordered=sorted(products.values(),key=lambda x:(x["name"].casefold(),x["barcode"]))

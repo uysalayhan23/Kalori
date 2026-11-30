@@ -26,11 +26,11 @@ const d=new Date();$('day').value=[d.getFullYear(),String(d.getMonth()+1).padSta
 const searchKey=value=>String(value??'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
 // Show actual catalog-backed Turkish branded products first, never invented
 // store listings: OFF identifies the product, NOT current chain inventory.
-const featuredBrands=['Dost','Torku','Eti','Ülker','Sütaş','Pınar','Altınkılıç','Beypazarı','Çaykur','Dimes','İçim','Kınık'];
+const featuredBrands=['Dost','Torku','Eti','Ülker','Züber','Tadım','Kızılay','Mis','Sütaş','Pınar','Altınkılıç','Beypazarı','Çaykur','Dimes','İçim','Kınık'];
 const featuredTurkishProducts=featuredBrands.map(brand=>foods.find(f=>
   f.source==='Open Food Facts'&&Number.isFinite(f.kcal)&&f.brand&&searchKey(f.brand).trim()===searchKey(brand)
 )).filter(Boolean).slice(0,6);
-const foodPageSize=24;let foodPage=0;
+const foodPageSize=24;let foodPage=0,portionFoodId='',portionAmount='';
 function options(){
   const q=searchKey($('foodSearch').value.trim()),old=$('food').value;
   const simplified=globalThis.KaloriFoodSearch?.foodQuery?.(q);
@@ -65,6 +65,12 @@ function options(){
   updateUnit();
 }
 function updateUnit(){
+  // A verified portion weight belongs to one specific source food. Never
+  // reuse the cola can's grams as another food's serving after selection.
+  if(portionFoodId&&portionFoodId!==$('food').value){
+    if($('grams').value===portionAmount)$('grams').value='';
+    portionFoodId='';portionAmount='';
+  }
   const f=foods.find(item=>item.id===$('food').value);
   const blocked=KaloriFoodQuality.blocksGrams(f),liquid=KaloriFoodQuality.isLiquid?.(f)||blocked;
   $('amountLabel').textContent=liquid?(blocked?'Miktar (ml, yaklaşık)':'Miktar (ml)'):'Miktar (gram)';
@@ -87,10 +93,10 @@ $('foodNextPage').addEventListener('click',()=>{foodPage++;options()});
 const urlParams=new URLSearchParams(globalThis.location?.search||'');const selectedFromCatalog=urlParams.get('foodId');
 const requestedFood=foods.find(item=>item.id===selectedFromCatalog);
 if(requestedFood){$('foodSearch').value=requestedFood.name;options();if(![...$('food').children].some(option=>option.value===requestedFood.id))$('food').append(new Option(resultLabel(requestedFood),requestedFood.id));$('food').value=requestedFood.id;$('quickMatches').replaceChildren();updateUnit();$('foodSearchStatus').textContent=foodDisplay(requestedFood)+' seçildi ('+sourceTag(requestedFood)+'). Miktarı ayarlayıp ekleyebilirsin.';const presetGrams=Number(urlParams.get('grams'));if(urlParams.has('grams')&&Number.isFinite(presetGrams)&&presetGrams>=0.1&&presetGrams<=10000){$('grams').value=String(presetGrams);$('portionPreset').value=String(presetGrams)}}
-const selectPortion=()=>{const amount=Number($('portionPreset').value);if($('portionPreset').value&&Number.isFinite(amount)&&amount>0&&amount<=10000)$('grams').value=String(amount)};
+const selectPortion=()=>{const amount=Number($('portionPreset').value);if($('portionPreset').value&&Number.isFinite(amount)&&amount>0&&amount<=10000){$('grams').value=String(amount);portionFoodId=$('food').value;portionAmount=$('grams').value}};
 $('portionPreset').addEventListener('change',selectPortion);
-$('grams').addEventListener('input',()=>{$('portionPreset').value=''});
-function adjustGrams(delta){const input=$('grams'),entered=Number(input.value),base=Number.isFinite(entered)&&entered>0?entered:100;input.value=String(Math.min(10000,Math.max(0.1,Math.round((base+delta)*10)/10)));$('portionPreset').value=''}
+$('grams').addEventListener('input',()=>{$('portionPreset').value='';portionFoodId='';portionAmount=''});
+function adjustGrams(delta){const input=$('grams'),entered=Number(input.value),base=Number.isFinite(entered)&&entered>0?entered:100;input.value=String(Math.min(10000,Math.max(0.1,Math.round((base+delta)*10)/10)));$('portionPreset').value='';portionFoodId='';portionAmount=''}
 $('gramsDown').addEventListener('click',()=>adjustGrams(-25));
 $('gramsUp').addEventListener('click',()=>adjustGrams(25));
 function render(){const pane=$('items');pane.replaceChildren();if(!items.length){const p=document.createElement('p');p.className='muted';p.textContent='Henüz yiyecek eklenmedi.';pane.append(p)}items.forEach((f,i)=>{const row=document.createElement('div');row.className='row';const info=document.createElement('span');info.textContent=foodDisplay(f)+' · '+f.grams+' '+(f.unit||'g')+' · '+(Number.isFinite(f.kcal)?(f.kcal*f.grams/100).toFixed(1)+' kcal':'enerji bilinmiyor');if(KaloriFoodQuality.warning(f))info.textContent+=' · UYARI: '+KaloriFoodQuality.warning(f);const del=document.createElement('button');del.className='danger';del.textContent='Sil';del.setAttribute('aria-label',foodLabel(f)+' öğünden kaldır');del.onclick=()=>{items.splice(i,1);render();$('message').textContent=f.name+' öğünden çıkarıldı.'};row.append(info,del);pane.append(row)});const known=items.filter(f=>Number.isFinite(f.kcal));const missing=items.length-known.length;$('total').textContent=items.length?(known.length?'Öğün toplamı (bilinen): '+(known.reduce((s,f)=>s+f.kcal*f.grams/100,0)).toFixed(1)+' kcal':'Enerji bilgisi bilinmiyor')+(missing?' · '+missing+' yiyeceğin enerjisi bilinmiyor':'')+' · Protein: '+(nutrientTotal(items,'protein')?.toFixed(1)??'bilinmiyor')+' g · Yağ: '+(nutrientTotal(items,'fat')?.toFixed(1)??'bilinmiyor')+' g · Karbonhidrat: '+(nutrientTotal(items,'carbs')?.toFixed(1)??'bilinmiyor')+' g':''}

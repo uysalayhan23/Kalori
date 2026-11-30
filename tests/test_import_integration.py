@@ -19,7 +19,7 @@ class ImportIntegrationTests(unittest.TestCase):
             self.assertIn(PREFIX,content)
             products=json.loads(content.split(PREFIX,1)[1].strip().removesuffix(";"))
             self.assertEqual(len(products),2)
-            self.assertEqual({p["barcode"] for p in products},{"8691234567890","8691234567892"})
+            self.assertEqual({p["barcode"] for p in products},{"8691234567890","8691234567883"})
             self.assertEqual(next(p for p in products if p["name"]=="Örnek Gofret")["brand"],"Örnek Marka")
             audit=subprocess.run([sys.executable,str(AUDIT),"--input",str(output)],capture_output=True,text=True)
             self.assertEqual(audit.returncode,0,audit.stdout+"\n"+audit.stderr)

@@ -27,6 +27,7 @@ const storage={getItem:key=>backing.get(key)??null,setItem(key,value){if(!writab
 const food={id:'food-test',name:'Deneme yiyeceği',kcal:120,protein:6,carbs:17,fat:3,category:'sample'};
 const accented={id:'accent-test',name:'Yoğurt, sade',kcal:60,protein:4,carbs:5,fat:3,category:'sample'};
 require('../food-catalog.js');
+require('../packaged-foods.js');
 require('../usda-foods.js');
 const egg=globalThis.KaloriFoodCatalog.foods.find(f=>f.name==='Yumurta, haşlanmış');
 assert.ok(egg,'shipped food catalog must include boiled egg');
@@ -67,6 +68,19 @@ function open(name,query='',extra={}){
    'foreign products remain searchable but do not crowd the Turkish opening suggestions');
  assert.match(turkeyFirst.get('quickMatches').children[0].textContent,/Topluluk verisi/,
    'verified source names and community-data caveats stay visible on Turkish brand suggestions');
+ const newlyFeaturedBrands=['Züber','Tadım','Kızılay','Mis'];
+ const realTurkishProducts=newlyFeaturedBrands.map(brand=>{
+   const simplify=value=>String(value||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
+   return globalThis.KaloriPackagedFoods.find(product=>simplify(product.brand)===simplify(brand));
+ });
+ assert.ok(realTurkishProducts.every(Boolean),'shipped Open Food Facts dataset must contain real Züber/Tadım/Kızılay/Mis products');
+ const diverseLocal=open('meal-builder.html','',{packaged:realTurkishProducts});
+ for(const product of realTurkishProducts){
+   assert.ok(diverseLocal.get('quickMatches').children.some(button=>button.textContent.includes(product.name)),
+     product.brand+' source-backed Turkish product should be eligible for first-screen meal suggestions');
+ }
+ assert.ok(diverseLocal.get('quickMatches').children.every(button=>button.textContent.includes('Topluluk verisi')),
+   'newly discovered Turkish-branded examples must not be presented as verified store inventory');
  turkeyFirst.get('quickMatches').children[0].click();
  assert.equal(turkeyFirst.get('food').value,sourcedTurkishProduct.id);
  turkeyFirst.get('grams').value='100';turkeyFirst.get('add').click();
@@ -123,6 +137,18 @@ function open(name,query='',extra={}){
  assert.equal(soupRecord.kcal,153);
  assert.equal(soupRecord.source,sourcedSoup.source);
  assert.equal(JSON.stringify(sourcedSoup),originalSoup,'the sourced soup and its portions stay immutable');
+ const switchingPortions=open('meal-builder.html','',{usda:[officialCola,sourcedSoup]});
+ switchingPortions.get('foodSearch').value='kola';switchingPortions.get('foodSearch').events.input();
+ switchingPortions.get('quickMatches').children.find(button=>button.textContent.includes('Soft drink, cola')).click();
+ switchingPortions.get('portionPreset').value='372';switchingPortions.get('portionPreset').events.change();
+ assert.equal(switchingPortions.get('grams').value,'372','the selected cola can has its own official gram mass');
+ switchingPortions.get('foodSearch').value='mercimek çorbası';switchingPortions.get('foodSearch').events.input();
+ switchingPortions.get('quickMatches').children.find(button=>button.textContent.includes('Soup, lentil')).click();
+ assert.equal(switchingPortions.get('grams').value,'',
+   'a source-specific 372 g cola can must not silently become a 372 g lentil soup serving');
+ switchingPortions.get('add').click();
+ assert.match(switchingPortions.get('message').textContent,/geçerli miktar seçin/,
+   'food change asks the user for a new amount rather than recording the prior food\'s serving');
  const portioned=open('meal-builder.html','?foodId=usda-123&grams=50',{usda:[usdaSample]});
  const duplicateNames=Array.from({length:42},(_,i)=>({...usdaSample,id:'usda-duplicate-'+i,name:'Rice, cooked'}));
  const requestedLate=duplicateNames.at(-1);

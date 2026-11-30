@@ -63,3 +63,32 @@ kütüphanesinin `kalori_food_library_v1`, günlüğün `kalori_journal_v1` ve a
 bölümlü v3 yedeğin biçimi, mevcut kaynak kimlikleri, kcal ve tüm eski Android
 geçiş korumaları değiştirilmemelidir. Sıfır sonuç ekranı tekrar arama/marka
 temizleme seçeneği sunmalı; sonsuz kaydırma veya otomatik ağ çağrısı olmamalıdır.
+
+## 30 Kasım 2026 kaynak taraması ve yeni ithalat güvenliği
+
+- Resmî OFF ürün/API ve TSV verisine bu geliştirme ortamından doğrudan erişim
+  doğrulanamadı (ağ zaman aşımı / arama erişim kısıtı). Üçüncü taraf OFF
+  yansılarında Sütaş, Torku ve Harras ürün adayları görüldü; **orijinal
+  ürün-barkod-besin alanlarını doğrudan çapraz doğrulayamadığımız için** bu
+  turda yeni paketli ürün satırı üretilmedi. Çevrimdışı sayı dürüstçe **85**
+  kaldı; BİM/A101/ŞOK/Migros bildirimleri ve Anpa Gross'un sıfır eşleşmesi
+  değişmedi. Sonraki turda resmî ODbL dışa aktarımı edinilip küçük bir gerçek
+  parti testle doğrulanmadan sayı yükseltilmeyecek.
+- `tools/fetch_off_turkey_sample.py` yeni API sayfasını önceki katalogla
+  *eklemeli* birleştirir: aynı barkodun sonraki eksik/topluluk kaydı önceki
+  kaynaklı adı, kcal/makroyu, bildirilen marketleri veya diğer alanları
+  sessizce değiştiremez. Birincil OFF TSV ithalatı, yeni GTIN-8/12/13/14
+  kimliklerinde GS1 Modulo-10 kontrol basamağı ve ASCII rakam doğrulaması
+  yapar; gerçek düşük makroları üç ondalığa yuvarlayıp sıfıra çevirmez.
+- Eski **85** kaydın içindeki `18921102` barkodu, GTIN-8 kontrol basamağı
+  denetiminde kuşkuludur. Kayıt bu turda **silinmedi, değiştirilmedi veya
+  güvenilirliği yükseltilmedi**; ambalaj ve resmî kaynakla karşılaştırma
+  açık veri kalite görevidir. Gelecekte sıfırdan oluşturulacak TSV çıktısı
+  eski kataloğun doğrudan yerine geçirilmeden önce bu tarihsel kayıp riski
+  denetlenmelidir.
+- Yiyecekler market filtresi `reportedMarketTags`'ı ikinci bir market kanıtı
+  saymaz; ham OFF `reportedStores` içindeki tam ad bildirimi aranır. Bir
+  market için gerçek kayıt varken başka arama/marka filtresi sonucu sıfırsa
+  yanlış "markette hiç ürün yok" mesajı verilmez; filtre temizleme sunulur.
+  Öğün seçicisinde başka yiyeceğin kaynak porsiyon gramı aktarılmaz. Online
+  aramada boş sayısal metin gerçek `0 kcal` olarak görülmez.

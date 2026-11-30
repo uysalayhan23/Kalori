@@ -31,6 +31,40 @@ Bu belge, Ayhan Uysal'ın Kalori Android projesinin sohbetler arasında aynı ü
 
 Her turda mümkün olan **en fazla gerçekten yararlı uzman ajanı** farklı dosya sahipliklerinde paralel çalıştır; örnek altı rol: (1) Android native/SAF/legacy, (2) v3 yedek/transaction, (3) gerçek USDA ve Türkçe besin, (4) sağlık/adet/tansiyon/PDF, (5) mobil günlük/su/erişilebilirlik, (6) salt-okunur bağımsız QA/red-team. Root ayrıca ilgili çapraz veri/journal regresyonunu ve bütünleştirmeyi sahiplenir. Dosya çatışmasını baştan önle; alt ajanlar **commit/push yapmaz**.
 
+## 30 Kasım 2026 — Türkiye ürün kaynak ve porsiyon güvenliği devri
+
+- Altı ayrık uzman işiyle OFF ithalatı, Türkçe market/marka ekranı, öğün
+  porsiyonu, yalnız isteğe bağlı ağ keşfi, gerçek veri kaynak taraması ve
+  bağımsız negatif QA ele alındı. Önce RED sonra hedefli GREEN test kullanıldı.
+- OFF TSV ithalatı kaynakta ölçülmüş küçük makro değerlerini üç ondalığa
+  yuvarlayıp gerçek sıfıra dönüştürmez; yeni barkod için GTIN-8/12/13/14
+  ASCII ve GS1 kontrol basamağı aranır. OFF API örnek sayfa birleştirmesi
+  aynı barkodlu mevcut kayıtları **asla sessizce değiştirmez**, yalnız yeni
+  barkod ekler. Önceki 85 katalog kaydı byte-birebir yerinde kalır.
+- `foods.html` OFF ham `reportedStores` yoksa veya `reportedMarketTags`
+  alanıyla çelişiyorsa market filtresinde sahte BİM/diğer mağaza ilişkisi
+  üretmez. Birleşik filtrelerde boş sonuç ile markette hiç bildirim olmaması
+  farklı açıklanır; tek dokunuşla filtreler sıfırlanır. Marka/market ekleme
+  kişisel `store` alanını veya v3 JSON yedeğini değiştirmez.
+- `food-discovery.js` boşluk/boolean/nesne besin girdisini `0 kcal` saymaz;
+  gerçek kaynak sıfırı korunur. Boş Türkçe ürün adında kaynak İngilizce ada
+  döner, `brands: '50 g'` gibi ambalaj miktarını marka diye göstermez.
+- `meal-builder.html` mevcut, gerçek Züber/Tadım/Kızılay/Mis OFF ürünlerini
+  de başlangıç marka adaylarına alır. Bir yiyeceğin otomatik seçilmiş kaynak
+  porsiyon gramı sonraki yiyeceğe taşınmaz, el ile girilen miktar korunur.
+  Web kabuğu `kalori-static-v42` olur; yalnız eski Kalori kabukları temizlenir.
+- OFF resmî ürün verisine ağ erişimi doğrulanamadığından dört **ikincil kaynak
+  adayı** paketlenmedi: kaynakla birebir doğrulanmamış ürün, barkod/besin veya
+  market bilgisi ekleme. Katalog **85** kayıt olarak korunur. Mevcut
+  `18921102` GTIN-8 kontrol basamağı şüpheli, kaynak karşılaştırması açık;
+  eski satır otomatik silinmez/değiştirilmez. Anpa Gross için uydurma satış
+  kaydı yok. Tam kaynak ve lisans notları Türkiye strateji belgesindedir.
+- Yeni turda canlı `main` ve otomasyonun son kaydını yeniden oku; yeni
+  katalog satırlarını yalnız resmî OFF ODbL ihracı/ürün kayıtları veya açıkça
+  yeniden kullanım izni doğrulanmış eşdeğer verilerle kaynak bazında test et.
+  Gerçek Android fiziksel cihaz, SAF, PDF, TalkBack ve güç kesintisi kabulünü
+  yerel testlerden çıkarsama.
+
 ## Sonraki test-first güvenlik ve beslenme onarımında korunan davranışlar
 
 ### Yeni tur — veri kaybı, kaynaklı arama ve Android PDF korumaları

@@ -29,6 +29,7 @@ const water={code:'8691234567891',product_name_tr:'Şişe su',brands:'Örnek',qu
 const localMarketFixtures=[
   {id:'off-test-bim',name:'BİM test ürünü',brand:'Ülker',category:'Paketli market ürünleri',kcal:350,source:'Open Food Facts',reportedStores:'BİM',reportedMarketTags:['BİM']},
   {id:'off-test-migros',name:'Migros test ürünü',brand:'Eti',category:'Paketli market ürünleri',kcal:370,source:'Open Food Facts',reportedStores:'Migros',reportedMarketTags:['Migros']},
+  {id:'off-test-migros-variant',name:'Migros Jet Marketleri test ürünü',brand:'Sütaş',category:'Paketli market ürünleri',kcal:250,source:'Open Food Facts',reportedStores:'Migros Jet Marketleri',reportedMarketTags:['Migros']},
   {id:'off-test-unverified',name:'Market kaydı yok test ürünü',brand:'Ülker',category:'Paketli market ürünleri',kcal:400,source:'Open Food Facts',reportedStores:'',reportedMarketTags:[]}
 ];
 const ctx={
@@ -52,12 +53,33 @@ assert.equal(get('prevPage').disabled,true);
 assert.equal(get('nextPage').disabled,false);
 assert.match(source,/id="market"/,'Turkey-first market picker is visible');
 assert.match(source,/id="brandFilter"/,'Turkey-first Turkish brand picker is visible');
+assert.match(source,/<button[^>]*id="clearFoodFilters"[^>]*>Arama ve filtreleri temizle<\/button>/,
+  'a real one-tap reset must be present in the Android food screen');
 assert.match(source,/Anpa Gross/,'major regional retailer is included without invented products');
 assert.match(source,/id="marketNotice"[^>]*>[^<]*(?:Open Food Facts|topluluk)/i,'retailer label clarifies unverified community evidence');
 get('market').value='BİM';get('market').events.change();
 assert.equal(get('results').children.length,1,'BİM selection only yields documented BİM record');
 assert.match(get('results').children[0].children[0].children[0].textContent,/BİM test ürünü/);
 assert.equal(fetched,0,'market picker never makes automatic network requests');
+get('search').value='bulunmayan ürün';get('search').input();
+assert.equal(get('results').children.length,0);
+assert.match(get('localCount').textContent,/arama|filtreler/i,
+  'a nonmatching search must explain the combined filters, not wrongly claim BİM has no reported products');
+assert.doesNotMatch(get('localCount').textContent,/Bu market için Open Food Facts üzerinde bildirilmiş ürün kaydı yok/,
+  'known BİM listing must not be mislabeled as an empty market');
+get('search').value='';get('search').input();
+get('brandFilter').value='Eti';get('brandFilter').events.change();
+assert.equal(get('results').children.length,0);
+assert.doesNotMatch(get('localCount').textContent,/Bu market için Open Food Facts üzerinde bildirilmiş ürün kaydı yok/,
+  'cross-filter mismatch must not be presented as missing market evidence');
+get('clearFoodFilters').click();
+assert.equal(get('market').value,'','one tap restores the full market selection');
+assert.equal(get('brandFilter').value,'','one tap restores all Turkish brand selections');
+assert.equal(get('search').value,'','one tap clears the stale search');
+assert.equal(fetched,0,'resetting filters must not contact Open Food Facts');
+get('market').value='Migros';get('market').events.change();
+assert.equal(get('results').children.length,2,'full official market-name variants from raw OFF stores remain searchable');
+get('market').value='';get('market').events.change();
 get('market').value='Anpa Gross';get('market').events.change();
 assert.equal(get('results').children.length,0,'Anpa Gross without sourced records is shown empty, never guessed');
 assert.match(get('localCount').textContent,/doğrulanmış|bildirilmiş|kayıt yok/i,'empty market state is explained honestly');

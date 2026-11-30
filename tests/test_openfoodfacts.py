@@ -64,6 +64,17 @@ class OFFTests(unittest.TestCase):
     def test_missing_macro_preserved_null(self):
         row=self.valid();row["fat_100g"]=""
         self.assertIsNone(row_to_product(row)["fat"])
+    def test_source_nutrient_precision_is_not_silently_rounded_to_zero(self):
+        # OFF source fields are measurements, not values the importer may
+        # invent by rounding; a small reported value is different from 0.
+        row=self.valid()
+        row["energy-kcal_100g"]="123.45678"
+        row["proteins_100g"]="0.0004"
+        row["fat_100g"]="0.12345"
+        imported=row_to_product(row)
+        self.assertEqual(imported["kcal"],123.45678)
+        self.assertEqual(imported["protein"],0.0004)
+        self.assertEqual(imported["fat"],0.12345)
     def test_zero_energy_chocolate_rejected(self):
         row=self.valid();row["product_name_tr"]="Çikolata";row["energy-kcal_100g"]="0"
         self.assertIsNone(row_to_product(row))
@@ -77,4 +88,21 @@ class OFFTests(unittest.TestCase):
     def test_bad_barcode_rejected(self):
         row=self.valid();row["code"]="bad"
         self.assertIsNone(row_to_product(row))
+    def test_new_import_requires_gs1_gtin_length_and_check_digit(self):
+        # Known structurally valid GTIN-8/12/13/14 test identifiers.  They
+        # are not claims about actual commercial products or their nutrition.
+        for code in ("96385074", "036000291452", "8691234567890", "10012345678902"):
+            with self.subTest(code=code):
+                row=self.valid();row["code"]=code
+                imported=row_to_product(row)
+                self.assertIsNotNone(imported)
+                self.assertEqual(imported["barcode"],code)
+                self.assertEqual(imported["sourceReference"],
+                                 "https://world.openfoodfacts.org/product/"+code)
+        for code in ("96385075", "036000291453", "8691234567891",
+                     "10012345678903", "123456789", "12345678901",
+                     "٨٦٩١٢٣٤٥٦٧٨٩٠"):
+            with self.subTest(invalid_code=code):
+                row=self.valid();row["code"]=code
+                self.assertIsNone(row_to_product(row))
 if __name__=="__main__":unittest.main()

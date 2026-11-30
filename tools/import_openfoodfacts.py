@@ -42,8 +42,24 @@ def safe_number(raw, max_value):
     try:
         value=float(raw)
         if value!=value or not 0<=value<=max_value:return None
-        return round(value,3)
+        # Keep OFF's reported numeric precision. In particular, rounding a
+        # small nonzero macronutrient to 0 changes its reported meaning.
+        return value
     except (TypeError,ValueError):return None
+
+def valid_gtin(barcode):
+    """Validate the GS1 GTIN-8/12/13/14 structure (not product ownership).
+
+    The last digit is the modulo-10 check digit, with alternating 3/1
+    weights applied to preceding digits from right to left. This does not
+    establish that the claimed product/barcode association is genuine.
+    """
+    if len(barcode) not in (8,12,13,14) or not re.fullmatch(r"[0-9]+",barcode):
+        return False
+    checksum=int(barcode[-1])
+    for index,digit in enumerate(reversed(barcode[:-1])):
+        checksum+=int(digit)*(3 if index%2==0 else 1)
+    return checksum%10==0
 
 def row_to_product(row):
     countries=[x.strip() for x in (row.get("countries_tags") or "").lower().split(",")]
@@ -51,7 +67,7 @@ def row_to_product(row):
     barcode=(row.get("code") or "").strip()
     name=((row.get("product_name_tr") or "").strip() or
           (row.get("product_name") or "").strip())
-    if not re.fullmatch(r"\d{8,14}",barcode) or not name:return None
+    if not valid_gtin(barcode) or not name:return None
     if name.casefold() in ("unknown", "unbekannt", "sans nom", "ürün", "product"):return None
     kcal=safe_number(row.get("energy-kcal_100g"),900)
     if kcal is None:return None

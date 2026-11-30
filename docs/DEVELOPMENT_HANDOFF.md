@@ -16,6 +16,52 @@ Bu dosya, bu sohbet ve mevcut **Kalori Güvenli Geliştirme** saatlik otomasyonu
 - Her uzman önce gerçek kusuru kırmızı regresyonla kanıtlar, yalnız kendi dosyasında onarır, hedefli testi yeşile getirir. Teslim/commit/otomasyon güncellemesi **tek entegrasyon sorumlusundadır**; çalışma ağacına veya birbirinin dosyasına eşzamanlı force/reset yapılmaz. Belirsiz veya yalnız öneri düzeyindeki bulgular başarı diye teslim edilmez.
 - Entegrasyon sorumlusu çapraz testleri, `python3 tools/verify_pre_apk.py --release`, Android asset kontrolünü, gerçek Java derlemesini, uzak `main` SHA/tree eşleşmesini ve `[skip ci]` beklenen-HEAD güncellemesini tek kapıda doğrular. Saatlik otomasyona en son başarı ve kalan gerçek cihaz kapıları yazılır. Actions/ara APK yoktur.
 
+## 30 Kasım 2026 — Türkiye veri kaynağı / öğün güvenliği bütünleştirmesi
+
+- Canlı başlangıç `main` SHA `397d1712ad7c5fcaac0513d51c95bb00782737a1`, tree
+  `0cfd6ae5828f6cee3b428282d860945588cb814b`; temiz yerel kopyada altı ayrı
+  uzman sahipliği ile test-first çalışıldı. Uzak `main` teslim öncesi **yeniden**
+  doğrulanır, saatlik `Automation_002e8377d3e48191a932a28bb56158d2`
+  saat/dil/etkinlik ayarları değiştirilemez.
+- **OFF kaynak korunumu:** `tools/import_openfoodfacts.py` önce RED, sonra GREEN
+  testle kaynaktaki gerçek düşük/çok hassas besin sayılarını yuvarlamadan taşır;
+  sadece yeni ithalatlar için GS1 GTIN-8/12/13/14 ASCII ve kontrol basamağı
+  kontrolü eklendi. `tools/fetch_off_turkey_sample.py` yeni topluluk API
+  sayfası aynı barkodu taşıdığında önceki katalog kaydının adını, besinini ve
+  market raporunu sessizce değiştiremez; yeni barkod eklemeye izin verir.
+  `tests/test_openfoodfacts.py`, `tests/test_off_api_sample.py`, sentetik
+  `tests/test_import_integration.py` ve `tests/fixtures/off_small.tsv` bu
+  negatif/pozitif sözleşmeleri doğrular.
+- **Market şeffaflığı ve UX:** `foods.html` kanıtı ham OFF `reportedStores` olan
+  tam market adları ile sınırlar, çelişen `reportedMarketTags` sahte BİM vb.
+  ilişkisi oluşturamaz. Market mevcutken birlikte seçilmiş arama/marka filtresi
+  boşsa yanlış "markette kayıt yok" denmez; tek düğmeyle temizleme ve erişilebilir
+  canlı sonuç kalır. `tests/turkey-market-integrity.test.cjs` bağımsız QA negatif
+  durumu önce 3 yanlış BİM sonucu ile RED yakaladı, onarımda GREEN doğruladı;
+  `tests/food-ui-flow.test.cjs` ek akışı korur.
+- **Online OFF ve öğün:** `food-discovery.js` whitespace/boolean/makro içeriğini
+  yanlış gerçek 0 kcal saymaz, boş Türkçe ad için özgün kaynak İngilizce adını
+  kullanır, miktar etiketini marka yapmaz. `meal-builder.html` gerçek katalogda
+  bulunan Züber/Tadım/Kızılay/Mis markalarını ilk önerilere aday alır; seçilen
+  USDA kolanın 372 g kaynak porsiyonu mercimek çorbasına geçince aktarılmaz,
+  elle yazılan gram korunur. `tests/food-discovery.test.cjs` ve
+  `tests/meal-builder-cross-screen.test.cjs` gerçek kod üstünde RED→GREEN.
+- **Katalog kapsamı ve kanıt sınırı:** Resmî OFF ürün/API/TSV erişimine bu
+  ortamda ulaşılamadı; üçüncü taraf mirrordaki dört Türk ürün adayı kaynağın
+  orijinaliyle karşılaştırılamadığı için **yeni ürün paketlenmedi**. 85 OFF
+  ve 13.224 USDA kaydı bozulmadı. Eski OFF `18921102` GTIN-8 matematiksel
+  kontrol basamağı şüpheli, eski kayıt silinmedi veya değiştirilmedi; sonraki
+  kaynak karşılaştırma işi olarak açık. Anpa Gross kaynak eşleşmesi sıfır.
+  Referans: [TURKIYE_GIDA_VE_MARKET_STRATEJISI.md](TURKIYE_GIDA_VE_MARKET_STRATEJISI.md).
+- **Yerel kapılar:** `python3 tools/verify_pre_apk.py --release` (Python 38,
+  bütün Node/DOM katalog, yedek, sağlık, UI ve Android JVM davranış testleri),
+  gerçek JDK 17 ile Android Gradle `:app:mergeDebugAssets` +
+  `:app:compileDebugJavaWithJavac --rerun-tasks` ve 28/28 kaynak–üretilmiş–
+  merged Android asset byte eşliği **PASS**. Gradle **18 görev executed**, APK
+  üretimi/Actions yok. Güncel HTML/JS için yalnız Kalori shell önbelleği
+  `kalori-static-v42`; başka app cache'i, günlük ve API yanıtları korunur.
+  Gerçek cihaz/SAF/PDF/TalkBack/%200 yazı/emülatör/güç kaybı son kabulü **AÇIK**.
+
 ## Bu turda test-first doğrulanan ek veri korumaları
 
 ## Sonraki paralel onarım turunun yeni regresyonları
