@@ -152,20 +152,20 @@ function screen(page,needle,backing,extra={}){
     'concurrent change must receive a clear retry message');
   backing.set('kalori_food_library_v1',JSON.stringify(stored));
   const absent=screen('barcode.html','Open Food Facts',backing,{fetch:async()=>({ok:true,json:async()=>({status:1,product:{product_name:'Ad',nutriments:{}}})})});
-  absent.get('barcode').value='8691234567891';await absent.get('search').click();
+  absent.get('barcode').value='8691234567814';await absent.get('search').click();
   assert.equal(absent.get('result').children.length,0,'incomplete product is not auto-saved');
   assert.equal(JSON.parse(backing.get('kalori_food_library_v1')).length,1);
   // The direct barcode page must apply the same inconsistent-zero safeguard
   // as online food search. Chocolate with positive macros cannot be 0 kcal.
   const zeroChocolate=screen('barcode.html','Open Food Facts',backing,{fetch:async()=>({ok:true,json:async()=>({status:1,product:{product_name_tr:'Çikolata',nutriments:{'energy-kcal_100g':0,carbohydrates_100g:65,fat_100g:26}}})})});
-  zeroChocolate.get('barcode').value='8691234567892';await zeroChocolate.get('search').click();
+  zeroChocolate.get('barcode').value='8691234567821';await zeroChocolate.get('search').click();
   assert.equal(zeroChocolate.get('result').children.length,0,'contradictory 0-kcal chocolate must not become an editable meal food');
   assert.match(zeroChocolate.get('message').textContent,/kalori|tutarsız|ambalaj/i);
   const zeroWafer=screen('barcode.html','Open Food Facts',backing,{fetch:async()=>({ok:true,json:async()=>({status:1,product:{product_name_tr:'Bisküvi',nutriments:{'energy-kcal_100g':0}}})})});
-  zeroWafer.get('barcode').value='8691234567893';await zeroWafer.get('search').click();
+  zeroWafer.get('barcode').value='8691234567838';await zeroWafer.get('search').click();
   assert.equal(zeroWafer.get('result').children.length,0,'zero-calorie biscuit must not be trusted merely because macros are missing');
   const zeroWater=screen('barcode.html','Open Food Facts',backing,{fetch:async()=>({ok:true,json:async()=>({status:1,product:{product_name_tr:'Su',nutriments:{'energy-kcal_100g':0,proteins_100g:0,fat_100g:0,carbohydrates_100g:0}}})})});
-  zeroWater.get('barcode').value='8691234567894';await zeroWater.get('search').click();
+  zeroWater.get('barcode').value='8691234567845';await zeroWater.get('search').click();
   assert.equal(zeroWater.get('result').children.length,1,'valid 0-kcal water must remain discoverable');
   assert.equal(JSON.parse(backing.get('kalori_food_library_v1')).length,1,'preview must not mutate personal records');
 

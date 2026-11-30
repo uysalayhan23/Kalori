@@ -327,6 +327,13 @@ public final class ActivityBehaviorHarness {
    runMigration(captureActivity,"readLegacyStorage",web[0]);
    check(web[0].navigations==0 && !captureFailed.captureComplete && !captureFailed.durableCaptureComplete,
      "failed capture-complete commit must not switch to HTTPS origin");
+   check(((Integer)get(captureActivity,"legacyPageIndex"))==5 && !"{}".equals(captureFailed.durablePending),
+     "failed final capture marker must keep the current legacy page and its committed snapshot retryable");
+   captureFailed.failKey="";
+   runMigration(captureActivity,"readLegacyStorage",web[0]);
+   check(captureFailed.durableCaptureComplete && web[0].navigations==1 &&
+     "https://appassets.androidplatform.net/assets/index.html".equals(web[0].lastUrl),
+     "same Activity must recover the last legacy capture after storage becomes writable");
    MigrationPrefs captureThrown=new MigrationPrefs();captureThrown.failKey="capture_complete";captureThrown.throwCommit=true;
    CheckActivity thrownCaptureActivity=migrationActivity(captureThrown,web);
    set(thrownCaptureActivity,"legacyPageIndex",5);
@@ -334,6 +341,8 @@ public final class ActivityBehaviorHarness {
    runMigration(thrownCaptureActivity,"readLegacyStorage",web[0]);
    check(web[0].navigations==0 && !captureThrown.captureComplete,
      "exception during capture-complete commit must fail closed without crashing");
+   check(((Integer)get(thrownCaptureActivity,"legacyPageIndex"))==5 && !"{}".equals(captureThrown.durablePending),
+     "throwing final capture marker must keep the same old page and durable data available for retry");
    MigrationPrefs doneFailed=new MigrationPrefs();doneFailed.failKey="complete";
    CheckActivity doneActivity=migrationActivity(doneFailed,web);
    web[0].lastUrl="https://appassets.androidplatform.net/assets/index.html";

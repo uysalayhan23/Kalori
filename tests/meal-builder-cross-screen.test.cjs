@@ -150,6 +150,27 @@ function open(name,query='',extra={}){
  assert.match(switchingPortions.get('message').textContent,/geçerli miktar seçin/,
    'food change asks the user for a new amount rather than recording the prior food\'s serving');
  const portioned=open('meal-builder.html','?foodId=usda-123&grams=50',{usda:[usdaSample]});
+ const linkedSourceAmount=open('meal-builder.html','?foodId=usda-123&grams=50',{usda:[usdaSample,sourcedSoup]});
+ assert.equal(linkedSourceAmount.get('grams').value,'50','deep-linked source serving must initially keep its exact weight');
+ linkedSourceAmount.get('foodSearch').value='mercimek çorbası';linkedSourceAmount.get('foodSearch').events.input();
+ linkedSourceAmount.get('quickMatches').children.find(button=>button.textContent.includes('Soup, lentil')).click();
+ assert.equal(linkedSourceAmount.get('grams').value,'',
+   'the deep-linked egg serving must not silently become a lentil soup serving');
+ linkedSourceAmount.get('add').click();
+ assert.match(linkedSourceAmount.get('message').textContent,/geçerli miktar seçin/,
+   'after switching foods, the user must choose a new amount');
+ const linkedArbitraryAmount=open('meal-builder.html','?foodId=usda-123&grams=73',{usda:[usdaSample,sourcedSoup]});
+ assert.equal(linkedArbitraryAmount.get('grams').value,'73','explicit URL grams must initially remain unchanged');
+ linkedArbitraryAmount.get('foodSearch').value='mercimek çorbası';linkedArbitraryAmount.get('foodSearch').events.input();
+ linkedArbitraryAmount.get('quickMatches').children.find(button=>button.textContent.includes('Soup, lentil')).click();
+ assert.equal(linkedArbitraryAmount.get('grams').value,'',
+   'even a manually supplied URL amount belongs to its original linked food, not a replacement');
+ const editedLinkedAmount=open('meal-builder.html','?foodId=usda-123&grams=50',{usda:[usdaSample,sourcedSoup]});
+ editedLinkedAmount.get('grams').value='81';editedLinkedAmount.get('grams').events.input();
+ editedLinkedAmount.get('foodSearch').value='mercimek çorbası';editedLinkedAmount.get('foodSearch').events.input();
+ editedLinkedAmount.get('quickMatches').children.find(button=>button.textContent.includes('Soup, lentil')).click();
+ assert.equal(editedLinkedAmount.get('grams').value,'81',
+   'grams that the user explicitly edited on this screen must remain available when switching foods');
  const duplicateNames=Array.from({length:42},(_,i)=>({...usdaSample,id:'usda-duplicate-'+i,name:'Rice, cooked'}));
  const requestedLate=duplicateNames.at(-1);
  const crowdedSearch=open('meal-builder.html','',{usda:duplicateNames});

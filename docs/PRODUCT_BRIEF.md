@@ -42,6 +42,16 @@ hazır etiket market kanıtı sayılmaz. Kaynak kayıt erişimi kapalıysa üç�
 taraf aynasından tahminî toplu genişleme yapılmaz. Ayrıntılar:
 [Türkiye stratejisi](TURKIYE_GIDA_VE_MARKET_STRATEJISI.md).
 
+**Eklemeli kaynak güvenliği (30 Kasım devam turu):** OFF TSV içe aktarması
+artık önceki katalog yerine yeni dosya koyarak 85 ürünü düşüremez; kaynak
+alanlarını koruyup yalnız doğrulanmış yeni barkodları ekler. Bozuk katalog,
+çelişen barkod verisi ve boyut sınırında dosyayı bozmadan durur. OFF içindeki
+boolean değerler besin sayısı değildir. Çevrimiçi keşif ve barkod ekranı
+yanlış GS1 kontrol basamağını kabul etmez, eksik enerji sıfıra dönüşmez.
+Öğün URL miktarı yalnız ilk seçilen ürün içindir. Bu düzeltmeler **yeni
+paketli ürün, market stoku veya porsiyon verisi üretmez**; eski şüpheli
+barkod kullanıcı verisiyle birlikte sessizce silinmez.
+
 ## Sonraki geliştirme işleri (APK istemeden)
 
 - Yiyecek araması, paketli ürün sorgusu, su/öğün kayıt akışı ve PDF çıktısını mümkün olduğunca otomatik tarayıcı/Android testleriyle doğrulama; fiziksel cihaz testi yalnızca son kabul adımı.

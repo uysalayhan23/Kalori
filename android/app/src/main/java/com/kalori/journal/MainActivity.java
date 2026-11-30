@@ -126,15 +126,20 @@ public class MainActivity extends Activity {
                 legacyCaptureBusy=false;
                 return; // A failed preference write must never advance the page.
             }
-            legacyPageIndex++;
             legacyCaptureBusy=false;
-            if(legacyPageIndex<LEGACY_PAGES.length){
+            if(capturedPage+1<LEGACY_PAGES.length){
+                legacyPageIndex=capturedPage+1;
                 browser.loadUrl(LEGACY_ORIGIN+LEGACY_PAGES[legacyPageIndex]);
             } else {
+                // Keep the last old-origin page retryable until the durable
+                // capture-complete marker actually commits. Advancing the
+                // index first leaves onPageFinished unable to retry after an
+                // out-of-space or transient SharedPreferences failure.
                 if(!commitMigrationFlag(LEGACY_CAPTURE_DONE)){
                     Toast.makeText(this,"Eski kayıtların aktarım hazırlığı kaydedilemedi. Veriler korunuyor; yeniden deneyin.",Toast.LENGTH_LONG).show();
                     return;
                 }
+                legacyPageIndex=LEGACY_PAGES.length;
                 browser.getSettings().setAllowFileAccess(false);
                 browser.loadUrl(ASSET_ORIGIN+"index.html");
             }

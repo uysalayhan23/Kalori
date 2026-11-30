@@ -1,14 +1,121 @@
 #!/usr/bin/env python3
 """End-to-end OFF import and audit checks using synthetic rows. Never makes network calls."""
-import json,subprocess,sys,tempfile,unittest,gzip
+import json,subprocess,sys,tempfile,unittest,gzip,shutil
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/"tools"))
+from import_openfoodfacts import row_to_product
 IMPORT=ROOT/"tools"/"import_openfoodfacts.py"
 AUDIT=ROOT/"tools"/"audit_packaged.py"
 FIXTURE=ROOT/"tests"/"fixtures"/"off_small.tsv"
 PREFIX="globalThis.KaloriPackagedFoods="
 
+def historic_product(barcode,name,kcal):
+    # Synthetic OFF-like record; never evidence of actual commercial products.
+    record=row_to_product({"code":barcode,"product_name_tr":name,
+        "brands":"Örnek","countries_tags":"en:turkey","energy-kcal_100g":str(kcal),
+        "proteins_100g":"3.5","fat_100g":"2","carbohydrates_100g":"9",
+        "stores":"BİM","quantity":"45 g"})
+    if record is None:raise AssertionError("Invalid synthetic GTIN fixture")
+    return record
+
+def existing_catalog(path,records):
+    # Preserve exact shipped bytes on failed import; no fallback to an empty list.
+    path.write_text("/* Historical ODbL test catalog */\n"+PREFIX+
+                    json.dumps(records,ensure_ascii=False,separators=(",",":"))+";\n",encoding="utf-8")
+
+def read_catalog(path):
+    return json.loads(path.read_text(encoding="utf-8").split(PREFIX,1)[1].strip().removesuffix(";"))
+
 class ImportIntegrationTests(unittest.TestCase):
+    def test_real_shipped_85_records_remain_identical_after_additive_import(self):
+        """Fixture growth must never drop historical GTIN anomalies or change data."""
+        with tempfile.TemporaryDirectory() as tmp:
+            output=Path(tmp)/"packaged-foods.js"
+            shutil.copyfile(ROOT/"packaged-foods.js",output)
+            before=read_catalog(output)
+            self.assertGreaterEqual(len(before),85,"the historical OFF baseline must remain available")
+            old={entry["barcode"]:json.dumps(entry,ensure_ascii=False,separators=(",",":"))
+                 for entry in before}
+            self.assertIn("18921102",old,
+                          "the historical check-digit anomaly must not be silently deleted")
+            new_codes={"8691234567890","8691234567883"}
+            self.assertTrue(new_codes.isdisjoint(old),"synthetic fixture must genuinely grow the catalog")
+            proc=subprocess.run([sys.executable,str(IMPORT),"--input",str(FIXTURE),
+                                 "--output",str(output),"--limit","100"],capture_output=True,text=True)
+            self.assertEqual(proc.returncode,0,proc.stderr)
+            after=read_catalog(output)
+            self.assertEqual(len(after),len(before)+2,
+                             "all historical products plus only two new fixture records")
+            merged={entry["barcode"]:entry for entry in after}
+            self.assertEqual(set(merged),set(old)|new_codes)
+            for barcode,old_json in old.items():
+                self.assertEqual(json.dumps(merged[barcode],ensure_ascii=False,separators=(",",":")),old_json,
+                                 "every historic source field must remain unchanged: "+barcode)
+            audit=subprocess.run([sys.executable,str(AUDIT),"--input",str(output),
+                                  "--min-products","85"],capture_output=True,text=True)
+            self.assertEqual(audit.returncode,0,audit.stdout+audit.stderr)
+
+    def test_conflicting_duplicate_gtin_in_new_tsv_must_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory=Path(tmp)
+            output=directory/"packaged-foods.js"
+            existing_catalog(output,[historic_product("96385074","Geçmiş güvenli kayıt",210)])
+            original=output.read_bytes()
+            rows=FIXTURE.read_text(encoding="utf-8").splitlines()
+            columns=rows[0].split("\t")
+            conflicting=rows[1].split("\t")
+            conflicting[columns.index("energy-kcal_100g")]="123"
+            conflicting[columns.index("brands")]="Çelişkili Marka"
+            source=directory/"conflicting.tsv"
+            source.write_text(rows[0]+"\n"+rows[1]+"\n"+"\t".join(conflicting)+"\n",encoding="utf-8")
+            proc=subprocess.run([sys.executable,str(IMPORT),"--input",str(source),
+                                 "--output",str(output)],capture_output=True,text=True)
+            self.assertNotEqual(proc.returncode,0,
+                                "conflicting source values for one barcode must require review")
+            self.assertEqual(output.read_bytes(),original,
+                             "conflicting TSV rows must never rewrite the previously shipped catalog")
+
+    def test_reimport_adds_only_new_barcodes_without_rewriting_existing_records(self):
+        """An OFF dump page cannot silently replace a previously shipped row."""
+        with tempfile.TemporaryDirectory() as tmp:
+            output=Path(tmp)/"packaged-foods.js"
+            originals=[historic_product("8691234567890","Önceden yayımlanan ürün",315),
+                       historic_product("96385074","Eski sekiz haneli ürün",210)]
+            existing_catalog(output,originals)
+            proc=subprocess.run([sys.executable,str(IMPORT),"--input",str(FIXTURE),
+                                 "--output",str(output),"--limit","100"],capture_output=True,text=True)
+            self.assertEqual(proc.returncode,0,proc.stderr)
+            exported=read_catalog(output)
+            self.assertEqual(len(exported),3,"new OFF products must extend rather than replace the shipped catalog")
+            by_barcode={p["barcode"]:p for p in exported}
+            for prior in originals:
+                self.assertEqual(by_barcode[prior["barcode"]],prior,
+                                 "a repeated barcode must preserve the old full source record")
+            self.assertEqual(by_barcode["8691234567883"]["name"],"Örnek Yoğurt",
+                             "a genuinely new source barcode is added")
+
+    def test_reimport_refuses_corrupt_existing_catalog_without_replacement(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output=Path(tmp)/"packaged-foods.js"
+            output.write_text("/* old data */\n"+PREFIX+"[{bad JSON];\n",encoding="utf-8")
+            original=output.read_bytes()
+            proc=subprocess.run([sys.executable,str(IMPORT),"--input",str(FIXTURE),
+                                 "--output",str(output)],capture_output=True,text=True)
+            self.assertNotEqual(proc.returncode,0,"broken old data must block replacement")
+            self.assertEqual(output.read_bytes(),original,"failed reimport must preserve old bytes")
+
+    def test_reimport_size_budget_failure_preserves_existing_catalog_atomically(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output=Path(tmp)/"packaged-foods.js"
+            existing_catalog(output,[historic_product("96385074","Önceki ürün",210)])
+            original=output.read_bytes()
+            self.assertLess(len(original),1200,"fixture needs room for the newly imported rows")
+            proc=subprocess.run([sys.executable,str(IMPORT),"--input",str(FIXTURE),
+                                 "--output",str(output),"--max-bytes","1200"],capture_output=True,text=True)
+            self.assertNotEqual(proc.returncode,0,"merged catalog must respect output budget")
+            self.assertEqual(output.read_bytes(),original,"size error cannot truncate a shipped catalog")
+
     def test_import_and_audit(self):
         with tempfile.TemporaryDirectory() as tmp:
             output=Path(tmp)/"packaged-foods.js"

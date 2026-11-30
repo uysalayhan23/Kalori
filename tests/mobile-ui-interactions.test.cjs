@@ -63,6 +63,27 @@ pendingFoods.get('editor').events.submit({preventDefault(){}});
 assert.equal(pendingFoods.memory.has('kalori_food_library_v1'),false,'custom food edits cannot write during pending restore');
 assert.match(pendingFoods.get('status').textContent,/korunuyor/);
 
+// Another tab can begin the combined-v3 restore after the first marker read,
+// while this tab's personal-food storage write is in progress. A completed
+// setItem is not proof the entire save is safe to acknowledge.
+const racedFoods=makeContext(sample);
+const racedSetItem=racedFoods.ctx.localStorage.setItem;
+racedFoods.ctx.localStorage.setItem=(key,value)=>{
+  racedSetItem(key,value);
+  if(key==='kalori_food_library_v1')racedFoods.memory.set('kalori_restore_pending_v1','pending-other-tab');
+};
+vm.runInNewContext(foodInline,racedFoods.ctx,{timeout:5000});
+racedFoods.get('name').value='Yarışta eklenen çorba';racedFoods.get('cat').value='Ev yemekleri';racedFoods.get('kcal').value='45';
+racedFoods.get('editor').events.submit({preventDefault(){}});
+assert.equal(racedFoods.memory.get('kalori_restore_pending_v1'),'pending-other-tab',
+  'a simultaneous combined restore marker must not be overwritten or cleared');
+assert.ok(JSON.parse(racedFoods.memory.get('kalori_food_library_v1')).some(food=>food.name==='Yarışta eklenen çorba'),
+  'a raced save must not roll back bytes that another tab may already have observed');
+assert.doesNotMatch(racedFoods.get('status').textContent,/Kaydedildi/i,
+  'do not claim the personal food was safely saved if a combined restore began during storage write');
+assert.match(racedFoods.get('status').textContent,/geri yükleme|bekliyor|korunuyor/i,
+  'the interrupted editor must explain that a restore may be in progress');
+
 const staleFoods=makeContext(sample);
 vm.runInNewContext(foodInline,staleFoods.ctx,{timeout:5000});
 const newerFoods=JSON.stringify([{id:'user-added-elsewhere',name:'Başka sekme yiyeceği',category:'Ev',kcal:80}]);

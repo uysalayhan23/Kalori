@@ -8,7 +8,7 @@ Only rows tagged as Turkey, with a real product name, barcode and reported kcal/
 (or kcal/100 ml) are retained. Do not infer a store from a brand.
 License: Open Food Facts ODbL; attribution/share-alike obligations apply.
 """
-import argparse,csv,json,re,sys,gzip,unicodedata
+import argparse,csv,json,re,sys,gzip,unicodedata,os,tempfile
 from pathlib import Path
 
 FIELDS=("code","product_name_tr","product_name","brands","stores","countries_tags",
@@ -39,6 +39,9 @@ def reported_market_tags(stores):
             if any(re.fullmatch(pattern,segment) for segment in segments)]
 
 def safe_number(raw, max_value):
+    # JSON booleans are not observed nutrition measurements, even though
+    # Python silently coerces True/False to 1.0/0.0 via float().
+    if isinstance(raw,bool):return None
     try:
         value=float(raw)
         if value!=value or not 0<=value<=max_value:return None
@@ -114,16 +117,60 @@ def run():
         for row in rows:
             count+=1
             f=row_to_product(row)
-            if f:products[f["barcode"]]=f
+            if f:
+                # Conflicting source rows cannot be settled by arbitrary TSV
+                # order: a later row may contain stale or malformed nutrition.
+                previous_row=products.get(f["barcode"])
+                if previous_row is not None and previous_row!=f:
+                    p.error("Conflicting Open Food Facts records for barcode " + f["barcode"])
+                products[f["barcode"]]=f
             else:rejected+=1
             if len(products)>=args.limit:break
+    # Importing a newer TSV must be additive by default.  A later snapshot
+    # may omit previously shipped products, including historical community
+    # barcode anomalies; never delete or rewrite those records implicitly.
+    target=Path(args.output)
+    previous_raw=None
+    if target.exists():
+        try:
+            previous_raw=target.read_text(encoding="utf-8")
+            prefix="globalThis.KaloriPackagedFoods="
+            if prefix not in previous_raw or not previous_raw.strip().endswith(";"):
+                raise ValueError("unrecognized existing catalog")
+            previous=json.loads(previous_raw.split(prefix,1)[1].strip()[:-1])
+            if not isinstance(previous,list):raise ValueError("catalog must be an array")
+            seen=set()
+            for entry in previous:
+                if (not isinstance(entry,dict) or
+                    not isinstance(entry.get("barcode"),str) or
+                    not re.fullmatch(r"[0-9]{8,14}",entry["barcode"]) or
+                    entry["barcode"] in seen):
+                    raise ValueError("invalid or duplicate historical barcode")
+                seen.add(entry["barcode"])
+                products[entry["barcode"]]=entry
+        except (OSError,UnicodeError,ValueError,TypeError) as exc:
+            p.error(f"Existing catalog invalid; refusing to overwrite: {exc}")
     ordered=sorted(products.values(),key=lambda f:(f["name"].casefold(),f["barcode"]))
     out="/* Open Food Facts, ODbL, https://world.openfoodfacts.org/; community-contributed nutrition values. */\n"
     out+="globalThis.KaloriPackagedFoods="+json.dumps(ordered,ensure_ascii=False,separators=(",",":"))+";\n"
     actual_bytes=len(out.encode("utf-8"))
     if actual_bytes>args.max_bytes:
         p.error(f"Generated JS is {actual_bytes} bytes, above size budget {args.max_bytes}; reduce --limit or split catalog")
-    Path(args.output).write_text(out,encoding="utf-8")
+    # Write a fully validated, bounded catalog atomically.  A concurrent
+    # editor changing the old file after our read is a fail-closed condition;
+    # there is no claim of a cross-process atomic compare-and-swap.
+    target.parent.mkdir(parents=True,exist_ok=True)
+    staged=tempfile.NamedTemporaryFile(mode="w",encoding="utf-8",dir=target.parent,
+                                      suffix=".tmp",delete=False)
+    try:
+        with staged as handle:handle.write(out)
+        if previous_raw is None:
+            if target.exists():p.error("Catalog appeared during import; refusing to overwrite")
+        elif not target.exists() or target.read_text(encoding="utf-8")!=previous_raw:
+            p.error("Catalog changed during import; refusing to overwrite")
+        os.replace(staged.name,target)
+    finally:
+        if os.path.exists(staged.name):os.unlink(staged.name)
     print(json.dumps({"rows_read":count,"rows_rejected":rejected,"products_exported":len(ordered),
                       "output":args.output},ensure_ascii=False))
 if __name__=="__main__":run()

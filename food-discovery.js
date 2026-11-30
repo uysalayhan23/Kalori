@@ -44,10 +44,19 @@
     const n=Number(value);
     return Number.isFinite(n)&&n>=0&&n<=max?n:null;
   }
+  function validGtin(code){
+    // Only GTIN-8/12/13/14 with GS1 modulo-10 check digits can be treated
+    // as newly sourced packaged products. Do not reinterpret old user data.
+    if(typeof code!=='string'||!/^(?:[0-9]{8}|[0-9]{12}|[0-9]{13}|[0-9]{14})$/.test(code))return false;
+    let sum=0,multiplier=3;
+    for(let index=code.length-2;index>=0;index--,multiplier=4-multiplier)
+      sum+=Number(code[index])*multiplier;
+    return (10-sum%10)%10===Number(code[code.length-1]);
+  }
   function normalize(product){
     if(!product||typeof product!=='object')return null;
     const code=String(product.code||'').trim();
-    if(!/^\d{8,14}$/.test(code))return null;
+    if(!validGtin(code))return null;
     // OFF may supply a Turkish field containing only whitespace; prefer a
     // non-empty sourced name rather than discarding the real English label.
     const name=(typeof product.product_name_tr==='string'&&product.product_name_tr.trim())||
@@ -93,7 +102,7 @@
   }
   function save(storage,product){
     if(!product||!/^user-off-\d{8,14}$/.test(product.id)||product.id!=='user-off-'+product.barcode||
-      typeof product.name!=='string'||!product.name||numeric(product.kcal,900)===null)throw Error('Invalid food');
+      !validGtin(product.barcode)||typeof product.name!=='string'||!product.name||numeric(product.kcal,900)===null)throw Error('Invalid food');
     if(storage.getItem('kalori_restore_pending_v1')!==null)throw Error('Combined restore pending');
     const raw=storage.getItem(STORE_KEY);
     const existing=raw===null?[]:JSON.parse(raw);

@@ -54,6 +54,21 @@ const inconsistent=product('8691234567890','Şişe içecek',0);
 inconsistent.quantity='500 ml';inconsistent.nutriments.carbohydrates_100g=12;
 assert.equal(api.normalize(inconsistent),null,'0 kcal with reported nonzero macros must be rejected before saving');
 assert.equal(api.normalize(product('bad','Bad',100)),null);
+// New OFF imports must use a structurally valid GS1 GTIN, not just any
+// 8..14-digit string. These are synthetic fixtures, not real food claims.
+for(const code of ['96385074','036000291452','8691234567890','10012345678902']){
+  assert.equal(api.normalize(product(code,'Örnek ürün',125))?.barcode,code,
+    'valid GTIN must retain all source digits, including a leading zero');
+}
+const storageForInvalidGtin={getItem:()=>null,setItem:()=>{throw Error('invalid barcode was written')}};
+for(const code of ['96385075','036000291453','8691234567891',
+  '10012345678903','123456789','12345678901','٨٦٩١٢٣٤٥٦٧٨٩٠']){
+  assert.equal(api.normalize(product(code,'Örnek ürün',125)),null,
+    'invalid GTIN may not be promoted to an OFF product: '+code);
+  const spoofed={...normalized,id:'user-off-'+code,barcode:code};
+  assert.throws(()=>api.save(storageForInvalidGtin,spoofed),/Invalid food|GTIN|barcode/i,
+    'direct offline save must not bypass the source barcode validation: '+code);
+}
 const storage=()=>{let content=null;return {getItem:key=>key===api.STORE_KEY?content:null,setItem:(k,v)=>{content=v;},raw:()=>content};};
 const s=storage();api.save(s,normalized);api.save(s,{...normalized,name:'Güncellendi'});
 assert.equal(JSON.parse(s.raw()).length,1,'re-import same barcode updates');

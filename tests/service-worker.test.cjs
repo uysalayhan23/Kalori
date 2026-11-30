@@ -3,13 +3,13 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'..','service-worker.js'),'utf8');
-assert.match(source,/kalori-static-v42/,'the verified Turkey food and portion fixes must invalidate the old offline shell');
+assert.match(source,/kalori-static-v43/,'the verified import, barcode and concurrent-data fixes must invalidate the old offline shell');
 const handlers={};
 const cache=new Map();
 const deleted=[];
 const cacheAPI={
  open:async()=>({addAll:async urls=>{for(const u of urls)cache.set(new URL(u,'https://example.test/app/').href,{ok:true,source:'precache',clone(){return this}})},put:async(req,res)=>{cache.set(req.url,res)}}),
- keys:async()=>['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','other-app-cache'],
+ keys:async()=>['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','other-app-cache'],
  delete:async key=>{deleted.push(key);return true;},
  match:async req=>cache.get(req.url)
 };
@@ -33,7 +33,7 @@ handlers.install(install);
  const activate={waitUntil(p){this.promise=p}};
  handlers.activate(activate);
  await activate.promise;
- assert.deepEqual(deleted,['kalori-static-v39','kalori-static-v40','kalori-static-v41'],'activation must remove only older Kalori shells, not other caches');
+ assert.deepEqual(deleted,['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42'],'activation must remove only older Kalori shells, not other caches');
  const route='https://example.test/app/index.html';
  let promise;let updates=[];
  handlers.fetch({request:{method:'GET',url:route},waitUntil(p){updates.push(p)},respondWith(p){promise=p}});

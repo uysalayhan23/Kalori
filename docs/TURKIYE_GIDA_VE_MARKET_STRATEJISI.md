@@ -66,6 +66,21 @@ temizleme seçeneği sunmalı; sonsuz kaydırma veya otomatik ağ çağrısı ol
 
 ## 30 Kasım 2026 kaynak taraması ve yeni ithalat güvenliği
 
+**Son eklemeli TSV güvenlik onarımı:** `tools/import_openfoodfacts.py` artık
+`packaged-foods.js` içindeki bütün eski kayıtları aynı barkodda **aynen
+koruyarak** yalnız yeni, GS1 kontrol basamağı geçerli barkodları ekler.
+`tests/test_import_integration.py` gerçek 85 ürünlük kataloğu geçici
+dosyaya kopyalayarak bütün eski alanların, `18921102` dahil, aynı kaldığını
+ve yalnız iki sentetik fixture barkodunun eklendiğini sınar. Örnek fixture'lar
+**gerçek ürün değildir ve dağıtıma katılmadı**. Farklı besin/marka taşıyan
+aynı barkodlu TSV satırları ile bozuk/yarım mevcut katalog reddedilir;
+boyut ve eşzamanlı değişim hatasında eski dosya bozulmaz. JSON boolean
+`true/false`, kcal/makro sayısı sayılmaz. Çevrimiçi OFF ve barkod sorgusu da
+ASCII GS1 GTIN-8/12/13/14 doğrular; mevcut tarihsel şüpheli eski kayıt
+silinmez. 85 OFF, 13.224 USDA, market bildirimleri ve Anpa Gross sıfır
+ilişkisi değişmedi. Resmî barkod+etiket+lisans doğrulanmadan yeni ürün veya
+güncel market stoku yazılmayacak.
+
 - Resmî OFF ürün/API ve TSV verisine bu geliştirme ortamından doğrudan erişim
   doğrulanamadı (ağ zaman aşımı / arama erişim kısıtı). Üçüncü taraf OFF
   yansılarında Sütaş, Torku ve Harras ürün adayları görüldü; **orijinal

@@ -25,7 +25,7 @@ const elements=new Map(),get=id=>{if(!elements.has(id))elements.set(id,new El())
 let fetched=0;
 const downloads=[];
 const sample={code:'8691234567890',product_name_tr:'Bisküvi özel seri',brands:'Örnek',quantity:'90 g',nutriments:{'energy-kcal_100g':410}};
-const water={code:'8691234567891',product_name_tr:'Şişe su',brands:'Örnek',quantity:'500 ml',nutriments:{'energy-kcal_100g':0,proteins_100g:0,carbohydrates_100g:0,fat_100g:0}};
+const water={code:'8691234567883',product_name_tr:'Şişe su',brands:'Örnek',quantity:'500 ml',nutriments:{'energy-kcal_100g':0,proteins_100g:0,carbohydrates_100g:0,fat_100g:0}};
 const localMarketFixtures=[
   {id:'off-test-bim',name:'BİM test ürünü',brand:'Ülker',category:'Paketli market ürünleri',kcal:350,source:'Open Food Facts',reportedStores:'BİM',reportedMarketTags:['BİM']},
   {id:'off-test-migros',name:'Migros test ürünü',brand:'Eti',category:'Paketli market ürünleri',kcal:370,source:'Open Food Facts',reportedStores:'Migros',reportedMarketTags:['Migros']},
@@ -121,7 +121,7 @@ get('search').value='bisküvi';get('search').input();
   const waterResult=get('onlineResults').children[1];
   waterResult.children.find(x=>x.textContent==='Yiyeceklerime ekle').click();
   get('portionSearch').value='Şişe su';get('portionSearch').input();
-  get('portionFood').value='user-off-8691234567891';get('portionFood').events.change();
+  get('portionFood').value='user-off-8691234567883';get('portionFood').events.change();
   get('grams').value='330';get('grams').input();
   assert.equal(get('portionAmountLabel').textContent,'Miktar (ml)');
   assert.match(get('calc').textContent,/330 ml.*0,0 kcal/,'source zero drink is computed without guessing 100g or 100ml basis');

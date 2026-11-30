@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Offline no-dependency tests for OFF importer. Run: python -m unittest discover -s tests -p 'test_*.py'"""
-import unittest,sys,json
+import unittest,sys,json,subprocess,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
 from import_openfoodfacts import row_to_product, reported_market_tags
@@ -64,6 +64,32 @@ class OFFTests(unittest.TestCase):
     def test_missing_macro_preserved_null(self):
         row=self.valid();row["fat_100g"]=""
         self.assertIsNone(row_to_product(row)["fat"])
+    def test_boolean_api_nutrition_is_not_a_real_number(self):
+        # The API is JSON, where true/false are distinct from numeric 1/0.
+        # Python float(True)==1 and float(False)==0 must not forge a nutrient.
+        row=self.valid();row["energy-kcal_100g"]=True
+        self.assertIsNone(row_to_product(row))
+        row=self.valid();row["energy-kcal_100g"]=False
+        self.assertIsNone(row_to_product(row))
+        row=self.valid();row["proteins_100g"]=True;row["fat_100g"]=False
+        product=row_to_product(row)
+        self.assertIsNotNone(product)
+        self.assertIsNone(product["protein"])
+        self.assertIsNone(product["fat"])
+        self.assertEqual(product["kcal"],490)
+    def test_conflicting_duplicate_source_barcode_fails_without_replacing_catalog(self):
+        # Two community TSV rows for one GTIN with incompatible nutrition
+        # cannot be reconciled by silently choosing the last row.
+        with tempfile.TemporaryDirectory() as directory:
+            source=Path(directory)/"off.tsv"
+            output=Path(directory)/"packaged-foods.js"
+            source.write_text("code\tproduct_name_tr\tcountries_tags\tenergy-kcal_100g\n"
+                              "8691234567890\tKaynaklı ürün\ten:turkey\t490\n"
+                              "8691234567890\tKaynaklı ürün\ten:turkey\t123\n",encoding="utf-8")
+            proc=subprocess.run([sys.executable,str(Path(__file__).resolve().parents[1]/"tools"/"import_openfoodfacts.py"),
+                                 "--input",str(source),"--output",str(output)],capture_output=True,text=True)
+            self.assertNotEqual(proc.returncode,0,"conflicting source nutrition must be reviewed")
+            self.assertFalse(output.exists(),"an ambiguous TSV must not create a false catalog")
     def test_source_nutrient_precision_is_not_silently_rounded_to_zero(self):
         # OFF source fields are measurements, not values the importer may
         # invent by rounding; a small reported value is different from 0.

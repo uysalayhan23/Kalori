@@ -97,6 +97,16 @@
     const normalized={...value,measurements:value.measurements.map(m=>({...m,date:'2000-01-01'}))};
     return validProfile(normalized);
   }
+  function recoverablePlans(value){
+    if(validPlans(value))return true;
+    // Owned restore markers also predate the real-calendar-day check on
+    // saved menu keys. Only relax that historical key check during rollback;
+    // each menu's version, meal IDs and gram quantities remain strictly
+    // validated. Nothing here changes the old JSON we write back.
+    if(!record(value)||Object.keys(value).length>4000)return false;
+    return Object.entries(value).every(([date,plan])=>
+      /^\d{4}-\d{2}-\d{2}$/.test(date)&&validPlans({'2000-01-01':plan}));
+  }
   function validStoredSection(name,raw,legacyMarker){
     // The write-ahead record is recoverable only when its old values are
     // readable as the same six sections that a normal restore may replace.
@@ -115,7 +125,7 @@
       return name==='journal'?journal.valid(value):
         name==='bp'||name==='period'?health.validData(name,value):
         name==='profile'?recoverableProfile(value):
-        name==='foods'?validFoods(value):validPlans(value);
+        name==='foods'?validFoods(value):recoverablePlans(value);
     }catch{return false}
   }
   function markerValid(marker){

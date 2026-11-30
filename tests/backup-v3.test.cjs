@@ -183,6 +183,43 @@ assert.equal(ownedOldProfileMarkerStore.getItem(backup.KEYS.profile),oldProfile,
   'owned legacy profile bytes must be kept unchanged during recovery');
 assert.equal(ownedOldProfileMarkerStore.getItem(backup.TRANSACTION_KEY),null,
   'the successfully recovered owned historical marker must be removed');
+// Plan date keys were also YYYY-MM-DD regex-only when transaction IDs first
+// appeared. An interrupted restore from that version must roll back the old
+// plan JSON byte-for-byte, even if its day was never a real calendar date.
+// Newly imported v3 backups must continue to reject such a day.
+const oldPlan=JSON.stringify({'2026-02-30':{version:1,
+  lines:[{meal:'Kahvaltı',id:'food-a',grams:125}]}});
+assert.equal(backup.validPlans(JSON.parse(oldPlan)),false,
+  'a new v3 backup must not accept an impossible calendar day');
+const ownedOldPlanMarkerStore=storage(second);
+for(const [key,value] of crashed.map)ownedOldPlanMarkerStore.map.set(key,value);
+ownedOldPlanMarkerStore.setItem(backup.KEYS.plans,JSON.stringify(first.plans));
+ownedOldPlanMarkerStore.setItem(backup.TRANSACTION_KEY,JSON.stringify({...pending,
+  before:{...pending.before,plans:oldPlan}}));
+assert.equal(backup.recoverPending(ownedOldPlanMarkerStore),true,
+  'owner-bearing pre-calendar-validation markers must recover old plan dates');
+assert.equal(ownedOldPlanMarkerStore.getItem(backup.KEYS.plans),oldPlan,
+  'historical plan bytes must survive rollback without normalizing the date');
+assert.equal(ownedOldPlanMarkerStore.getItem(backup.TRANSACTION_KEY),null,
+  'successful historical plan recovery must remove its own pending marker');
+// The narrow historical allowance concerns only date shape. Out-of-range
+// grams or malformed date text cannot become a way to overwrite valid plans.
+for(const invalidPlan of [
+  JSON.stringify({'2026-02-30':{version:1,lines:[{meal:'Kahvaltı',id:'food-a',grams:-10}]}}),
+  JSON.stringify({'2026-2-30':{version:1,lines:[]}})
+]){
+  const damaged=storage(second);
+  for(const [key,value] of crashed.map)damaged.map.set(key,value);
+  damaged.setItem(backup.TRANSACTION_KEY,JSON.stringify({...pending,
+    before:{...pending.before,plans:invalidPlan}}));
+  const before=bytes(damaged),markerRaw=damaged.getItem(backup.TRANSACTION_KEY);
+  assert.throws(()=>backup.recoverPending(damaged),/invalid|protect/i,
+    'unsafe historical plan marker must be rejected before rollback');
+  assert.deepEqual(bytes(damaged),before,
+    'rejecting an unsafe plan marker must leave all six live sections intact');
+  assert.equal(damaged.getItem(backup.TRANSACTION_KEY),markerRaw,
+    'a damaged plan marker must remain available for safe diagnosis');
+}
 // The compatibility path is ONLY for dates that the earlier release accepted,
 // not a reason to trust malformed nutrition/weight measurements or arbitrary
 // nested objects in a damaged transaction marker.

@@ -35,7 +35,9 @@ const product=(code,name,kcal)=>({ok:true,json:async()=>({status:1,product:{prod
 const drain=()=>new Promise(resolve=>setImmediate(resolve));
 
 (async()=>{
-  const a='8691234567890',b='8691234567891';
+  // Synthetic EAN-13 numbers below each have valid GS1 check digits; only
+  // the explicitly rejected sample near the bottom intentionally does not.
+  const a='8691234567807',b='8691234567814';
   get('barcode').value=a;
   const first=get('search').click();
   assert.ok(responders.has(a));
@@ -61,7 +63,7 @@ const drain=()=>new Promise(resolve=>setImmediate(resolve));
   assert.equal(saved[0].kcal,150,'source value comes from correct product only');
   // An obsolete failed fetch must not overwrite the current search's loading
   // message or re-enable the button while a newer request is still pending.
-  const c='8691234567892',d='8691234567893';
+  const c='8691234567821',d='8691234567838';
   get('barcode').value=c;
   const third=get('search').click();
   get('barcode').value=d;
@@ -80,7 +82,7 @@ const drain=()=>new Promise(resolve=>setImmediate(resolve));
   assert.equal(get('result').children.length,1,'latest lookup has only one result');
   // If the second, superseding input is invalid, its early return must still
   // unlock the button: the old request is now stale and cannot clean it up.
-  const e='8691234567894';
+  const e='8691234567845';
   get('barcode').value=e;
   const fifth=get('search').click();
   assert.equal(get('search').disabled,true);
@@ -92,5 +94,50 @@ const drain=()=>new Promise(resolve=>setImmediate(resolve));
   await fifth;
   await drain();
   assert.equal(get('result').children.length,0,'stale E result cannot reappear after invalid new input');
+
+  get('barcode').value='8691234567891'; // Invalid EAN-13 check digit.
+  const invalidChecksumLookup=get('search').click();
+  assert.equal(responders.has('8691234567891'),false,
+    'syntactically numeric but checksum-invalid GTIN must never be sent to OFF');
+  await invalidChecksumLookup;
+  assert.equal(get('result').children.length,0);
+  assert.match(get('message').textContent,/geçerli|kontrol/i);
+  get('barcode').value='123456789'; // Nine digits are not a GTIN length.
+  const invalidLengthLookup=get('search').click();
+  assert.equal(responders.has('123456789'),false,'GTIN accepts 8, 12, 13 or 14 digits only');
+  await invalidLengthLookup;
+
+  // An OFF community response must not convert blank or boolean nutrition
+  // into real zero kcal; these are unknown values with no saveable preview.
+  const blankEnergyCode='012345678905'; // Valid UPC-A / GTIN-12.
+  get('barcode').value=blankEnergyCode;
+  const blankLookup=get('search').click();
+  responders.get(blankEnergyCode).resolve(product(blankEnergyCode,'Beyaz peynir','   '));
+  await blankLookup;
+  assert.equal(get('result').children.length,0,'whitespace kcal is not an observed 0-kcal value');
+  assert.match(get('message').textContent,/kalori.*eksik/i);
+
+  const falseEnergyCode='86912341'; // Valid EAN-8 / GTIN-8.
+  get('barcode').value=falseEnergyCode;
+  const falseLookup=get('search').click();
+  responders.get(falseEnergyCode).resolve(product(falseEnergyCode,'Yoğurt',false));
+  await falseLookup;
+  assert.equal(get('result').children.length,0,'boolean kcal is unknown, not zero');
+
+  const fallbackCode='08691234567890'; // Valid GTIN-14.
+  get('barcode').value=fallbackCode;
+  const fallbackLookup=get('search').click();
+  responders.get(fallbackCode).resolve({ok:true,json:async()=>({status:1,product:{
+    product_name_tr:'  ',product_name:'Anadolu sütü',brands:'50 g',
+    nutriments:{'energy-kcal_100g':64,proteins_100g:3.2,fat_100g:3.5,carbohydrates_100g:4.5}
+  }})});
+  await fallbackLookup;
+  assert.equal(get('result').children.length,1,'sourced fallback name should be visible when Turkish name is blank');
+  get('result').children[0].children.at(-1).click();
+  const savedAfterFallback=JSON.parse(backing.get('kalori_food_library_v1'));
+  assert.equal(savedAfterFallback.length,2,'a new sourced barcode must preserve previously saved offline food');
+  const fallbackSaved=savedAfterFallback.find(item=>item.barcode===fallbackCode);
+  assert.equal(fallbackSaved?.name,'Anadolu sütü','source name falls back to nonblank original label');
+  assert.equal(fallbackSaved?.brand,'','a package size alone is not evidence of a food brand');
   console.log('PASS: concurrent barcode lookups cannot save an older product under a newer preview.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
