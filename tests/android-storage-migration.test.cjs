@@ -178,5 +178,46 @@ assert.throws(()=>journal.mergeLegacySnapshots(hiddenInvalidPlan,{strict:true}),
   'a later damaged menu plan must be diagnosed even when an earlier usable copy exists');
 assert.match(java,/KaloriJournal\.mergeLegacySnapshots\(copies,\{strict:true\}\)/,
   'Android must invoke the fail-closed strict legacy import rather than the lenient helper');
+// Execute the exact restore JavaScript assembled inside the Java WebView
+// bridge. A failed second write must roll back the first; otherwise the next
+// Android launch can see a misleading, partially migrated diary.
+const restoreSource=java.match(/private void restoreLegacyStorage\(WebView browser\)\{[\s\S]*?String script=([\s\S]*?);\s*browser\.evaluateJavascript\(script,result->/);
+assert.ok(restoreSource,'Android restore script must remain testable');
+const restoreLiterals=[...restoreSource[1].matchAll(/"((?:\\.|[^"\\])*)"/g)];
+const restoreTemplate=restoreLiterals.map(part=>JSON.parse('"'+part[1]+'"')).join('');
+assert.match(restoreTemplate,/JSON\.parse\(\),saved=/,'restore inserts the captured JSON through the quoted payload');
+const runRestore=(copies,storage)=>vm.runInNewContext(
+  restoreTemplate.replace('JSON.parse(),saved=',`JSON.parse(${JSON.stringify(JSON.stringify(copies))}),saved=`),
+  {localStorage:storage,KaloriJournal:journal},{timeout:1000});
+const backing=new Map();
+let attemptedWrites=0;
+const failingTarget={getItem:k=>backing.get(k)??null,setItem(k,v){if(++attemptedWrites===2)throw Error('disk full');backing.set(k,v)},removeItem:k=>backing.delete(k)};
+assert.equal(runRestore(fullCapture,failingTarget),false,'second-key quota failure must cancel the migration');
+assert.equal(backing.size,0,'a failed Android migration must roll back the first successfully written key');
+const successTarget=new Map();
+const successStore={getItem:k=>successTarget.get(k)??null,setItem:(k,v)=>successTarget.set(k,v),removeItem:k=>successTarget.delete(k)};
+assert.equal(runRestore(fullCapture,successStore),true,'complete strict source copies must migrate successfully');
+assert.equal(successTarget.get(journal.KEY),journal.mergeLegacySnapshots(fullCapture,{strict:true})[journal.KEY],
+  'successful Android restore preserves the exact merged journal data');
+const protectedStore=new Map([[journal.KEY,'newer-journal-must-stay']]);
+assert.equal(runRestore(fullCapture,{getItem:k=>protectedStore.get(k)??null,setItem:(k,v)=>protectedStore.set(k,v),removeItem:k=>protectedStore.delete(k)}),true);
+assert.equal(protectedStore.get(journal.KEY),'newer-journal-must-stay','Android cannot overwrite an existing HTTPS-origin journal');
+const raced=new Map();let foodReads=0;
+const raceStore={getItem(k){if(k==='kalori_food_library_v1'&&++foodReads===2)raced.set(k,'concurrent-newer-food');return raced.get(k)??null},
+  setItem:(k,v)=>raced.set(k,v),removeItem:k=>raced.delete(k)};
+assert.equal(runRestore(fullCapture,raceStore),false,'a concurrent destination write must abort the Android migration');
+assert.equal(raced.get('kalori_food_library_v1'),'concurrent-newer-food','a concurrently written personal library must never be overwritten');
+assert.equal(raced.has(journal.KEY),false,'a failed concurrent migration must roll back its earlier journal write');
+const concurrentJournal=new Map();let concurrentWrites=0;
+const changedDuringRollback={getItem:k=>concurrentJournal.get(k)??null,
+  setItem(k,v){if(++concurrentWrites===2)throw Error('second write blocked');concurrentJournal.set(k,v);
+    if(k===journal.KEY)concurrentJournal.set(k,'other-tab-newer-journal');},
+  removeItem:k=>concurrentJournal.delete(k)};
+assert.equal(runRestore(fullCapture,changedDuringRollback),false,'a failed concurrent update must never be reported as a successful migration');
+assert.equal(concurrentJournal.get(journal.KEY),'other-tab-newer-journal',
+  'rollback must not erase another tab’s newer journal value');
+const unreadableTarget=new Map();
+assert.equal(runRestore(fullCapture,{getItem(){throw Error('storage denied')},setItem:(k,v)=>unreadableTarget.set(k,v),removeItem:k=>unreadableTarget.delete(k)}),false);
+assert.equal(unreadableTarget.size,0,'a storage read failure must stop migration before the first write');
 assert.deepEqual(journal.mergeLegacySnapshots({}),{});
 console.log('PASS: HTTPS asset origin, legacy key migration and non-overwriting local storage guards.');

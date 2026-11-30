@@ -103,11 +103,16 @@ public class MainActivity extends Activity {
         migrationInProgress=true;
         final String payload=migrationPrefs.getString(LEGACY_PENDING,"{}");
         final String quoted=JSONObject.quote(payload);
-        String script="(function(){try{var copies=JSON.parse("+quoted+"),saved=KaloriJournal.mergeLegacySnapshots(copies,{strict:true});"+
-                "var keys=['kalori_journal_v1','kalori_food_library_v1','kalori_profile_v1','kalori_daily_plans_v1'];"+
+        String script="(function(){var written=[];try{var copies=JSON.parse("+quoted+"),saved=KaloriJournal.mergeLegacySnapshots(copies,{strict:true});"+
+                "var keys=['kalori_journal_v1','kalori_food_library_v1','kalori_profile_v1','kalori_daily_plans_v1'],plan=[];"+
                 "for(var i=0;i<keys.length;i++){var key=keys[i],value=saved[key];"+
-                "if(typeof value==='string'&&localStorage.getItem(key)===null)localStorage.setItem(key,value);}"+
-                "return true;}catch(error){return false;}})()";
+                "if(typeof value==='string'&&localStorage.getItem(key)===null)plan.push({key:key,value:value});}"+
+                "for(var j=0;j<plan.length;j++){var next=plan[j];"+
+                "if(localStorage.getItem(next.key)!==null)throw Error('Destination changed');"+
+                "localStorage.setItem(next.key,next.value);written.push(next);}"+
+                "return true;}catch(error){for(var k=written.length-1;k>=0;k--){try{var item=written[k];"+
+                "if(localStorage.getItem(item.key)===item.value)localStorage.removeItem(item.key);}"+
+                "catch(ignore){}}return false;}})()";
         browser.evaluateJavascript(script,result->{
             if(browser!=view)return;
             migrationInProgress=false;
