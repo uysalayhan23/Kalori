@@ -105,4 +105,13 @@ assert.match(css,/\.kh-item-actions button\{[^}]*min-height:44px/,'edit/delete m
 assert.match(css,/\.kh-tabbar a\{[^}]*white-space:normal/,'five bottom-tab labels must wrap at 320px with 200% font scaling');
 assert.match(css,/\.kh-tabbar a\{[^}]*overflow-wrap:anywhere/,'long translated bottom-tab labels must not overlap their neighbors');
 assert.match(css,/body\{[^}]*padding-bottom:calc\(136px \+ env\(safe-area-inset-bottom,0px\)\)/,'fixed bottom navigation must reserve space for enlarged two/three-line labels');
+assert.match(css,/\.kh-market-filter\{[^}]*border:[^;]+;[^}]*padding:/,'Turkish retailer and brand selectors should have one compact, visible filter panel');
+assert.match(css,/\.kh-market-choices\{[^}]*display:grid;[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/,'retailer and brand selectors should be paired at tablet widths');
+assert.match(css,/\.kh-market-choice,\.kh-brand-choice\{[^}]*min-height:48px;[^}]*width:100%/,'market and brand controls must be full-width 48px native selectors');
+assert.match(css,/\.kh-market-choice:focus-visible,\.kh-brand-choice:focus-visible\{[^}]*outline:3px solid/,'market filters need a strong keyboard focus indicator');
+assert.match(css,/@media\(max-width:520px\)\{\.kh-market-choices\{grid-template-columns:1fr\}/,'320px Android screens and 200% text must stack retailer/brand filters without horizontal scroll');
+assert.match(css,/\.kh-local-shortcuts\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/,'meal quick Turkish-food searches should use two compact columns on Android phones');
+assert.match(css,/\.kh-local-shortcuts\[hidden\]\{display:none!important\}/,'hiding meal quick searches must work despite the author-level grid display');
+assert.match(css,/\.kh-local-shortcut\{[^}]*min-width:0;[^}]*min-height:48px!important;[^}]*overflow-wrap:anywhere/,'320px meal shortcut labels must wrap inside 48px accessible tap targets');
+assert.match(css,/\.kh-market-link\{[^}]*display:inline-flex;[^}]*min-height:44px/,'market discovery entry point must be touch accessible');
 console.log('PASS: accessible paginated mobile results, source-aware controls, 44px targets, correct portion edits and clear meal feedback.');

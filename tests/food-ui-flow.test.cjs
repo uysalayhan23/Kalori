@@ -26,9 +26,14 @@ let fetched=0;
 const downloads=[];
 const sample={code:'8691234567890',product_name_tr:'Bisküvi özel seri',brands:'Örnek',quantity:'90 g',nutriments:{'energy-kcal_100g':410}};
 const water={code:'8691234567891',product_name_tr:'Şişe su',brands:'Örnek',quantity:'500 ml',nutriments:{'energy-kcal_100g':0,proteins_100g:0,carbohydrates_100g:0,fat_100g:0}};
+const localMarketFixtures=[
+  {id:'off-test-bim',name:'BİM test ürünü',brand:'Ülker',category:'Paketli market ürünleri',kcal:350,source:'Open Food Facts',reportedStores:'BİM',reportedMarketTags:['BİM']},
+  {id:'off-test-migros',name:'Migros test ürünü',brand:'Eti',category:'Paketli market ürünleri',kcal:370,source:'Open Food Facts',reportedStores:'Migros',reportedMarketTags:['Migros']},
+  {id:'off-test-unverified',name:'Market kaydı yok test ürünü',brand:'Ülker',category:'Paketli market ürünleri',kcal:400,source:'Open Food Facts',reportedStores:'',reportedMarketTags:[]}
+];
 const ctx={
   document:{getElementById:get,createElement:()=>new El()},localStorage:storage,
-  KaloriFoodCatalog:globalThis.KaloriFoodCatalog,KaloriPackagedFoods:[],KaloriUSDAFoods:{foods:[usdaLentil]},
+  KaloriFoodCatalog:globalThis.KaloriFoodCatalog,KaloriPackagedFoods:localMarketFixtures,KaloriUSDAFoods:{foods:[usdaLentil]},
   KaloriFoodQuality:globalThis.KaloriFoodQuality,
   KaloriFoodSearch:search,KaloriFoodDiscovery:discovery,
   Option:class{constructor(text,value){this.text=text;this.value=value;}},
@@ -45,6 +50,22 @@ vm.runInNewContext(script,ctx,{timeout:2000});
 assert.equal(get('results').children.length,8,'list must stop at eight per page');
 assert.equal(get('prevPage').disabled,true);
 assert.equal(get('nextPage').disabled,false);
+assert.match(source,/id="market"/,'Turkey-first market picker is visible');
+assert.match(source,/id="brandFilter"/,'Turkey-first Turkish brand picker is visible');
+assert.match(source,/Anpa Gross/,'major regional retailer is included without invented products');
+assert.match(source,/id="marketNotice"[^>]*>[^<]*(?:Open Food Facts|topluluk)/i,'retailer label clarifies unverified community evidence');
+get('market').value='BİM';get('market').events.change();
+assert.equal(get('results').children.length,1,'BİM selection only yields documented BİM record');
+assert.match(get('results').children[0].children[0].children[0].textContent,/BİM test ürünü/);
+assert.equal(fetched,0,'market picker never makes automatic network requests');
+get('market').value='Anpa Gross';get('market').events.change();
+assert.equal(get('results').children.length,0,'Anpa Gross without sourced records is shown empty, never guessed');
+assert.match(get('localCount').textContent,/doğrulanmış|bildirilmiş|kayıt yok/i,'empty market state is explained honestly');
+get('market').value='';get('market').events.change();
+get('brandFilter').value='Ülker';get('brandFilter').events.change();
+assert.ok(get('results').children.some(row=>/BİM test ürünü/.test(row.children[0].children[0].textContent)),'Turkish brand option searches existing product data');
+assert.ok(!get('results').children.some(row=>/Migros test ürünü/.test(row.children[0].children[0].textContent)),'brand filter excludes other brands');
+get('brandFilter').value='';get('brandFilter').events.change();
 get('nextPage').click();
 assert.equal(get('results').children.length,8);
 const categoriesBeforeTyping=get('category').replaceCalls;

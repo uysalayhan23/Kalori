@@ -4,11 +4,36 @@
   const STORE_KEY='kalori_food_library_v1';
   const ENDPOINT='https://world.openfoodfacts.org/cgi/search.pl';
   const FIELDS='code,product_name,product_name_tr,brands,nutriments,quantity,stores';
-  function url(query){
+  function url(query,options){
     const q=String(query??'').trim();
     if(q.length<3||q.length>80)throw Error('Arama 3–80 karakter olmalı.');
     const params=new URLSearchParams({search_terms:q,search_simple:'1',action:'process',json:'1',page_size:'20',fields:FIELDS});
+    // OFF's legacy full-text search supports taxonomy tag clauses. For the
+    // Turkish audience, narrow the voluntarily initiated lookup to products
+    // reported for Türkiye; callers may explicitly request global results.
+    if(options?.turkeyOnly!==false){
+      params.set('tagtype_0','countries');
+      params.set('tag_contains_0','contains');
+      params.set('tag_0','en:turkey');
+    }
     return ENDPOINT+'?'+params.toString();
+  }
+  const MARKET_PATTERNS=Object.freeze([
+    ['BİM',/^bim(?: market(?:ler(?:i)?)?)?$/],
+    ['A101',/^a101(?: market(?:ler(?:i)?)?)?$/],
+    ['ŞOK',/^sok(?: market(?:ler(?:i)?)?)?$/],
+    ['Migros',/^migros(?: jet)?(?: market(?:ler(?:i)?)?)?$/],
+    ['Anpa Gross',/^anpa gross(?: market(?:ler(?:i)?)?)?$/]
+  ]);
+  function reportedMarketTags(stores){
+    // A seller named in OFF's crowdsourced "stores" field is only a source
+    // report, never a guarantee of present-day stock or nationwide listing.
+    const segments=String(stores||'').split(/[,;|]/).map(segment=>segment
+      .toLocaleLowerCase('tr').normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i')
+      .replace(/\s+/g,' ').trim());
+    return MARKET_PATTERNS.filter(([,pattern])=>segments.some(segment=>pattern.test(segment)))
+      .map(([canonical])=>canonical);
   }
   function numeric(value,max){
     if(value===null||value===undefined||value==='')return null;
@@ -30,9 +55,11 @@
       if(['gofret','çikolata','bisküvi','cips','kraker','kek','wafer','chocolate','biscuit','chips']
         .some(word=>name.toLocaleLowerCase('tr').includes(word))||[protein,carbs,fat].some(value=>value!==null&&value>0))return null;
     }
+    const reportedStores=typeof product.stores==='string'?product.stores.trim().slice(0,200):'';
     return {
       id:'user-off-'+code,barcode:code,name:name.slice(0,120),
       brand:String(product.brands||'').split(',')[0].trim().slice(0,80),store:'',
+      reportedStores,reportedMarketTags:reportedMarketTags(reportedStores),
       category:'Paketli market ürünleri',kcal:energy,
       protein,carbs,fat,
       quantity:String(product.quantity||'').slice(0,80),
@@ -41,8 +68,8 @@
       notes:'Topluluk kaydı. Besin değerlerini ambalajla karşılaştır.'
     };
   }
-  async function search(query,fetchFn,signal){
-    const address=url(query);
+  async function search(query,fetchFn,signal,options){
+    const address=url(query,options);
     const result=await fetchFn(address,{method:'GET',headers:{Accept:'application/json'},signal});
     if(!result.ok)throw Error('Search HTTP '+result.status);
     const body=await result.json();
@@ -83,7 +110,7 @@
     if(storage.getItem('kalori_restore_pending_v1')!==null)throw Error('Combined restore pending');
     return next;
   }
-  const api=Object.freeze({url,numeric,normalize,search,save,STORE_KEY});
+  const api=Object.freeze({url,numeric,normalize,reportedMarketTags,search,save,STORE_KEY});
   root.KaloriFoodDiscovery=api;
   if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);

@@ -42,6 +42,39 @@ function open(name,query='',extra={}){
 }
 (async()=>{
  const builder=open('meal-builder.html');
+ assert.equal(builder.get('food').children.length,1,
+   'opening the meal builder must not display arbitrary alphabetically first USDA products as food recommendations');
+ assert.match(pages['meal-builder.html'],/id="marketFoodsLink"[^>]*href="foods\.html"[^>]*>Türk market ürünlerini bul/,
+   'a Turkish shopper must have a direct route to the dedicated sourced market and brand catalog');
+ const quickLocal=builder.get('localSearchShortcuts');
+ assert.ok(quickLocal.children.length>=5&&quickLocal.children.length<=6,
+   'initial screen offers a short, touch-friendly set of familiar Turkish food searches');
+ assert.ok(quickLocal.children.some(button=>button.textContent==='Yoğurt'),
+   'common local foods should be one tap away');
+ quickLocal.children.find(button=>button.textContent==='Yoğurt').click();
+ assert.equal(builder.get('foodSearch').value,'Yoğurt');
+ assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes('Yoğurt, sade')),
+   'quick chips must use actual search results with the original nutrition and source rather than fabricated portions');
+ assert.equal(quickLocal.hidden,true,'after a search, short search starters should not crowd results');
+ builder.get('foodSearch').value='';builder.get('foodSearch').events.input();
+ assert.equal(quickLocal.hidden,false,'clearing the search restores Turkish food shortcuts');
+ const sourcedTurkishProduct={id:'off-turkish-local-1',name:'Dost Tam Yağlı Süt',brand:'Dost',store:'',category:'Süt ürünleri',source:'Open Food Facts',kcal:59.2,barcode:'8695077102010'};
+ const sourcedImportedProduct={id:'off-not-local-1',name:'Imported Cheese',brand:'Foreign Label',store:'',category:'Peynir',source:'Open Food Facts',kcal:300};
+ const turkeyFirst=open('meal-builder.html','',{packaged:[sourcedImportedProduct,sourcedTurkishProduct]});
+ assert.ok(turkeyFirst.get('quickMatches').children.some(button=>button.textContent.includes('Dost Tam Yağlı Süt')),
+   'the opening meal screen should offer actual offline Turkish branded products when available');
+ assert.ok(turkeyFirst.get('quickMatches').children.every(button=>!button.textContent.includes('Imported Cheese')),
+   'foreign products remain searchable but do not crowd the Turkish opening suggestions');
+ assert.match(turkeyFirst.get('quickMatches').children[0].textContent,/Topluluk verisi/,
+   'verified source names and community-data caveats stay visible on Turkish brand suggestions');
+ turkeyFirst.get('quickMatches').children[0].click();
+ assert.equal(turkeyFirst.get('food').value,sourcedTurkishProduct.id);
+ turkeyFirst.get('grams').value='100';turkeyFirst.get('add').click();
+ assert.match(turkeyFirst.get('total').textContent,/59\.2 kcal/,
+   'local product quick selections use the original source nutrition, not an assumed store/portion value');
+ turkeyFirst.get('foodSearch').value='Imported Cheese';turkeyFirst.get('foodSearch').events.input();
+ assert.ok(turkeyFirst.get('food').children.some(option=>option.value===sourcedImportedProduct.id),
+   'explicit searches continue to include imported source products without hiding past entries');
  const linked=open('meal-builder.html','?foodId='+food.id);
  const usdaSample={id:'usda-123',name:'Egg, whole, boiled or poached',category:'Eggs',source:'USDA FNDDS 2021-2023',kcal:143,protein:12.5,carbs:0.7,fat:10,portions:[{label:'1 large egg',grams:50},{label:'2 eggs',grams:100}]};
  const officialCola=globalThis.KaloriUSDAFoods.foods.find(f=>f.name==='Soft drink, cola');

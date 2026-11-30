@@ -8,12 +8,36 @@ Only rows tagged as Turkey, with a real product name, barcode and reported kcal/
 (or kcal/100 ml) are retained. Do not infer a store from a brand.
 License: Open Food Facts ODbL; attribution/share-alike obligations apply.
 """
-import argparse,csv,json,re,sys,gzip
+import argparse,csv,json,re,sys,gzip,unicodedata
 from pathlib import Path
 
 FIELDS=("code","product_name_tr","product_name","brands","stores","countries_tags",
         "energy-kcal_100g","proteins_100g","fat_100g","carbohydrates_100g",
         "quantity","last_modified_datetime")
+
+MARKET_PATTERN = (
+    ("BİM", r"bim(?: market(?:ler(?:i)?)?)?"),
+    ("A101", r"a101(?: market(?:ler(?:i)?)?)?"),
+    ("ŞOK", r"sok(?: market(?:ler(?:i)?)?)?"),
+    ("Migros", r"migros(?: jet)?(?: market(?:ler(?:i)?)?)?"),
+    ("Anpa Gross", r"anpa gross(?: market(?:ler(?:i)?)?)?"),
+)
+
+def reported_market_tags(stores):
+    """Classify *reported* shops, never infer current stock or stores from brands.
+
+    OFF's `stores` is voluntary, historical and often inconsistently spelled.
+    The original free-text is preserved separately for attribution. Matches must
+    consume whole comma/semicolon/pipe-delimited segments to avoid false tags.
+    """
+    segments=[]
+    for raw in re.split(r"[,;|]", stores or ""):
+        plain="".join(letter for letter in unicodedata.normalize("NFKD",raw.casefold())
+                      if not unicodedata.combining(letter))
+        segments.append(re.sub(r"\s+"," ",plain).strip())
+    return [canonical for canonical,pattern in MARKET_PATTERN
+            if any(re.fullmatch(pattern,segment) for segment in segments)]
+
 def safe_number(raw, max_value):
     try:
         value=float(raw)
@@ -25,7 +49,8 @@ def row_to_product(row):
     countries=[x.strip() for x in (row.get("countries_tags") or "").lower().split(",")]
     if "en:turkey" not in countries and "tr:turkiye" not in countries:return None
     barcode=(row.get("code") or "").strip()
-    name=(row.get("product_name_tr") or row.get("product_name") or "").strip()
+    name=((row.get("product_name_tr") or "").strip() or
+          (row.get("product_name") or "").strip())
     if not re.fullmatch(r"\d{8,14}",barcode) or not name:return None
     if name.casefold() in ("unknown", "unbekannt", "sans nom", "ürün", "product"):return None
     kcal=safe_number(row.get("energy-kcal_100g"),900)
@@ -39,10 +64,15 @@ def row_to_product(row):
     # Preserve serving-basis flag so the UI can avoid claiming gram equivalence.
     # Nutrient basis must be inspected against the package before claiming exact matching.
     brand=(row.get("brands") or "").split(",")[0].strip()[:90]
+    # OFF sometimes mistakenly puts the package quantity in the brands field.
+    # Never promote such quantities as a manufacturer/brand label.
+    if re.fullmatch(r"\d+(?:[.,]\d+)?\s*(?:g|gr|kg|l|ml)\.?",brand,re.IGNORECASE):
+        brand=""
     stores=(row.get("stores") or "").strip()
     # 'stores' is crowdsourced historical metadata, NOT verified current availability.
     return {"id":"off-"+barcode,"barcode":barcode,"name":name[:160],
             "brand":brand,"store":"","reportedStores":stores[:200],
+            "reportedMarketTags":reported_market_tags(stores[:200]),
             "category":"Paketli market ürünleri","kcal":kcal,**nutrition,
             "quantity":(row.get("quantity") or "")[:80],
             "source":"Open Food Facts","verification":"community_reported",

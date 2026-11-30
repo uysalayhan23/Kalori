@@ -4,6 +4,14 @@ const product=(code,name,kcal)=>({code,product_name_tr:name,nutriments:{'energy-
 const sample=product('8691234567890','Peynirli sandviç',245);
 assert.match(api.url('peynirli sandviç'),/page_size=20/);
 assert.match(api.url('peynirli sandviç'),/search_terms=peynirli\+sandvi/);
+// OFF's v1 full-text endpoint supports a country-tag clause; Turkish users
+// should see products reported for Türkiye first, not the global catalog.
+const turkiyeUrl=new URL(api.url('peynirli sandviç'));
+assert.equal(turkiyeUrl.searchParams.get('tagtype_0'),'countries');
+assert.equal(turkiyeUrl.searchParams.get('tag_contains_0'),'contains');
+assert.match(turkiyeUrl.searchParams.get('tag_0'),/^(?:Turkey|en:turkey)$/i);
+assert.equal(new URL(api.url('cheese',{turkeyOnly:false})).searchParams.has('tagtype_0'),false,
+  'an explicit global-search opt-out remains possible without changing the user-initiated lookup');
 assert.throws(()=>api.url('su'),/3/);
 assert.throws(()=>api.url('x'.repeat(81)),/80/);
 const normalized=api.normalize(sample);
@@ -11,6 +19,18 @@ assert.equal(normalized.kcal,245);
 assert.equal(normalized.protein,3);
 assert.equal(normalized.carbs,null,'missing macros must not be invented');
 assert.equal(normalized.source,'Open Food Facts');
+const marketSample={...sample,stores:'BİM, A101; Şok Marketler | Migros Jet, Anpa Gross Market'};
+const reported=api.normalize(marketSample);
+assert.equal(reported.store,'','OFF free-text stores must not be presented as guaranteed product availability');
+assert.equal(reported.reportedStores,marketSample.stores,'preserve OFF reported store evidence separately');
+assert.deepEqual(reported.reportedMarketTags,['BİM','A101','ŞOK','Migros','Anpa Gross']);
+const unrelated=api.normalize({...sample,stores:'Bimer, Migroskop, Ambar, Anpa Grossman'});
+assert.deepEqual(unrelated.reportedMarketTags,[],
+  'lookalike store words must not create false Turkish retailer associations');
+assert.equal(api.normalize({...sample,stores:'  '} ).reportedStores,'',
+  'missing source store evidence must remain absent');
+assert.equal(api.normalize({...sample,stores:{name:'A101'}}).reportedStores,'',
+  'non-text OFF store payloads must not turn into misleading labels');
 assert.equal(api.normalize(product('8691234567890','Su',null)),null,'unknown kcal omitted');
 const zeroWater=product('8691234567890','Su',0);zeroWater.nutriments.proteins_100g=0;
 assert.equal(api.normalize(zeroWater).kcal,0,'consistent zero kcal water valid');
@@ -24,6 +44,12 @@ const storage=()=>{let content=null;return {getItem:key=>key===api.STORE_KEY?con
 const s=storage();api.save(s,normalized);api.save(s,{...normalized,name:'Güncellendi'});
 assert.equal(JSON.parse(s.raw()).length,1,'re-import same barcode updates');
 assert.equal(JSON.parse(s.raw())[0].name,'Güncellendi');
+const reportedStorage=storage();api.save(reportedStorage,reported);
+assert.equal(JSON.parse(reportedStorage.raw())[0].store,'',
+  'saving reported store evidence must never promote it to a guaranteed seller');
+assert.deepEqual(JSON.parse(reportedStorage.raw())[0].reportedMarketTags,
+  ['BİM','A101','ŞOK','Migros','Anpa Gross'],
+  'source-reported market tags must survive the personal-food save and later v3 snapshot');
 // A user-authored record may share an imported product barcode but have a
 // different identity and manually measured nutrition. An online refresh must
 // never erase that personal record on the strength of barcode equality alone.
@@ -86,8 +112,18 @@ const full={getItem:key=>key===api.STORE_KEY?fullRaw:null,setItem:()=>{wroteOver
 assert.throws(()=>api.save(full,normalized),/limit|full|20.?000/i,'library must not exceed its own safe cap');
 assert.equal(wroteOverLimit,false,'over-capacity save must not poison the existing food library');
 (async()=>{
-  const found=await api.search('peynirli',async url=>({ok:true,json:async()=>({products:[sample,sample,product('8691234567891','Bilinmeyen',null)]})}));
+  let countryUrl;
+  const found=await api.search('peynirli',async url=>{
+    countryUrl=new URL(url);
+    return {ok:true,json:async()=>({products:[sample,sample,product('8691234567891','Bilinmeyen',null)]})};
+  });
+  assert.equal(countryUrl.searchParams.get('tag_0'),'en:turkey',
+    'remote discovery should only contact OFF after user initiates a Turkey-focused search');
   assert.equal(found.length,1,'duplicates and records without kcal excluded');
+  let globalUrl;
+  await api.search('peynirli',async url=>{globalUrl=new URL(url);return {ok:true,json:async()=>({products:[]})};},undefined,{turkeyOnly:false});
+  assert.equal(globalUrl.searchParams.has('tagtype_0'),false,
+    'user-requested global lookup must remain available without weakening the Turkish default');
   await assert.rejects(api.search('peynirli',async()=>({ok:false,status:429})),/429/);
   console.log('PASS: explicit remote search, strict product normalization, safe offline import and corrupt-storage protection.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

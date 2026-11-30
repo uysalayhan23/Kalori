@@ -195,6 +195,11 @@ summary:focus-visible{outline:3px solid #76a1ff;outline-offset:4px;border-radius
 .kh-quick-matches:empty{display:none}
 .kh-quick-food{display:block;text-align:left;min-height:48px!important;width:100%;padding:10px 13px!important;background:#edf4ff!important;color:#2851a7!important;font-weight:650;line-height:1.4;border:1px solid #dbe6fa!important}
 .kh-quick-food:focus-visible{outline:3px solid #76a1ff}
+.kh-local-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0 0}
+.kh-local-shortcuts[hidden]{display:none!important}
+.kh-local-shortcut{box-sizing:border-box;min-width:0;min-height:48px!important;max-width:100%;overflow-wrap:anywhere;white-space:normal;padding:8px 10px!important;text-align:center;font-size:.82rem}
+.kh-market-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin-top:7px;padding:8px 12px;border-radius:12px;background:#eaf4ee;color:#166447;text-decoration:none;font-size:.86rem;font-weight:750;line-height:1.4;overflow-wrap:anywhere}
+@media(min-width:600px){.kh-local-shortcuts{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .kh-portion-control{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;align-items:stretch;gap:5px}
 .kh-portion-control input{min-width:0;text-align:center;padding:7px 2px!important;font-size:.98rem;font-weight:750;font-variant-numeric:tabular-nums}
 .kh-portion-control button{padding:0!important;min-height:47px;border-radius:13px!important;background:#eaf0ff!important;color:#2758cf!important;font-size:1.4rem}
@@ -235,6 +240,15 @@ summary:focus-visible{outline:3px solid #76a1ff;outline-offset:4px;border-radius
 .kh-filter-details{margin-top:13px;padding:10px 0;border-bottom:1px solid var(--kh-border)}
 .kh-filter-details>summary{color:#315fc7;font-size:.88rem;font-weight:700;cursor:pointer;min-height:38px;padding:6px 0}
 .kh-filter-details select{margin-bottom:8px}
+/* Turkish supermarket and brand discovery: native, accessible controls without
+   horizontally scrolling chips or narrow truncated retailer names. */
+.kh-market-filter{margin:12px 0 10px;border:1px solid #dce6f5;border-radius:16px;background:#f7faff;padding:12px 14px}
+.kh-market-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kh-market-choices label{display:block;margin:0 0 6px;font-weight:700;color:#293e61;font-size:.85rem}
+.kh-market-choice,.kh-brand-choice{box-sizing:border-box;min-height:48px;width:100%;min-width:0;padding:10px 12px;line-height:1.4;background:#fff!important;border:1px solid #afc1de!important;color:#203d70!important;font-size:.95rem;overflow-wrap:anywhere}
+.kh-market-choice:focus-visible,.kh-brand-choice:focus-visible{outline:3px solid #4476e0!important;outline-offset:2px}
+.kh-market-filter #marketNotice{margin:9px 0 0;color:#50627d;font-size:.82rem;line-height:1.45;overflow-wrap:anywhere}
+@media(max-width:520px){.kh-market-choices{grid-template-columns:1fr}}
 .kh-item-actions{align-self:start;max-width:105px;min-width:77px}
 .kh-item-actions summary{cursor:pointer;list-style:none;color:#285bd3;background:#eef3ff;border-radius:11px;padding:10px;font-size:.81rem;font-weight:750;text-align:center;min-height:44px;display:flex;align-items:center;justify-content:center}
 .kh-item-actions summary::-webkit-details-marker{display:none}
