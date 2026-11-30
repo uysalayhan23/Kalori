@@ -122,6 +122,18 @@ assert.match(api.displayLabel(lentil),/^Mercimek çorbası.*Soup, lentil/,'frien
 assert.match(api.displayLabel(official.find(f=>f.name==='Coffee, Turkish')),/^Türk kahvesi.*Coffee, Turkish/);
 assert.match(api.displayLabel(official.find(f=>f.name==='Lemonade, fruit juice drink')),/^Limonata.*Lemonade, fruit juice drink/);
 assert.equal(JSON.stringify(lentil),beforeDisplay,'translated display must not change source nutrition, grams or names');
+// Journal rows hold a saved copy of the food name and metadata. Translate the
+// presentation only when both the original USDA identity and source match.
+const storedUSDA={id:'meal-1',food:'Soup, lentil',foodId:lentil.id,source:lentil.source,portion:'185 g',kcal:72.55,protein:4.5,sourceReference:'unchanged'};
+const storedSnapshot=JSON.stringify(storedUSDA);
+assert.match(api.displayJournalEntry(storedUSDA),/^Mercimek çorbası.*\(Soup, lentil\)$/,'saved USDA food is human-readable with the original source title');
+assert.equal(JSON.stringify(storedUSDA),storedSnapshot,'journal display must not mutate any saved source, nutrition or portion data');
+assert.equal(api.displayJournalEntry({...storedUSDA,source:'personal'}),'Soup, lentil','unverified journal sources must never be translated');
+assert.equal(api.displayJournalEntry({...storedUSDA,foodId:'manual-1'}),'Soup, lentil','old custom records must preserve their own names');
+assert.equal(api.displayJournalEntry({...storedUSDA,food:'Soup, lentil (homemade)'}),'Soup, lentil (homemade)','source translations require an exact original name');
+assert.equal(api.displayJournalEntry({food:'Soup, lentil'}),'Soup, lentil','old entries without provenance remain unchanged');
+assert.equal(api.displayJournalEntry({food:'toString',foodId:lentil.id,source:lentil.source}),'toString','inherited object property names must not produce false USDA translations');
+assert.equal(api.displayJournalEntry({food:'Türkçe özel yemeğim',foodId:lentil.id,source:lentil.source}),'Türkçe özel yemeğim','customized display names remain intact even with a USDA identity');
 assert.equal(api.displayLabel({id:'user-1',name:'Soup, lentil',source:'user',kcal:999}),'Soup, lentil','personal names must not be replaced by USDA translations');
 assert.equal(api.displayLabel({id:'usda-1',name:'Soup, lentil',source:'estimate'}),'Soup, lentil','unverified nutrition must never be presented as a translated USDA source');
 for(const query of ['humus','tahin']){

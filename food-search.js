@@ -37,9 +37,18 @@
   });
   function displayLabel(food){
     const original=label(food);
-    const turkish=String(food?.id||'').startsWith('usda-')&&/^USDA (FNDDS|SR Legacy) /.test(food?.source||'')
+    const turkish=String(food?.id||'').startsWith('usda-')&&/^USDA (FNDDS|SR Legacy) /.test(food?.source||'')&&Object.prototype.hasOwnProperty.call(sourcedTurkishNames,food.name)
       ?sourcedTurkishNames[food.name]:null;
     return turkish?turkish+' ('+original+')':original;
+  }
+  function displayJournalEntry(entry){
+    // No migration, translation lookup from stale catalog, or fuzzy match:
+    // a saved source name is authoritative and must survive v3 backups as-is.
+    const original=String(entry?.food??'');
+    if(!original||!String(entry?.foodId??'').startsWith('usda-')||
+       !/^USDA (FNDDS|SR Legacy) /.test(entry?.source??'')||
+       !Object.prototype.hasOwnProperty.call(sourcedTurkishNames,original))return original;
+    return sourcedTurkishNames[original]+' ('+original+')';
   }
   const cache=new WeakMap();
   const aliases=Object.freeze({
@@ -187,7 +196,7 @@
     ranking.sort((a,b)=>a.score-b.score||((a.food.language==='en'&&b.food.language==='en')?a.food.name.length-b.food.name.length:0)||a.food.name.localeCompare(b.food.name,'tr'));
     return ranking.slice(0,Math.max(0,limit)).map(({food})=>food);
   }
-  const api=Object.freeze({normalize,label,displayLabel,foodQuery,search});
+  const api=Object.freeze({normalize,label,displayLabel,displayJournalEntry,foodQuery,search});
   root.KaloriFoodSearch=api;
   if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);

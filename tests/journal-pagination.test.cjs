@@ -11,6 +11,8 @@ const page=name=>fs.readFileSync(path.join(root,name),'utf8');
 const script=html=>[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1])
   .find(source=>source.includes('KaloriJournal.read(localStorage)'));
 const homeHTML=page('index.html'),historyHTML=page('history.html');
+assert.match(homeHTML,/\.entry strong\{[^}]*overflow-wrap:anywhere/,'long bilingual USDA names wrap inside a narrow Android screen');
+assert.match(historyHTML,/\.record strong\{[^}]*overflow-wrap:anywhere/,'long bilingual history names wrap on mobile');
 assert.ok(homeHTML.indexOf('id="waterAdd"')<homeHTML.indexOf('id="entries"'),'one-tap water controls stay above lengthy meal lists');
 assert.ok(homeHTML.indexOf('id="waterCard"')<homeHTML.indexOf('id="journal"'),'compact water card must remain ahead of the potentially long meal list');
 assert.match(homeHTML,/id="waterAdd"[^>]*aria-label="250 mililitre su ekle"/,'250 ml button has an explicit screen reader label');

@@ -6,19 +6,20 @@ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 const journal=require('../journal-data.js');
 const health=require('../health-records.js');
 const backup=require('../full-backup.js');
+const foodSearch=require('../food-search.js');
 const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
 assert.ok(scripts.length>=1);
 const main=scripts.find(s=>s.includes('KaloriJournal.read(localStorage)'));
 assert.ok(main,'main script not found');
 class El{
- constructor(){this.value='';this.textContent='';this.children=[];this.events={};this.files=[];this.style={};}
+ constructor(){this.value='';this.textContent='';this.children=[];this.events={};this.files=[];this.style={};this.attributes={};}
  addEventListener(k,fn){this.events[k]=fn}
  click(){if(this.events.click)return this.events.click({preventDefault(){}})}
  submit(){if(this.events.submit)return this.events.submit({preventDefault(){}})}
  replaceChildren(...x){this.children=x}
  append(...x){this.children.push(...x)}
  get childNodes(){return this.children}
- setAttribute(){}
+ setAttribute(name,value){this.attributes[name]=value}
  reset(){}
 }
 async function scenario(failWrite=false,initial=null,restoreFile=null,confirmResult=true){
@@ -28,7 +29,7 @@ async function scenario(failWrite=false,initial=null,restoreFile=null,confirmRes
  const store={getItem:k=>backing.get(k)??null,setItem(k,v){if(failWrite)throw Error('quota');backing.set(k,v)},removeItem:k=>backing.delete(k)};
  const document={getElementById:get,createElement:()=>new El()};
  const windowEvents={};
- const context={KaloriJournal:journal,KaloriHealthRecords:health,KaloriFullBackup:backup,localStorage:store,document,console,Date,Math,Number,String,Map,Set,
+ const context={KaloriJournal:journal,KaloriFoodSearch:foodSearch,KaloriHealthRecords:health,KaloriFullBackup:backup,localStorage:store,document,console,Date,Math,Number,String,Map,Set,
   addEventListener:(type,handler)=>{windowEvents[type]=handler},
   confirm:()=>confirmResult,crypto:{randomUUID:()=> 'browser-test-'+Math.random()},navigator:{},location:{protocol:'file:'},
   Blob:class{},URL:{createObjectURL:()=>'',revokeObjectURL(){}},setTimeout:()=>{}};
@@ -40,6 +41,23 @@ async function scenario(failWrite=false,initial=null,restoreFile=null,confirmRes
  return {get,backing,store,context,windowEvents};
 }
 (async()=>{
+ assert.match(html,/src="food-search.js"/,'daily journal includes source-only USDA display formatter');
+ assert.match(html,/id="entries"[^>]*role="list"[^>]*aria-label="[^"]+"/,'daily records expose a named screen-reader list');
+ require('../usda-foods.js');
+ const lentil=globalThis.KaloriUSDAFoods.foods.find(f=>f.name==='Soup, lentil');
+ const usdaEntry={id:'usda-entry',day:'2026-10-12',time:'07:15',meal:'Kahvaltı',food:lentil.name,foodId:lentil.id,source:lentil.source,portion:'185 g',kcal:72.55,protein:4.35};
+ const savedMeals={entries:[usdaEntry],water:{'2023-11-12':2}};
+ const translated=await scenario(false,savedMeals);
+ const row=translated.get('entries').children.find(child=>child.children?.[0]?.children?.[0]?.textContent?.includes('Mercimek'));
+ assert.ok(row,'a sourced USDA food is translated for the saved daily journal');
+ assert.equal(row.attributes.role,'listitem','each daily food entry is a screen-reader list item');
+ assert.match(row.children[0].children[0].textContent,/Mercimek çorbası.*Soup, lentil/);
+ assert.match(row.children[1].attributes['aria-label'],/Mercimek çorbası.*Soup, lentil.*kaydını sil/,'accessible delete button identifies the localized food without ambiguity');
+ const persistedBeforeRedraw=translated.backing.get(journal.KEY);
+ translated.get('day').events.change();
+ assert.equal(translated.backing.get(journal.KEY),persistedBeforeRedraw,'repeated daily journal rendering cannot alter any existing stored bytes');
+ assert.equal(journal.read(translated.store).entries[0].food,'Soup, lentil','existing journal raw food name must not change');
+ assert.deepEqual(journal.read(translated.store).water,{'2023-11-12':2},'old water data is preserved during journal view');
  const s=await scenario();
  s.get('day').value='2024-03-01';s.get('prevDay').click();assert.equal(s.get('day').value,'2024-02-29','previous day handles leap years');
  s.get('nextDay').click();assert.equal(s.get('day').value,'2024-03-01','next day handles month boundaries');
