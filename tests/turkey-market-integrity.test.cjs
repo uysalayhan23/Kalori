@@ -108,7 +108,7 @@ assert.match(html,/id="localCount"[^>]*(?:role="status"|aria-live)|(?:role="stat
 assert.match(html,/<p[^>]*id="marketNotice"[^>]*>[^<]*(?:topluluk|bildirim|Open Food Facts)/i,
   'OFF markets are historical community reports, not verified live stock');
 
-const shown=()=>get('results').children.map(row=>row.children[0]?.children[0]?.textContent||'');
+const shown=()=>get('resultSelect').children.slice(1).map(option=>option.text||'');
 function selectMarket(name){
   get('market').value=name;
   assert.equal(typeof get('market').events.change,'function','changing market must redraw the list');

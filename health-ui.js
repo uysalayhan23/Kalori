@@ -215,6 +215,48 @@
       }else feedback('Silme işleminin sonucu doğrulanamadı. Kayıtlarını yeniden açıp kontrol et.',true);
     }
   }
+  function renderHistoryOverview(visible){
+    if(isBP){
+      const graph=$('bpHistoryChart'),empty=$('bpChartEmpty');
+      if(!graph||!empty)return;
+      graph.replaceChildren();
+      if(blocked||!visible.length){graph.hidden=true;empty.hidden=false;return;}
+      // Only the newest 24 source measurements are graphed. Never include
+      // private notes, and never extrapolate clinical thresholds or values.
+      const points=visible.slice(0,24).reverse();
+      const allValues=points.flatMap(row=>[row.sys,row.dia]);
+      const low=Math.max(0,Math.min(...allValues)-10),high=Math.max(...allValues)+10;
+      const height=Math.max(1,high-low),ns='http://www.w3.org/2000/svg';
+      const x=index=>36+index*608/Math.max(1,points.length-1);
+      const y=value=>180-(value-low)*155/height;
+      for(const [key,color] of [['sys','#285feb'],['dia','#ba4876']]){
+        const line=document.createElementNS(ns,'polyline');
+        line.setAttribute('points',points.map((row,index)=>x(index)+','+y(row[key])).join(' '));
+        line.setAttribute('fill','none');line.setAttribute('stroke',color);
+        line.setAttribute('stroke-width','3');line.setAttribute('stroke-linejoin','round');
+        graph.appendChild(line);
+        points.forEach((row,index)=>{
+          const circle=document.createElementNS(ns,'circle');
+          circle.setAttribute('cx',String(x(index)));circle.setAttribute('cy',String(y(row[key])));
+          circle.setAttribute('r','4.5');circle.setAttribute('fill',color);
+          const title=document.createElementNS(ns,'title');
+          title.textContent=row.day+' '+row.time+' · '+(key==='sys'?'Büyük: ':'Küçük: ')+row[key]+' mmHg';
+          circle.appendChild(title);graph.appendChild(circle);
+        });
+      }
+      graph.hidden=false;empty.hidden=true;
+    }else{
+      const dates=$('periodDates');if(!dates)return;
+      dates.replaceChildren();
+      if(blocked)return;
+      // Limit visible rows without inventing end dates or exposing notes.
+      for(const row of visible.slice(0,60)){
+        const item=document.createElement('li');
+        item.textContent=row.start+' → '+(row.end||'Bitiş kaydedilmedi');
+        dates.appendChild(item);
+      }
+    }
+  }
   function render(){
     records.replaceChildren();
     const start=$('from').value,end=$('to').value;
@@ -232,6 +274,7 @@
     $('prevPage').disabled=page===0;$('nextPage').disabled=page>=pages-1;
     $('count').textContent=visible.length+' / '+data.records.length+' kayıt';
     $('print').disabled=blocked||!data.records.length;
+    renderHistoryOverview(visible);
     if(blocked)return;
     if(!visible.length){
       const empty=document.createElement('p');empty.className='kh-empty';

@@ -24,6 +24,13 @@
       </form>
       <p id="status" role="status" aria-live="polite"></p>
     </section>
+    <section class="card kh-health-trend">
+      <h2>Tansiyon grafiğim</h2>
+      <p class="muted">Son 24 ölçüm · Büyük ve küçük tansiyon (mmHg)</p>
+      <svg id="bpHistoryChart" viewBox="0 0 680 200" role="img" aria-label="Geçmiş büyük ve küçük tansiyon değerlerinin çizgi grafiği" preserveAspectRatio="xMidYMid meet"></svg>
+      <p id="bpChartEmpty" class="muted" hidden>Grafik için kayıtlı ölçüm yok.</p>
+      <p class="kh-health-legend"><span>Büyük tansiyon</span><span>Küçük tansiyon</span></p>
+    </section>
     <section class="card">
       <div class="kh-card-heading"><h2>Ölçüm geçmişim</h2><span class="kh-count" id="count">0 kayıt</span></div>
       <details class="kh-inline-details"><summary>Tarih aralığını seç</summary><div class="grid"><div><label for="from">Başlangıç</label><input id="from" type="date"></div><div><label for="to">Bitiş</label><input id="to" type="date"></div></div><button id="clearFilter" class="secondary" type="button">Filtreyi temizle</button></details>

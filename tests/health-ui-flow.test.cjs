@@ -19,8 +19,8 @@ function screen(kind,options={}){
       reset(){for(const node of nodes.values())if(node!==this&&node.value!==undefined)node.value='';}
     };
   }
-  for(const id of ['recordForm','records','status','day','time','sys','dia','pulse','note','start','end','flow','save','cancel','count','from','to','clearFilter','print','prevPage','nextPage','pageInfo'])nodes.set(id,element(id));
-  const document={body:{dataset:{kaloriKind:kind},appendChild(frame){frames.push(frame);}},getElementById:id=>nodes.get(id),createElement:element};
+  for(const id of ['recordForm','records','status','day','time','sys','dia','pulse','note','start','end','flow','save','cancel','count','from','to','clearFilter','print','prevPage','nextPage','pageInfo','bpHistoryChart','bpChartEmpty','periodDates'])nodes.set(id,element(id));
+  const document={body:{dataset:{kaloriKind:kind},appendChild(frame){frames.push(frame);}},getElementById:id=>nodes.get(id),createElement:element,createElementNS:(_ns,tag)=>element(tag)};
   const window={listeners:{},addEventListener(event,fn){this.listeners[event]=fn;},dispatch(event,details){this.listeners[event]?.(details);}};
   const bridge={printReport:(html,title)=>{
     if(options.nativePrintError)throw options.nativePrintError;
@@ -35,6 +35,29 @@ function screen(kind,options={}){
   vm.runInNewContext(code,context,{timeout:1000});
   return {nodes,document,window,printed,browserPrinted,frames,prompts,timers,storage,click:id=>nodes.get(id).dispatch('click'),change:id=>nodes.get(id).dispatch('change'),
     submit:()=>nodes.get('recordForm').dispatch('submit'),get:id=>nodes.get(id)};
+}
+{
+  const bp={records:[
+    {id:'old',day:'2026-11-20',time:'08:00',sys:130,dia:85,pulse:null,note:'Grafikte görünmeyen özel not'},
+    {id:'new',day:'2026-11-30',time:'09:00',sys:124,dia:79,pulse:null,note:'Diğer özel not'}
+  ]};
+  const s=screen('bp',{initialEntries:[[api.KEYS.bp,JSON.stringify(bp)]]});
+  const graph=s.get('bpHistoryChart');
+  assert.equal(graph.children.filter(x=>x.tag==='polyline').length,2,'two BP trends show systolic and diastolic');
+  assert.doesNotMatch(JSON.stringify(graph.children),/özel not/,'graph never copies private notes');
+  s.storage.setItem('kalori_restore_pending_v1','{"phase":"restoring"}');s.window.dispatch('storage',{key:'kalori_restore_pending_v1'});
+  assert.equal(graph.children.length,0,'pending restore hides any historical health trend');
+}
+{
+  const period={records:[
+    {id:'p1',start:'2026-10-20',end:'2026-10-24',flow:'Orta',note:'Özel tarih notu'},
+    {id:'p2',start:'2026-11-20',end:'',flow:'',note:'Gizli not'}
+  ]};
+  const s=screen('period',{initialEntries:[[api.KEYS.period,JSON.stringify(period)]]});
+  const dates=s.get('periodDates');
+  assert.equal(dates.children.length,2,'all two periods appear in the compact bottom date list');
+  assert.match(dates.children[0].textContent,/2026-11-20.*Bitiş kaydedilmedi/);
+  assert.doesNotMatch(JSON.stringify(dates.children),/Gizli not|Özel tarih notu/,'date overview excludes private notes');
 }
 {
   // A v3 multi-section restore writes health sections one by one while its

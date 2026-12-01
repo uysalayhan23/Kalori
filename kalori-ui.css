@@ -89,7 +89,7 @@ footer{background:transparent!important;color:#526174!important;padding:6px 18px
 @media(max-width:600px){.kh-bp-numbers{grid-template-columns:repeat(2,minmax(0,1fr))}.kh-bp-numbers>div:last-child{grid-column:span 2}.kh-health .grid{grid-template-columns:1fr!important}}
 @media(max-width:400px){.kh-record{flex-direction:column}.kh-record-actions{justify-content:flex-start}.kh-track-tile{grid-template-columns:48px minmax(0,1fr) 14px;gap:10px}.kh-tile-emoji{width:46px;height:46px}}
 
-/* Fixed-length food results with explicit page controls; network lookup is opt-in. */
+/* One selected food card keeps search screens short; network lookup is opt-in. */
 .kh-foods-search #results{max-height:none;overflow:visible}
 .kh-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 8px}
 .kh-pager button{min-height:44px;padding:8px 11px!important;font-size:.82rem}
@@ -271,3 +271,22 @@ body>header:not(.kh-header) a{color:#2a61d7!important;text-decoration:none;font-
 @media(max-width:380px){.kh-brand{margin-bottom:15px}.kh-builder-fields .grid{grid-template-columns:1fr!important}.kh-builder-add{align-items:stretch;flex-direction:column}.kh-builder-add button{width:100%}.kh-home .kh-card-heading{flex-wrap:wrap}.kh-home .kh-key-stats small{font-size:.69rem!important}}
 @media(max-width:420px){.kh-foods-search #results .item{grid-template-columns:minmax(0,1fr) 71px;gap:9px;padding:11px!important}.kh-item-actions{min-width:0;max-width:71px}.kh-item-actions summary{padding:9px 4px;font-size:.75rem}.kh-item-actions button{padding:8px 4px!important}.kh-foods-search #results .item strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.kh-foods-search #results .item .kh-food-macros{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* Short, sharp Android-first panels and native scrollable food choices. */
+section,.card,details.card{border-radius:16px!important;border-color:#dfe6f0!important;box-shadow:0 7px 21px rgba(26,48,91,.105),0 1px 3px rgba(26,48,91,.055)!important}
+.kh-foods-search #resultSelect,.kh-builder-selection #food{min-height:50px;width:100%;border:1px solid #c7d5eb!important;border-radius:11px!important;background:#fff!important}
+.kh-foods-search #results{margin-top:12px}
+.kh-foods-search #results .item{min-height:102px;align-items:flex-start;border:1px solid #e2e9f4!important;border-radius:13px;padding:13px;background:#fbfcff;box-shadow:0 3px 10px rgba(25,52,94,.055)}
+.kh-foods-search #results:empty{display:none}
+.kh-market-filter>summary,.kh-online-discovery>summary{cursor:pointer;min-height:48px;display:flex;align-items:center;color:#234c9c;font-weight:750;line-height:1.4;padding:9px 1px}
+.kh-market-filter[open]>summary,.kh-online-discovery[open]>summary{border-bottom:1px solid #e4eaf4;margin-bottom:10px}
+.kh-online-discovery{border:1px solid #dfe7f3;border-radius:13px;padding:8px 13px;background:#fbfcff}
+.kh-health-trend svg{display:block;width:100%;max-height:210px;overflow:visible;margin-top:10px}
+.kh-health-trend svg[hidden],.kh-health-trend #bpChartEmpty[hidden]{display:none}
+.kh-health-legend{display:flex;flex-wrap:wrap;gap:12px;margin:9px 0 0;font-size:.82rem;color:#47546a}
+.kh-health-legend span::before{content:"";display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:50%;background:#285feb}
+.kh-health-legend span:last-child::before{background:#ba4876}
+.kh-period-history ol{max-height:230px;overflow-y:auto;margin:10px 0 0;padding:0 0 0 25px;scrollbar-width:thin}
+.kh-period-history li{padding:10px 8px;border-bottom:1px solid #e6eaf2;color:#283b57;font-variant-numeric:tabular-nums}
+.kh-period-history li:last-child{border-bottom:0}
+@media(max-width:430px){.kh-health-trend{overflow:hidden}.kh-health-trend svg{max-height:165px}.kh-foods-search #results .item{min-width:0}}

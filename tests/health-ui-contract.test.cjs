@@ -14,6 +14,8 @@ for(const [file,fields,kind] of [
   assert.match(html,/src="health-ui\.js"/);
   assert.match(html,/src="kalori-nav\.js"/);
   assert.match(html,/PDF olarak kaydet/);
+  if(kind==='bp')assert.match(html,/id="bpHistoryChart"/,'BP history needs a compact trend graphic');
+  else assert.match(html,/id="periodDates"/,'period history needs a bottom date list');
 }
 const hub=read('tracking.html');
 for(const dest of ['history.html','blood-pressure.html','period-tracker.html'])assert.ok(hub.includes('href="'+dest+'"'));

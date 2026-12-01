@@ -48,9 +48,8 @@ const ctx={
 };ctx.globalThis=ctx;
 vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../food-nutrition-ui.js'),'utf8'),ctx,{timeout:2000});
 vm.runInNewContext(script,ctx,{timeout:2000});
-assert.equal(get('results').children.length,8,'list must stop at eight per page');
-assert.equal(get('prevPage').disabled,true);
-assert.equal(get('nextPage').disabled,false);
+assert.equal(get('results').children.length,1,'catalog shows one selected food detail');
+assert.ok(get('resultSelect').children.length>1,'catalog presents all available choices in one dropdown');
 assert.match(source,/id="market"/,'Turkey-first market picker is visible');
 assert.match(source,/id="brandFilter"/,'Turkey-first Turkish brand picker is visible');
 assert.match(source,/<button[^>]*id="clearFoodFilters"[^>]*>Arama ve filtreleri temizle<\/button>/,
@@ -78,7 +77,7 @@ assert.equal(get('brandFilter').value,'','one tap restores all Turkish brand sel
 assert.equal(get('search').value,'','one tap clears the stale search');
 assert.equal(fetched,0,'resetting filters must not contact Open Food Facts');
 get('market').value='Migros';get('market').events.change();
-assert.equal(get('results').children.length,2,'full official market-name variants from raw OFF stores remain searchable');
+assert.equal(get('resultSelect').children.length,3,'both full official market-name variants remain in the dropdown');
 get('market').value='';get('market').events.change();
 get('market').value='Anpa Gross';get('market').events.change();
 assert.equal(get('results').children.length,0,'Anpa Gross without sourced records is shown empty, never guessed');
@@ -88,14 +87,16 @@ get('brandFilter').value='Ülker';get('brandFilter').events.change();
 assert.ok(get('results').children.some(row=>/BİM test ürünü/.test(row.children[0].children[0].textContent)),'Turkish brand option searches existing product data');
 assert.ok(!get('results').children.some(row=>/Migros test ürünü/.test(row.children[0].children[0].textContent)),'brand filter excludes other brands');
 get('brandFilter').value='';get('brandFilter').events.change();
-get('nextPage').click();
-assert.equal(get('results').children.length,8);
+assert.ok(get('results').children.length<=1,'one detailed card avoids long vertically growing lists');
 const categoriesBeforeTyping=get('category').replaceCalls;
 get('search').value='bisküvi';get('search').input();
-assert.equal(get('category').replaceCalls,categoriesBeforeTyping,'typing or paging must not recreate all 13k-food category options');
+assert.equal(get('category').replaceCalls,categoriesBeforeTyping,'typing must not recreate all 13k-food category options');
 assert.equal(fetched,0,'typing does not send a network search');
 assert.equal(get('onlineSearch').disabled,false);
 get('search').value='mercimek çorbası';get('search').input();
+const lentilOption=get('resultSelect').children.find(option=>option.value===usdaLentil.id);
+assert.ok(lentilOption,'sourced USDA item stays available in the native selector');
+get('resultSelect').value=usdaLentil.id;get('resultSelect').events.change();
 const sourcedRow=get('results').children.find(row=>row.children[0]?.children[0]?.textContent?.includes('Soup, lentil'));
 assert.ok(sourcedRow,'real USDA lentil soup must remain available beside seed recipes');
 assert.match(sourcedRow.children[0].children[0].textContent,/Mercimek çorbası.*Soup, lentil/,'library results need a Turkish heading with original source name');
@@ -190,6 +191,7 @@ get('search').value='bisküvi';get('search').input();
   // override a second time must retain which original USDA item it replaces:
   // otherwise the unwanted original suddenly returns to the search results.
   get('search').value='mercimek çorbası';get('search').input();
+  get('resultSelect').value=usdaLentil.id;get('resultSelect').events.change();
   const originalRow=get('results').children.find(row=>row.children[0]?.children[0]?.textContent?.includes('Soup, lentil'));
   assert.ok(originalRow,'the original sourced food is available to edit');
   originalRow.children[1].children[1].click();
@@ -236,5 +238,5 @@ get('search').value='bisküvi';get('search').input();
     'deleting an ordinary user-only food removes just that user entry');
   assert.ok(!afterPersonalDelete.some(food=>food.deleted==='user-off-8691234567890'),
     'no fictitious source-tombstone is created for an ordinary personal food');
-  console.log('PASS: paginated food screen, no network on typing, explicit remote search and safe product-to-library save.');
+  console.log('PASS: selected food card and dropdown, no network on typing, explicit remote search and safe library save.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

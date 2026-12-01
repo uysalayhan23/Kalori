@@ -175,22 +175,14 @@ function open(name,query='',extra={}){
  const requestedLate=duplicateNames.at(-1);
  const crowdedSearch=open('meal-builder.html','',{usda:duplicateNames});
  crowdedSearch.get('foodSearch').value='Rice, cooked';crowdedSearch.get('foodSearch').events.input();
- assert.equal(crowdedSearch.get('foodMatchPager').hidden,false,'long food searches need a visible compact pager');
- assert.equal(crowdedSearch.get('foodPageInfo').textContent,'1 / 2');
- assert.equal(crowdedSearch.get('foodNextPage').disabled,false);
- assert.ok(!crowdedSearch.get('food').children.some(option=>option.value===requestedLate.id));
- crowdedSearch.get('foodNextPage').click();
- assert.equal(crowdedSearch.get('foodPageInfo').textContent,'2 / 2','search can reach second page without endless scrolling');
- assert.ok(crowdedSearch.get('food').children.some(option=>option.value===requestedLate.id),'previously inaccessible catalog food is selectable');
- assert.ok(crowdedSearch.get('quickMatches').children.every(button=>button.textContent.includes('Rice, cooked')),'quick matches show current page');
- assert.equal(crowdedSearch.get('foodNextPage').disabled,true);
+ assert.ok(!pages['meal-builder.html'].includes('id="foodMatchPager"'),'no second paging control on a native food dropdown');
+ assert.equal(crowdedSearch.get('food').children.length,43,'all 42 relevant foods fit one scrollable native selector');
+ assert.ok(crowdedSearch.get('food').children.some(option=>option.value===requestedLate.id),'late catalog item is directly selectable');
+ assert.ok(crowdedSearch.get('quickMatches').children.every(button=>button.textContent.includes('Rice, cooked')),'quick matches show first source-backed suggestions');
  crowdedSearch.get('food').value=requestedLate.id;crowdedSearch.get('grams').value='150';crowdedSearch.get('add').click();
  assert.match(crowdedSearch.get('total').textContent,/214\.5 kcal/,'second-page food keeps its source nutrition');
- crowdedSearch.get('foodPrevPage').click();
- assert.equal(crowdedSearch.get('foodPageInfo').textContent,'1 / 2');
  crowdedSearch.get('foodSearch').value='Yumurta';crowdedSearch.get('foodSearch').events.input();
- assert.equal(crowdedSearch.get('foodMatchPager').hidden,true,'single-page results hide pagination');
- assert.equal(crowdedSearch.get('foodPageInfo').textContent,'1 / 1','new query resets old pagination');
+ assert.ok(crowdedSearch.get('food').children.length<=2,'new query replaces old search choices without retaining stale results');
  const deepLinkedLate=open('meal-builder.html','?foodId='+requestedLate.id+'&grams=150',{usda:duplicateNames});
  assert.ok(deepLinkedLate.get('food').children.some(option=>option.value===requestedLate.id),
    'deep-linked food must be present in the real 24-option select even if outside ranked page');
