@@ -6,7 +6,8 @@ Requires internet, uses one search request (OFF rate limits apply).
 import argparse,json,sys,urllib.parse,urllib.request,os,tempfile
 from pathlib import Path
 from import_openfoodfacts import (row_to_product,valid_existing_product,valid_gtin,
-                                  canonical_gtin_key,HISTORIC_JS_PRELUDE,unambiguous_json_object)
+                                  canonical_gtin_key,HISTORIC_JS_PRELUDE,unambiguous_json_object,
+                                  lossless_off_json_float)
 
 API="https://world.openfoodfacts.org/api/v2/search"
 FIELDS="code,product_name_tr,product_name,brands,stores,countries_tags,nutriments,quantity,last_modified_t"
@@ -62,7 +63,8 @@ def main():
     # members. A second raw OFF energy, barcode or country claim must not
     # silently disappear before its GTIN and nutrition evidence is audited.
     try:
-        response=json.loads(raw,object_pairs_hook=unambiguous_json_object)
+        response=json.loads(raw,object_pairs_hook=unambiguous_json_object,
+                            parse_float=lossless_off_json_float)
     except (ValueError,UnicodeError,TypeError) as exc:
         p.exit(5,f"Ambiguous or malformed OFF API JSON; catalog unchanged: {exc}\n")
     if not isinstance(response,dict):p.error("Unexpected OFF response")
@@ -131,7 +133,8 @@ def main():
             # duplicate decoded keys and executable prelude cannot be
             # laundered into a fresh, apparently authoritative OFF catalog.
             previous=json.loads(existing_raw[assignment_start+len(prefix):].strip()[:-1],
-                                object_pairs_hook=unambiguous_json_object)
+                                object_pairs_hook=unambiguous_json_object,
+                                parse_float=lossless_off_json_float)
             if not isinstance(previous,list):raise ValueError("catalog must be an array")
             historical_barcodes=set()
             historical_gtin_spellings={}

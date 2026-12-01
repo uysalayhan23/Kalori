@@ -153,6 +153,32 @@ assert.notEqual(api.search(official,'ıspanak yağlı pişmiş',1)[0]?.id,'usda-
   'explicitly oil-cooked spinach must not masquerade as the raw food');
 assert.equal(api.search(official,'Spinach, fresh, cooked with oil',1)[0]?.id,'usda-2709618',
   'the real 63 kcal/100g oil-cooked spinach must stay searchable by its original source title');
+// A Turkish request for *fresh* okra, green beans, corn or asparagus must
+// surface the authentic raw USDA source; "fresh" in oil-cooked recipes is
+// not evidence that a prepared dish has the nutrition of the raw produce.
+for(const [query,id,name,kcal,macros,grams] of [
+  ['taze bamya','usda-169260','Okra, raw',33,[1.93,7.45,0.19],[100,95]],
+  ['taze fasulye','usda-2709769','Green beans, raw',40,[1.97,7.41,0.28],[55,100,6]],
+  ['taze mısır','usda-2709783','Corn, raw',86,[3.27,18.7,1.35],[105,75,150]],
+  ['taze kuşkonmaz','usda-2709767','Asparagus, raw',20,[2.2,3.88,0.12],[4,68,16,135]]
+]){
+  const original=official.find(food=>food.id===id);
+  assert.ok(original,`${query}: shipped USDA source exists`);
+  const before=JSON.stringify(original);
+  const result=api.search(official,query,1)[0];
+  assert.equal(result?.id,id,`${query}: raw USDA food precedes oil-cooked recipes`);
+  assert.equal(result.name,name,`${query}: original source English name remains`);
+  assert.equal(result.kcal,kcal,`${query}: original USDA energy`);
+  assert.deepEqual([result.protein,result.carbs,result.fat],macros,
+    `${query}: source macronutrients are not approximations`);
+  assert.deepEqual(result.portions.map(portion=>portion.grams),grams,
+    `${query}: original source portion grams are preserved`);
+  assert.equal(JSON.stringify(original),before,`${query}: no raw food modification`);
+  assert.equal(api.search(official,`1 adet ${query}`,1)[0]?.id,id,
+    `${query}: a count in query must not invent a gram weight`);
+}
+assert.notEqual(api.search(official,'bamya yağda pişmiş',1)[0]?.id,'usda-169260',
+  'explicit oil-cooked okra must remain distinct from the raw source');
 // The shipped USDA archive contains real, differently prepared cucumber
 // pickles, but none is discoverable from the Turkish word "turşu". A generic
 // request must remain NFS, while a cucumber request offers labelled source

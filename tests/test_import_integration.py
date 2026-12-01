@@ -28,6 +28,24 @@ def read_catalog(path):
     return json.loads(path.read_text(encoding="utf-8").split(PREFIX,1)[1].strip().removesuffix(";"))
 
 class ImportIntegrationTests(unittest.TestCase):
+    def test_historic_json_underflow_does_not_become_sourced_zero_on_tsv_reimport(self):
+        """Keep damaged raw legacy kcal evidence when 1e-400 would parse to 0."""
+        with tempfile.TemporaryDirectory() as directory:
+            target=Path(directory)/"packaged-foods.js"
+            old=row_to_product({"code":"96385074","product_name_tr":"Eski sentetik su",
+                                "countries_tags":"en:turkey","energy-kcal_100g":"0"})
+            existing_catalog(target,[old])
+            raw=target.read_text(encoding="utf-8")
+            self.assertIn('"kcal":0.0',raw)
+            raw=raw.replace('"kcal":0.0','"kcal":1e-400',1)
+            target.write_text(raw,encoding="utf-8")
+            before=target.read_bytes()
+            result=subprocess.run([sys.executable,str(IMPORT),"--input",str(FIXTURE),
+                                   "--output",str(target)],capture_output=True,text=True)
+            self.assertNotEqual(result.returncode,0,
+                "Historical 1e-400 must not be normalized into verified 0 kcal")
+            self.assertEqual(target.read_bytes(),before)
+
     def test_off_zero_padded_gtin14_alias_cannot_publish_conflicting_nutrition(self):
         """EAN-13 and its leading-zero GTIN-14 are one GS1 identifier.
 

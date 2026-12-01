@@ -130,6 +130,42 @@ assert.deepEqual(bytes(unsafeLiveProfile),unsafeLiveBefore,
   'rejected restore leaves all six live sections byte-for-byte intact');
 assert.equal(unsafeLiveProfile.getItem(backup.TRANSACTION_KEY),null,
   'unsafe live data must be discovered before opening the restore marker');
+// Historical source IDs/measurements above the IEEE-754 integer precision
+// boundary can be valid JSON but round silently during JSON.parse. Export
+// and replacement restore must not certify a rounded provenance record.
+for(const [section,raw] of [
+  ['profile',JSON.stringify(first.profile).replace('"measurements":',
+    '"oldSource":{"receiptId":9007199254740993},"measurements":')],
+  ['foods',JSON.stringify(first.foods).replace('"source":"user"',
+    '"oldSource":{"receiptId":9.007199254740993e15},"source":"user"')],
+  ['plans',JSON.stringify(first.plans).replace('"version":2',
+    '"oldSource":{"receiptId":-9.007199254740993e15},"version":2')],
+  ['bp',JSON.stringify(first.bp).replace('"note":""',
+    '"oldSource":{"receiptId":9007199254740993e0},"note":""')],
+  ['period',JSON.stringify(first.period).replace('"note":""',
+    '"oldSource":{"receiptId":-9007199254740993},"note":""')]
+]){
+  const unsafe=storage(first),prefix=section+' unsafe raw source number';
+  unsafe.setItem(backup.KEYS[section],raw);
+  const originals=bytes(unsafe);
+  assert.throws(()=>backup.capture(unsafe),/precision|invalid|protected|unsafe/i,
+    prefix+' must abort export instead of rounding a source ID');
+  assert.deepEqual(bytes(unsafe),originals,prefix+' export must preserve all raw sections');
+  assert.equal(unsafe.getItem(backup.TRANSACTION_KEY),null);
+  assert.throws(()=>backup.restore(unsafe,saved),/precision|invalid|protected|unsafe/i,
+    prefix+' must block otherwise-valid v3 replacement BEFORE writing marker');
+  assert.deepEqual(bytes(unsafe),originals,prefix+' restore must preserve all raw sections');
+  assert.equal(unsafe.getItem(backup.TRANSACTION_KEY),null);
+}
+for(const token of ['9007199254740992','9.007199254740992e15','9007199254740994e0','1e308','-1e308']){
+  const allowed=storage(first),raw=JSON.stringify(first.profile).replace('"measurements":',
+    '"oldSource":{"receiptId":'+token+'},"measurements":');
+  allowed.setItem(backup.KEYS.profile,raw);
+  assert.doesNotThrow(()=>backup.capture(allowed),
+    'exactly representable or valid large source number '+token+' must survive');
+  assert.equal(allowed.getItem(backup.KEYS.profile),raw,
+    'valid raw source number remains untouched');
+}
 // Capture has a final finiteNestedNumbers bundle check, but restore also
 // overwrites the *existing* six personal sections. A historical unknown
 // 1e400 annotation remains parseable as Infinity and passes the permissive
@@ -721,6 +757,21 @@ for(const damagedSection of ['journal','bp','profile']){
     'malformed rollback marker must not destroy a valid '+damagedSection+' section');
   assert.equal(corruptedMarkerStore.getItem(backup.TRANSACTION_KEY),markerBefore,
     'unsafe recovery must retain the marker for inspection instead of clearing it');
+}
+for(const token of ['9007199254740993','9.007199254740993e15']){
+  const unsafeMarkerStore=storage(second);
+  for(const [key,value] of crashed.map)unsafeMarkerStore.map.set(key,value);
+  const roundedProfile=JSON.stringify(second.profile).replace('"measurements":',
+    '"oldSource":{"receiptId":'+token+'},"measurements":');
+  const marker={...pending,before:{...pending.before,profile:roundedProfile}};
+  const markerRaw=JSON.stringify(marker),original=bytes(unsafeMarkerStore);
+  unsafeMarkerStore.setItem(backup.TRANSACTION_KEY,markerRaw);
+  assert.throws(()=>backup.recoverPending(unsafeMarkerStore),/invalid|protect/i,
+    'unsafe raw numeric rollback '+token+' must not get silently rounded');
+  assert.deepEqual(bytes(unsafeMarkerStore),original,
+    'invalid numeric rollback must preserve every live section');
+  assert.equal(unsafeMarkerStore.getItem(backup.TRANSACTION_KEY),markerRaw,
+    'numeric source evidence stays in the original pending marker');
 }
 // A damaged or future restore marker may explicitly carry an additional
 // personal-data section in before/next while its `keys` array still lists

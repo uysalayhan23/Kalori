@@ -422,6 +422,10 @@ public class MainActivity extends Activity {
             stopLegacyCaptureAfterNavigationError(view,error);
             return;
         }
+        try{
+        // WebView bridge/client attachment may also fail after the initial
+        // settings were accepted. None of these steps may leave an editable
+        // legacy-origin page alive outside the durable capture sequence.
         view.addJavascriptInterface(new Object() {
             @JavascriptInterface public void saveBackup(String json) {
                 if(activityDestroyed)return;
@@ -659,6 +663,14 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(view);
+        }catch(RuntimeException error){
+            // A detached renderer can fail while installing the native
+            // bridge, WebView clients or the Activity content. Close the
+            // partially configured editor without updating any migration
+            // marker or dropping records from the six old storage origins.
+            stopLegacyCaptureAfterNavigationError(view,error);
+            return;
+        }
         try{
             if(!migrationDone){
                 view.loadUrl(captureDone?ASSET_ORIGIN+"index.html":LEGACY_ORIGIN+LEGACY_PAGES[0]);

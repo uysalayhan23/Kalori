@@ -691,6 +691,38 @@ for(const token of ['9007199254740993','-9007199254740993']){
  assert.equal(JSON.stringify(originsWithSource),before,
   'ambiguous high-precision source identifiers remain in all original file-origin snapshots');
 }
+// An exponent or fractional spelling still represents an exact source/receipt
+// identifier in raw JSON. JSON.parse rounds the integer away before the
+// existing plain-integer guard can notice the loss of its source evidence.
+for(const token of ['9007199254740993e0','-9007199254740993E+0',
+ '9.007199254740993e15','-9.007199254740993e+15','9007199254740993.0']){
+ const raw=JSON.stringify({entries:[{...entry,id:'scientific-source',
+  sourceReference:{receipt:{sourceSerial:0}}}],water:{}})
+  .replace('"sourceSerial":0','"sourceSerial":'+token);
+ assert.equal(Math.abs(JSON.parse(raw).entries[0].sourceReference.receipt.sourceSerial),
+  9007199254740992,'the fixture must expose JSON.parse precision loss');
+ const source=storage(raw),sixOrigins={...origins,'index.html':{[journal.KEY]:raw}};
+ const before=JSON.stringify(sixOrigins);
+ assert.throws(()=>journal.read(source),/precision|unsafe|invalid/i,
+  'direct journal must reject a rounded scientific source ID: '+token);
+ assert.equal(source.snapshot(),raw,'unsafe original journal bytes must remain intact');
+ assert.throws(()=>journal.mergeLegacySnapshots(sixOrigins,{strict:true}),
+  /precision|unsafe|invalid|unreadable/i,
+  'strict legacy migration must reject a rounded scientific source ID: '+token);
+ assert.equal(JSON.stringify(sixOrigins),before,
+  'failed legacy migration may not rewrite any of six original sources');
+}
+for(const token of ['9007199254740994e0','9.007199254740992e15','1e308']){
+ const raw=JSON.stringify({entries:[{...entry,id:'exact-scientific',
+  sourceReference:{receipt:{sourceSerial:0}}}],water:{}})
+  .replace('"sourceSerial":0','"sourceSerial":'+token);
+ assert.equal(journal.read(storage(raw)).entries[0].sourceReference.receipt.sourceSerial,
+  Number(token),'a lossless scientific source number stays valid: '+token);
+ assert.equal(JSON.parse(journal.mergeLegacySnapshots({...origins,
+  'index.html':{[journal.KEY]:raw}},{strict:true})[journal.KEY]).entries[0]
+  .sourceReference.receipt.sourceSerial,Number(token),
+  'strict migration preserves source numbers which round trip exactly');
+}
 const preciseBoundaryRaw=JSON.stringify({entries:[{...entry,id:'safe-serial',
  sourceReference:{receipt:{sourceSerial:Number.MAX_SAFE_INTEGER}}}],water:{}});
 assert.equal(journal.read(storage(preciseBoundaryRaw)).entries[0].sourceReference.receipt.sourceSerial,

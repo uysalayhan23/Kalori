@@ -1246,4 +1246,29 @@ function screen(kind,options={}){
   assert.equal(restoring.get('records').children.length,0,'date filter must not reveal transitional health rows');
   assert.equal(restoringFrame.removed,true,'date filter must retire pre-restore browser PDF');
 }
+{
+  // A second tab can leave an unreadable BP/period section before delivering
+  // StorageEvent. An explicit PDF retry must retire the old private Edit
+  // note and a previously printed iframe, even when its fresh read throws.
+  for(const kind of ['bp','period']){
+    const original=kind==='bp'
+      ?{id:'unreadable-private',day:'2026-12-01',time:'11:10',sys:121,dia:81,pulse:null,note:'Eski gizli ölçüm notu'}
+      :{id:'unreadable-private',start:'2026-11-20',end:'2026-11-23',flow:'Orta',note:'Eski gizli dönem notu'};
+    const key=api.KEYS[kind];
+    const s=screen(kind,{browserPrint:true,initialEntries:[[key,JSON.stringify({records:[original]})]]});
+    s.get('records').children[0].children[1].children[0].dispatch('click');
+    s.click('print');const oldFrame=s.frames[0];oldFrame.onload();
+    assert.equal(s.browserPrinted.length,1,'fixture creates prior private browser report');
+    assert.match(s.get('note').value,/Eski gizli/,'fixture leaves private Edit note active');
+    s.storage.setItem(key,'{unreadable');
+    s.click('print'); // delayed StorageEvent, fresh storage read throws
+    assert.equal(s.get('note').value,'',kind+' unreadable PDF source must clear obsolete private note');
+    assert.equal(s.get('cancel').hidden,true,kind+' unreadable PDF source must close stale edit mode');
+    assert.equal(oldFrame.removed,true,kind+' unreadable PDF source must retire old sensitive srcdoc');
+    assert.equal(s.get('records').children.length,0,kind+' unreadable health source must hide cached history');
+    assert.equal(s.document.activeElement,s.get('records'),kind+' privacy refresh returns TalkBack focus to history');
+    assert.equal(s.storage.getItem(key),'{unreadable',kind+' must preserve the raw corrupt source for recovery');
+    assert.match(s.get('status').textContent,/okunamadı|depolama/i);
+  }
+}
 console.log('PASS: simulated health UI saves, stale edits, period overlaps and range filters, deletes and Android PDF bridge.');

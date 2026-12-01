@@ -201,6 +201,10 @@ public final class ActivityBehaviorHarness {
    int opened=0,closed=0;
    int finishes=0;
    @Override public void finish(){finishes++;}
+   boolean throwOnInitialContentView=false;
+   @Override public void setContentView(Object content){
+     if(throwOnInitialContentView)throw new IllegalStateException("renderer detached during initial content view");
+   }
    int printRequests=0;
    boolean failWrite=false,failClose=false;
    boolean failPrefsLookup=false;
@@ -391,6 +395,34 @@ public final class ActivityBehaviorHarness {
        Toast.messages.size()>beforeSetupNotice &&
        Toast.messages.get(Toast.messages.size()-1).contains("yeniden aç"),
        "renderer failure during initial WebView settings must safely close without editing personal origins; state="+state);
+   }
+   // Renderer failures may occur after WebSettings configuration as well:
+   // installing the native bridge/client or attaching the WebView.  These
+   // failures precede the existing guarded loadUrl and must be fail-closed.
+   for(String stage:new String[]{"bridge","client","content"}){
+     for(int state=0;state<3;state++){
+       MigrationPrefs initial=new MigrationPrefs();
+       initial.captureComplete=state>=1;initial.migrationComplete=state==2;
+       initial.pending="{\"index.html\":{\"kalori_journal_v1\":\"private record\"}}";
+       initial.durablePending=initial.pending;
+       CheckActivity failedSetup=new CheckActivity();failedSetup.startupPrefs=initial;
+       WebView.loadedUrls.clear();
+       int beforeSetupNotice=Toast.messages.size();
+       WebView.throwOnInitialBridge="bridge".equals(stage);
+       WebView.throwOnInitialClient="client".equals(stage);
+       failedSetup.throwOnInitialContentView="content".equals(stage);
+       try{failedSetup.onCreate(null);}
+       finally{WebView.throwOnInitialBridge=false;WebView.throwOnInitialClient=false;}
+       check(failedSetup.finishes==1 && WebView.loadedUrls.isEmpty() &&
+         Boolean.FALSE.equals(android.webkit.WebSettings.javascriptEnabled) &&
+         Boolean.FALSE.equals(android.webkit.WebSettings.fileAccessEnabled) &&
+         initial.commits==0 && initial.captureComplete==(state>=1) &&
+         initial.migrationComplete==(state==2) &&
+         initial.pending.equals(initial.durablePending) &&
+         Toast.messages.size()>beforeSetupNotice &&
+         Toast.messages.get(Toast.messages.size()-1).contains("yeniden aç"),
+         "renderer failure during initial "+stage+" must preserve legacy data and safely finish; state="+state);
+     }
    }
    for(int state=0;state<3;state++){
      MigrationPrefs working=new MigrationPrefs();
@@ -1445,7 +1477,7 @@ def main():
                 body=body.replace('public class WebView {',
                     'public class WebView {public static final java.util.List<String> loadedUrls=new java.util.ArrayList<>();'+
                     'public static String lastDataHtml;public static WebView lastConstructed;'+
-                    'public static boolean throwAfterPdfLoad,throwOnInitialLoad,throwOnRecoveryNoticeLoad;public static int destroyedPdfCount;')
+                    'public static boolean throwAfterPdfLoad,throwOnInitialLoad,throwOnRecoveryNoticeLoad,throwOnInitialBridge,throwOnInitialClient;public static int destroyedPdfCount;')
                 body=body.replace('public WebView(Activity a){}',
                     'public WebView(Activity a){lastConstructed=this;}')
                 body=body.replace('public void loadUrl(String u){}',
@@ -1460,11 +1492,11 @@ def main():
                     'public void stopLoading(){}public void destroy(){destroyedPdfCount++;}')
                 body=body.replace('public void addJavascriptInterface(Object obj,String name){}',
                     'public static Object lastJavascriptInterface;public static WebChromeClient lastChromeClient;public static WebViewClient lastWebViewClient;'+
-                    'public void addJavascriptInterface(Object obj,String name){lastJavascriptInterface=obj;}')
+                    'public void addJavascriptInterface(Object obj,String name){if(throwOnInitialBridge)throw new IllegalStateException("bridge renderer detached");lastJavascriptInterface=obj;}')
                 body=body.replace('public void setWebChromeClient(WebChromeClient c){}',
                     'public void setWebChromeClient(WebChromeClient c){lastChromeClient=c;}')
                 body=body.replace('public void setWebViewClient(WebViewClient c){}',
-                    'public void setWebViewClient(WebViewClient c){lastWebViewClient=c;}')
+                    'public void setWebViewClient(WebViewClient c){if(throwOnInitialClient)throw new IllegalStateException("client renderer detached");lastWebViewClient=c;}')
                 body=body.replace('public WebBackForwardList restoreState(Bundle b){return null;}',
                     'public static WebBackForwardList restoredStateReturn;public static String restoredStateUrl;'+
                     'public static String[] restoredHistory;'+

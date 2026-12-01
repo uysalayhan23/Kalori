@@ -101,6 +101,15 @@
     reload();
     retireSupersededEdit();
   }
+  function blockUnreadablePdfSource(){
+    // The storage read may fail before the other tab's StorageEvent arrives.
+    // An old private Edit note and a previously printed iframe are now
+    // untrustworthy even if the latest raw bytes cannot be decoded. Keep
+    // those bytes untouched for recovery, but never render cached details.
+    retireBrowserReports();
+    blocked=true;data={records:[]};reset();render();
+    try{records.tabIndex=-1;records.focus();}catch(error){}
+  }
   function refreshBeforeHistoryNavigation(){
     // Date filters and paging can be tapped before another tab's StorageEvent
     // arrives. Rendering the cached history here would revive a superseded
@@ -335,7 +344,7 @@
         return;
       }
     }catch(error){
-      blocked=true;render();
+      blockUnreadablePdfSource();
       feedback('PDF için kayıtlar okunamadı. Eski rapor hazırlanmadı; depolamayı kontrol et.',true);
       return;
     }
@@ -367,6 +376,7 @@
           return;
         }
       }catch(error){
+        blockUnreadablePdfSource();
         feedback('PDF gönderilmeden önce kayıtlar yeniden doğrulanamadı. Kayıtlar korunuyor; tekrar dene.',true);
         return;
       }

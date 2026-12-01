@@ -345,6 +345,13 @@
     'taze karnabahar':'cauliflower raw',
     'taze lahana':'cabbage raw',
     'taze pancar':'beets raw',
+    // The source calls its oil-cooked okra/beans/corn recipes "fresh" as
+    // well. Exact Turkish fresh-ingredient queries select only authentic
+    // raw USDA records, with unchanged source nutrients and portion grams.
+    'taze bamya':'okra raw',
+    'taze fasulye':'green beans raw',
+    'taze misir':'corn raw',
+    'taze kuskonmaz':'asparagus raw',
     kiraz:'cherries raw',visne:'cherries sour red raw',
     'kuru kiraz':'cherries dried',
     'hindistan cevizi':'coconut fresh',

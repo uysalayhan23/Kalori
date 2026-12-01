@@ -15,6 +15,20 @@
     // 9007199254740993 becomes 9007199254740992. Preserve the old source
     // instead of certifying that changed private provenance as recovered.
     // Quoted text (including escaped quotes) is never a numeric JSON token.
+    // Compare the exact base-ten meaning of the source spelling to the
+    // shortest decimal spelling of JSON.parse's Number. Neither spelling is
+    // expanded (1e308 remains small), and BigInt is not required by old
+    // Android WebViews. Only values actually rounded during parse differ.
+    function decimalValue(token){
+      const parts=/^(-?)(?:0|([1-9]\d*))(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(token);
+      if(!parts)return null;
+      const whole=parts[2]||'0',fraction=parts[3]||'';
+      const significant=(whole+fraction).replace(/^0+/,'');
+      if(!significant)return '0'; // Negative zero is still exactly zero.
+      const trimmed=significant.replace(/0+$/,'');
+      const exponent=Number(parts[4]||0)-fraction.length+significant.length-trimmed.length;
+      return (parts[1]||'')+trimmed+'@'+String(exponent);
+    }
     const number=/-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
     let quoted=false,escaped=false;
     for(let i=0;i<raw.length;i++){
@@ -32,8 +46,8 @@
       if(!match)continue;
       const token=match[0],significand=token.split(/[eE]/,1)[0];
       if(Number(token)===0&&/[1-9]/.test(significand))return true;
-      if(!/[.eE]/.test(token)&&!Number.isSafeInteger(Number(token))&&
-        String(Number(token))!==token)return true;
+      if(Number.isFinite(Number(token))&&
+        decimalValue(token)!==decimalValue(String(Number(token))))return true;
       i=number.lastIndex-1;
     }
     return false;

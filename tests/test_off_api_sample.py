@@ -8,6 +8,45 @@ from fetch_off_turkey_sample import from_api,main
 from import_openfoodfacts import row_to_product
 
 class APISampleTests(unittest.TestCase):
+    def test_api_nonzero_raw_energy_underflow_never_publishes_false_zero(self):
+        """A real 1e-400 OFF measurement cannot become a verified 0 kcal."""
+        for raw_energy in (b"1e-400", b"-1e-400"):
+            with self.subTest(raw_energy=raw_energy),tempfile.TemporaryDirectory() as directory:
+                target=Path(directory)/"packaged-foods.js"
+                original="globalThis.KaloriPackagedFoods=[];\n"
+                target.write_text(original,encoding="utf-8")
+                raw=(b'{"products":[{"code":"8691234567890",'
+                     b'"product_name_tr":"Sentetik su",'
+                     b'"countries_tags":["en:turkey"],'
+                     b'"nutriments":{"energy-kcal_100g":'+raw_energy+b'}}]}')
+                with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",
+                                return_value=io.BytesIO(raw)),\
+                     mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(target)]):
+                    with self.assertRaises(SystemExit) as failure:main()
+                self.assertEqual(failure.exception.code,5)
+                self.assertEqual(target.read_text(encoding="utf-8"),original)
+
+    def test_api_historic_catalog_nonzero_json_underflow_preserves_raw(self):
+        """An additive import must not ratify a raw nonzero kcal as 0."""
+        old=row_to_product({"code":"96385074","product_name_tr":"Sentetik su",
+                            "countries_tags":"en:turkey","energy-kcal_100g":"0"})
+        self.assertEqual(old["kcal"],0)
+        historical=json.dumps([old],ensure_ascii=False,separators=(",",":"))
+        self.assertIn('"kcal":0.0',historical)
+        historical=historical.replace('"kcal":0.0','"kcal":1e-400',1)
+        raw_existing="globalThis.KaloriPackagedFoods="+historical+";\n"
+        fresh={"code":"8691234567890","product_name_tr":"Yeni sentetik kaynak",
+               "countries_tags":["en:turkey"],"nutriments":{"energy-kcal_100g":150}}
+        with tempfile.TemporaryDirectory() as directory:
+            target=Path(directory)/"packaged-foods.js"
+            target.write_text(raw_existing,encoding="utf-8")
+            body=io.BytesIO(json.dumps({"products":[fresh]}).encode("utf-8"))
+            with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",return_value=body),\
+                 mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(target)]):
+                with self.assertRaises(SystemExit) as failure:main()
+            self.assertEqual(failure.exception.code,5)
+            self.assertEqual(target.read_text(encoding="utf-8"),raw_existing)
+
     def test_api_duplicate_raw_json_nutrient_key_fails_closed(self):
         """A raw OFF response cannot hide two conflicting reported energies."""
         raw=(b'{"products":[{"code":"8691234567890",'

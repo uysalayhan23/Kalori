@@ -39,6 +39,41 @@
     }
     return false;
   }
+  function unsafeJsonNumericPrecision(raw){
+    // JSON.parse('9007199254740993') silently rounds an otherwise-valid
+    // historical source identifier to 9007199254740992. Compare the source
+    // decimal token with the shortest decimal spelling of the parsed number.
+    // Normalization uses strings, never BigInt (older Android WebViews).
+    const number=/-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
+    const normalized=token=>{
+      const m=/^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(token);
+      if(!m)return null;
+      let digits=(m[2]+(m[3]||'')).replace(/^0+/,'');
+      if(!digits)return '0';
+      let exponent=Number(m[4]||0)-(m[3]||'').length;
+      while(digits.endsWith('0')){digits=digits.slice(0,-1);exponent++;}
+      return (m[1]||'')+digits+'e'+exponent;
+    };
+    let quoted=false,escaped=false;
+    for(let i=0;i<raw.length;i++){
+      const char=raw[i];
+      if(quoted){
+        if(escaped)escaped=false;
+        else if(char==='\\')escaped=true;
+        else if(char==='"')quoted=false;
+        continue;
+      }
+      if(char==='"'){quoted=true;continue;}
+      if(char!=='-'&&(char<'0'||char>'9'))continue;
+      number.lastIndex=i;
+      const match=number.exec(raw);
+      if(!match)continue;
+      const token=match[0],value=Number(token);
+      if(Number.isFinite(value)&&normalized(token)!==normalized(String(value)))return true;
+      i=number.lastIndex-1;
+    }
+    return false;
+  }
   function duplicateJsonMembers(raw){
     // JSON.parse silently keeps the LAST occurrence of a duplicated member,
     // even when its spelling differs only by a Unicode escape. That would
@@ -192,7 +227,8 @@
   function readPersonal(storage,name,empty,validator){
     const raw=storage.getItem(KEYS[name]);
     if(raw===null)return empty();
-    if(unsafeJsonNumericUnderflow(raw))throw Error('Stored '+name+' contains unsafe numeric underflow; records protected');
+    if(unsafeJsonNumericUnderflow(raw)||unsafeJsonNumericPrecision(raw))
+      throw Error('Stored '+name+' contains unsafe numeric precision or underflow; records protected');
     const value=JSON.parse(raw);
     if(duplicateJsonMembers(raw))throw Error('Stored '+name+' contains duplicate JSON members; records protected');
     // The core personal validators deliberately preserve unknown legacy
@@ -209,8 +245,8 @@
     // 1e-400 source number has already become a fabricated real zero by then.
     // Refuse a "complete" export/restore instead of losing those raw bytes.
     const raw=storage.getItem(KEYS[type]);
-    if(raw!==null&&(unsafeJsonNumericUnderflow(raw)||duplicateJsonMembers(raw)))
-      throw Error('Stored '+type+' contains unsafe numeric underflow or duplicate JSON members; records protected');
+    if(raw!==null&&(unsafeJsonNumericUnderflow(raw)||unsafeJsonNumericPrecision(raw)||duplicateJsonMembers(raw)))
+      throw Error('Stored '+type+' contains unsafe numeric precision/underflow or duplicate JSON members; records protected');
     // Reuse the precise raw bytes inspected above; a second storage read
     // would reopen a cross-tab race between validation and JSON parsing.
     const value=health.read({getItem:key=>key===KEYS[type]?raw:storage.getItem(key)},type);
@@ -311,6 +347,7 @@
     // A damaged marker must not turn a valid live section into broken JSON.
     if(raw===null)return true;
     try{
+      if(unsafeJsonNumericPrecision(raw))return false;
       const value=JSON.parse(raw);
       if(duplicateJsonMembers(raw))return false;
       // Older v1 markers predate calendar/quantity and period-end

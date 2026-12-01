@@ -215,6 +215,23 @@ def unambiguous_json_object(pairs):
         result[key]=value
     return result
 
+def lossless_off_json_float(raw):
+    """Reject raw OFF JSON decimals whose source value would become 0/Inf.
+
+    json.loads() normally turns 1e-400 and -1e-400 into float zero,
+    destroying source measurement evidence *before* row_to_product or
+    valid_existing_product can distinguish real zero from underflow.
+    The parser hook sees the exact raw numeric token before that conversion.
+    """
+    try:
+        source=Decimal(raw)
+        value=float(source)
+    except (InvalidOperation,ValueError,OverflowError) as exc:
+        raise ValueError("unrepresentable OFF JSON numeric source") from exc
+    if not math.isfinite(value) or (value==0 and not source.is_zero()):
+        raise ValueError("lossy OFF JSON numeric source underflow/overflow")
+    return value
+
 def valid_gtin(barcode):
     """Validate the GS1 GTIN-8/12/13/14 structure (not product ownership).
 
@@ -420,7 +437,8 @@ def run():
                     not previous_raw.strip().endswith(";")):
                 raise ValueError("unrecognized existing catalog")
             previous=json.loads(previous_raw[assignment_start+len(prefix):].strip()[:-1],
-                                object_pairs_hook=unambiguous_json_object)
+                                object_pairs_hook=unambiguous_json_object,
+                                parse_float=lossless_off_json_float)
             if not isinstance(previous,list):raise ValueError("catalog must be an array")
             seen=set()
             historical_gtin_spellings={}
