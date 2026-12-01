@@ -166,6 +166,10 @@ public class MainActivity extends Activity {
         catch(RuntimeException disabledError){
             android.util.Log.e("Kalori","Legacy editor could not be disabled",disabledError);
         }
+        try{browser.getSettings().setAllowFileAccess(false);}
+        catch(RuntimeException disabledError){
+            android.util.Log.e("Kalori","Legacy editor file access could not be disabled",disabledError);
+        }
         Toast.makeText(this,"Eski kayıtlar korundu, ancak sayfa açılamadı. Uygulamayı yeniden açın.",Toast.LENGTH_LONG).show();
         finish(); // A fresh Activity resumes from the durable migration flags.
     }
@@ -637,29 +641,36 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(view);
-        if(!migrationDone){
-            view.loadUrl(captureDone?ASSET_ORIGIN+"index.html":LEGACY_ORIGIN+LEGACY_PAGES[0]);
-        } else {
-            // The saved WebView history can predate the durable migration
-            // flag (for example during Activity recreation). Never restore
-            // an obsolete file:// page after HTTPS becomes authoritative.
-            boolean validRestoredHistory=false;
-            try{
-                Bundle previous=savedInstanceState==null?null:savedInstanceState.getBundle(WEBVIEW_STATE);
-                if(previous!=null){
-                    validRestoredHistory=view.restoreState(previous)!=null &&
-                        view.getUrl()!=null && view.getUrl().startsWith(ASSET_ORIGIN) &&
-                        trustedSavedHistory(view);
+        try{
+            if(!migrationDone){
+                view.loadUrl(captureDone?ASSET_ORIGIN+"index.html":LEGACY_ORIGIN+LEGACY_PAGES[0]);
+            }else{
+                // The saved WebView history can predate the durable migration
+                // flag (for example during Activity recreation). Never restore
+                // an obsolete file:// page after HTTPS becomes authoritative.
+                boolean validRestoredHistory=false;
+                try{
+                    Bundle previous=savedInstanceState==null?null:savedInstanceState.getBundle(WEBVIEW_STATE);
+                    if(previous!=null){
+                        validRestoredHistory=view.restoreState(previous)!=null &&
+                            view.getUrl()!=null && view.getUrl().startsWith(ASSET_ORIGIN) &&
+                            trustedSavedHistory(view);
+                    }
+                }catch(RuntimeException error){
+                    // Bundle deserialization and WebView renderer restoration may
+                    // both fail. Navigation state is disposable, not personal
+                    // records: reopen the durable HTTPS journal instead.
+                    android.util.Log.e("Kalori","WebView navigation restore failed",error);
                 }
-            }catch(RuntimeException error){
-                // Bundle deserialization and WebView renderer restoration may
-                // both fail. Navigation state is disposable, not personal
-                // records: reopen the durable HTTPS journal instead.
-                android.util.Log.e("Kalori","WebView navigation restore failed",error);
+                if(!validRestoredHistory){
+                    view.loadUrl(ASSET_ORIGIN+"index.html");
+                }
             }
-            if(!validRestoredHistory){
-                view.loadUrl(ASSET_ORIGIN+"index.html");
-            }
+        }catch(RuntimeException error){
+            // The very first loadUrl() can also throw after the new WebView
+            // has been installed. Never crash or leave the legacy editor
+            // accepting edits that a future HTTPS restore would not capture.
+            stopLegacyCaptureAfterNavigationError(view,error);
         }
     }
     @Override protected void onSaveInstanceState(Bundle outState) {

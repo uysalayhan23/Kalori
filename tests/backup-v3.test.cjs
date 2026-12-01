@@ -98,6 +98,28 @@ for(const [section,raw] of [
   assert.equal(unrounded.getItem(backup.TRANSACTION_KEY),null,
     'unsafe source numbers must not leave a restore marker');
 }
+// Historical BP/period rows may contain unknown nested source annotations.
+// Their core measurements pass health-record validation even if JSON.parse
+// rounded a nonzero 1e-400 number to a genuine zero. Export must not certify
+// that as a lossless six-section JSON backup, and restore must not overwrite
+// the original source bytes with a new health snapshot.
+for(const section of ['bp','period']){
+  const raw=JSON.stringify(first[section]).replace('"note":""',
+    '"oldSource":{"measured":-1e-400},"note":""');
+  const unrounded=storage(first);
+  unrounded.setItem(backup.KEYS[section],raw);
+  const before=bytes(unrounded);
+  assert.throws(()=>backup.capture(unrounded),/underflow|invalid|protected|unsafe/i,
+    'export must preserve nonzero historical '+section+' source annotation');
+  assert.deepEqual(bytes(unrounded),before,
+    'rejected '+section+' export must not mutate original personal data');
+  assert.equal(unrounded.getItem(backup.TRANSACTION_KEY),null);
+  assert.throws(()=>backup.restore(unrounded,saved),/underflow|invalid|protected|unsafe/i,
+    'restore must not erase underflowed historical '+section+' source evidence');
+  assert.deepEqual(bytes(unrounded),before,
+    'rejected '+section+' restore must leave all six personal sections intact');
+  assert.equal(unrounded.getItem(backup.TRANSACTION_KEY),null);
+}
 const unsafeLiveProfile=storage(first);
 unsafeLiveProfile.setItem(backup.KEYS.profile,JSON.stringify(first.profile).replace('"measurements":',
   '"oldMeasurement":{"source":1e-400},"measurements":'));

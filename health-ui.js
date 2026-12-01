@@ -140,7 +140,27 @@
     // The confirmation must identify the same row as the TalkBack action.
     // Two genuine measurements (or imported cycles) can share all dates and
     // displayed values; a generic question cannot distinguish a wrong tap.
-    if(!confirm(actionLabel+' kaydı silinsin mi?'))return;
+    if(!confirm(actionLabel+' kaydı silinsin mi?')){
+      // The native confirmation can stay open while another tab replaces
+      // this private source row. A cancelled delete does not call the stale
+      // storage API, so its delayed StorageEvent would otherwise leave the
+      // superseded Edit note (and printable srcdoc) visible indefinitely.
+      // Preserve focus and unsaved drafts when the row really is unchanged.
+      let superseded=false;
+      try{
+        if(restorePending())superseded=true;
+        else{
+          const fresh=api.read(localStorage,kind);
+          superseded=restorePending()||!sameSourceRow(fresh.records.find(item=>item.id===row.id),row);
+        }
+      }catch(error){superseded=true;}
+      if(superseded){
+        retireBrowserReports();reload();retireSupersededEdit();
+        try{records.tabIndex=-1;records.focus();}catch(error){}
+        if(!blocked)feedback('Bu kayıt başka bir sekmede değiştirildi veya silindi. Güncel listeden yeniden seç.',true);
+      }
+      return;
+    }
     try{
       data=api.removeRow(localStorage,kind,row.id,row);
       retireBrowserReports();

@@ -678,6 +678,28 @@ assert.equal(harmlessMerged.entries[0].sourceReference.literal,'1e-400',
  'a quoted number in a private note must not be mistaken for a JSON number');
 assert.equal(harmlessMerged.entries[0].sourceReference.smallValid,1e-307,
  'small but representable source measurements must stay valid');
+// JSON.parse uses last-value-wins for duplicate object keys. A malformed
+// historical water record or nested private note must not be certified as an
+// intact journal or successfully migrated after silently dropping a value.
+for(const malformed of [
+ '{"entries":[],"water":{"'+day+'":3,"'+day+'":0}}',
+ '{"entries":[],"water":{},"privateNotes":{"detail":"önceki hassas not","detail":"sonraki not"}}',
+ '{"entries":[],"water":{},"waterServings":{},"waterServings":{"'+day+'":[250]}}',
+ '{"entries":[],"water":{},"privateNotes":{"note":"first","no\\u0074e":"second"}}'
+]){
+ const original=storage(malformed);
+ assert.throws(()=>journal.read(original),/duplicate|ambiguous/i,
+  'direct journal reader must preserve evidence of overwritten duplicate fields');
+ assert.equal(original.snapshot(),malformed,'unreadable personal source must remain byte-identical');
+ const sixOrigins={...origins,'index.html':{[journal.KEY]:malformed}};
+ const before=JSON.stringify(sixOrigins);
+ assert.throws(()=>journal.mergeLegacySnapshots(sixOrigins,{strict:true}),/duplicate|ambiguous|unreadable/i,
+  'strict Android transfer must not certify last-key-wins personal records');
+ assert.equal(JSON.stringify(sixOrigins),before,'failed old-origin migration must leave all six raw snapshots intact');
+}
+const distinctNestedNames='{"entries":[],"water":{},"privateNotes":{"detail":"safe","other":{"detail":"another scope"}}}';
+assert.equal(journal.read(storage(distinctNestedNames)).privateNotes.other.detail,'another scope',
+ 'equal property names in different JSON objects are valid, not duplicates');
 for(const nonfinite of [NaN,Infinity,-Infinity]){
  const invalidMetadata={entries:[entry],water:{},privateNutrition:{nested:[{estimate:nonfinite}]}};
  assert.equal(journal.valid(invalidMetadata),false,

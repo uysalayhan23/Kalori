@@ -28,7 +28,7 @@ function screen(kind,options={}){
   }};
   const sourceApi=options.afterReport?{...api,reportHtml(...args){const html=api.reportHtml(...args);options.afterReport(storage);return html;}}:api;
   const context={document,window,localStorage:storage,KaloriHealthRecords:sourceApi,KaloriAndroid:options.browserPrint?undefined:bridge,
-    confirm:message=>{prompts.push(message);return options.confirmResult!==false;},
+    confirm:message=>{prompts.push(message);options.onConfirm?.(storage);return options.confirmResult!==false;},
     Date:options.Date||Date,Math:options.Math||Math,TextEncoder:options.TextEncoder||TextEncoder,
     setTimeout:(fn,ms)=>{timers.push({fn,ms});},globalThis:null};
   context.globalThis=context;
@@ -1028,6 +1028,58 @@ function screen(kind,options={}){
     assert.equal(retained.records.length,2,kind+' a valid Save must preserve the unrelated external record');
     assert.equal(retained.records.find(row=>row.id===original.id).note,'Geçerli kaydedilmemiş özel notum',
       kind+' a valid Save after unrelated changes must retain the local draft');
+  }
+}
+{
+  // Native confirm() can hold the UI interaction while a competing tab
+  // replaces or deletes this exact private row. Cancelling must not leave
+  // its superseded edit note exposed until an asynchronous StorageEvent.
+  for(const kind of ['bp','period']){
+    const original=kind==='bp'?
+      {id:'cancel-race',day:'2026-12-01',time:'10:30',sys:122,dia:82,pulse:null,note:'Eski hassas tansiyon notu'}:
+      {id:'cancel-race',start:'2026-11-21',end:'2026-11-25',flow:'Orta',note:'Eski hassas adet notu'};
+    const key=api.KEYS[kind],raw=JSON.stringify({records:[original]});
+    const s=screen(kind,{initialEntries:[[key,raw]],confirmResult:false,onConfirm:storage=>{
+      api.saveRow(storage,kind,{...original,note:'Yeni sekmenin güncel notu'},original);
+    }});
+    const actions=s.get('records').children[0].children[1].children;
+    actions[0].dispatch('click');
+    assert.equal(s.get('note').value,original.note);
+    actions[1].focus();actions[1].dispatch('click');
+    assert.equal(s.get('note').value,'',kind+' cancelled stale Sil must retire the old private edit note');
+    assert.equal(s.get('cancel').hidden,true,kind+' cancelled stale Sil must exit expired edit mode');
+    assert.equal(s.document.activeElement,s.get('records'),kind+' replaced Sil action must return TalkBack focus to live history');
+    assert.equal(api.read(s.storage,kind).records[0].note,'Yeni sekmenin güncel notu',kind+' cancelling Sil must not alter current storage');
+    assert.match(s.get('records').children[0].children[0].children.at(-1).textContent,/Yeni sekmenin güncel notu/,
+      kind+' cancelled stale Sil must show current source history without waiting for StorageEvent');
+
+    const retained=screen(kind,{initialEntries:[[key,raw]],confirmResult:false,onConfirm:storage=>{
+      const unrelated=kind==='bp'?
+        {id:'other-after-confirm',day:'2026-12-01',time:'11:45',sys:125,dia:85,pulse:null,note:'Ayrı ölçüm'}:
+        {id:'other-after-confirm',start:'2026-11-27',end:'2026-11-29',flow:'Hafif',note:'Ayrı adet kaydı'};
+      api.createRow(storage,kind,unrelated);
+    }});
+    const stableActions=retained.get('records').children[0].children[1].children;
+    stableActions[0].dispatch('click');retained.get('note').value='Geçerli kaydedilmemiş taslağım';
+    stableActions[1].focus();stableActions[1].dispatch('click');
+    assert.equal(retained.get('note').value,'Geçerli kaydedilmemiş taslağım',
+      kind+' unrelated cross-tab insertion during cancelled Sil cannot discard valid draft');
+    assert.equal(retained.document.activeElement,stableActions[1],
+      kind+' cancelled unchanged Sil must not steal TalkBack focus');
+    assert.equal(retained.get('cancel').hidden,false,kind+' original edit remains active');
+    retained.submit();
+    assert.equal(api.read(retained.storage,kind).records.find(item=>item.id===original.id).note,'Geçerli kaydedilmemiş taslağım',
+      kind+' a cancelled delete leaves the still-current draft savable');
+
+    const marker='kalori_restore_pending_v1';
+    const restoring=screen(kind,{initialEntries:[[key,raw]],confirmResult:false,onConfirm:storage=>{
+      storage.setItem(marker,'{"phase":"restoring"}');
+    }});
+    const restoreActions=restoring.get('records').children[0].children[1].children;
+    restoreActions[0].dispatch('click');restoreActions[1].dispatch('click');
+    assert.equal(restoring.get('note').value,'',kind+' cancelled Sil must hide pre-restore private note');
+    assert.equal(restoring.get('records').children.length,0,kind+' restore during confirmation must hide transitional rows');
+    assert.equal(restoring.storage.getItem(key),raw,kind+' UI recovery cleanup must not rewrite raw personal source');
   }
 }
 {

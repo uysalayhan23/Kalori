@@ -51,6 +51,9 @@
     'Apple, raw':'Çiğ elma',
     'Broccoli, raw':'Çiğ brokoli',
     'Banana, raw':'Çiğ muz',
+    'Spinach, raw':'Çiğ ıspanak',
+    'Lettuce, raw':'Çiğ marul',
+    'Watermelon, raw':'Çiğ karpuz',
     'Fish, salmon, NFS':'Somon (hazırlama türü belirtilmemiş)',
     'Grapes, raw':'Çiğ üzüm',
     'Eggplant, raw':'Çiğ patlıcan',
@@ -321,6 +324,11 @@
     'taze brokoli':'broccoli raw',
     'taze havuc':'carrots raw',
     'taze muz':'banana raw',
+    // A fresh raw ingredient is not an oil-cooked dish.  These exact FNDDS
+    // titles retain their own nutrient values and measured source portions.
+    'taze ispanak':'spinach raw',
+    'taze marul':'lettuce raw',
+    'taze karpuz':'watermelon raw',
     kiraz:'cherries raw',visne:'cherries sour red raw',
     'kuru kiraz':'cherries dried',
     'hindistan cevizi':'coconut fresh',

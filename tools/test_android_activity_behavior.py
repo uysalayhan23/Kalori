@@ -359,6 +359,28 @@ public final class ActivityBehaviorHarness {
      check(working.commits==0&&WebView.lastDataHtml==null,
        "valid startup must not rewrite preferences or display an error page");
    }
+   // Renderer teardown can happen after the Activity has configured the
+   // initial editor but before WebView accepts its first loadUrl(). This is
+   // not a corrupt journal: the app must close the unsafe editor, preserve
+   // every migration flag and explain how to reopen it, for all three states.
+   for(int state=0;state<3;state++){
+     MigrationPrefs startupData=new MigrationPrefs();
+     startupData.captureComplete=state>=1;startupData.migrationComplete=state==2;
+     CheckActivity initialLoadFailure=new CheckActivity();
+     initialLoadFailure.startupPrefs=startupData;
+     WebView.throwOnInitialLoad=true;
+     int previousToastCount=Toast.messages.size();
+     try{initialLoadFailure.onCreate(null);}
+     finally{WebView.throwOnInitialLoad=false;}
+     check(initialLoadFailure.finishes==1 &&
+       Boolean.FALSE.equals(android.webkit.WebSettings.javascriptEnabled) &&
+       Boolean.FALSE.equals(android.webkit.WebSettings.fileAccessEnabled) &&
+       startupData.commits==0 &&
+       startupData.migrationComplete==(state==2) && startupData.captureComplete==(state>=1) &&
+       Toast.messages.size()>previousToastCount &&
+       Toast.messages.get(Toast.messages.size()-1).contains("yeniden aç"),
+       "failed initial WebView load must safely close editor, keep old records and show Turkish retry notice state="+state);
+   }
    MigrationPrefs completedWithOldCorruption=new MigrationPrefs();
    completedWithOldCorruption.migrationComplete=true;
    completedWithOldCorruption.failReadCaptureDone=true;
@@ -1377,11 +1399,11 @@ def main():
                 body=body.replace('public class WebView {',
                     'public class WebView {public static final java.util.List<String> loadedUrls=new java.util.ArrayList<>();'+
                     'public static String lastDataHtml;public static WebView lastConstructed;'+
-                    'public static boolean throwAfterPdfLoad;public static int destroyedPdfCount;')
+                    'public static boolean throwAfterPdfLoad,throwOnInitialLoad;public static int destroyedPdfCount;')
                 body=body.replace('public WebView(Activity a){}',
                     'public WebView(Activity a){lastConstructed=this;}')
                 body=body.replace('public void loadUrl(String u){}',
-                    'public void loadUrl(String u){loadedUrls.add(u);}')
+                    'public void loadUrl(String u){if(throwOnInitialLoad)throw new IllegalStateException("initial WebView renderer detached");loadedUrls.add(u);}')
                 body=body.replace('public void loadDataWithBaseURL(String base,String data,String mime,String encoding,String history){}',
                     'public void loadDataWithBaseURL(String base,String data,String mime,String encoding,String history){'+
                     'lastDataHtml=data;if(throwAfterPdfLoad)throw new IllegalStateException("PDF renderer died after accepting private HTML");}')

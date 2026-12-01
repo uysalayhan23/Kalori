@@ -165,6 +165,19 @@
     if(!validator(value))throw Error('Stored '+name+' data is invalid; existing records protected');
     return value;
   }
+  function readHealthForBackup(storage,type){
+    // Health rows may contain historical nested source annotations that are
+    // intentionally preserved outside the strict BP/period core fields.
+    // health.read validates the core values after JSON.parse, but an unknown
+    // 1e-400 source number has already become a fabricated real zero by then.
+    // Refuse a "complete" export/restore instead of losing those raw bytes.
+    const raw=storage.getItem(KEYS[type]);
+    if(raw!==null&&unsafeJsonNumericUnderflow(raw))
+      throw Error('Stored '+type+' contains unsafe numeric underflow; records protected');
+    // Reuse the precise raw bytes inspected above; a second storage read
+    // would reopen a cross-tab race between validation and JSON parsing.
+    return health.read({getItem:key=>key===KEYS[type]?raw:storage.getItem(key)},type);
+  }
   const same=(before,actual,keys)=>keys.every(name=>before[name]===actual[name]);
   // Compact accidental-concurrent-change guards, not cryptographic signatures.
   // Older interrupted restores contain only the original one-way FNV32;
@@ -383,7 +396,7 @@
       return actual;
     }};
     const data={format:FORMAT,version:VERSION,exportedAt:new Date().toISOString(),
-      journal:journal.read(checkedStorage),bp:health.read(checkedStorage,'bp'),period:health.read(checkedStorage,'period'),
+      journal:journal.read(checkedStorage),bp:readHealthForBackup(checkedStorage,'bp'),period:readHealthForBackup(checkedStorage,'period'),
       profile:readPersonal(checkedStorage,'profile',()=>({nickname:'',mode:'all',diet:'mixed',avoid:'',height:'',weight:'',measurements:[]}),validProfile),
       foods:readPersonal(checkedStorage,'foods',()=>[],validFoods),plans:readPersonal(checkedStorage,'plans',()=>({}),validPlans)};
     if(!same(before,snapshot(storage),Object.keys(KEYS)))throw Error('Records changed during backup export');
@@ -412,7 +425,7 @@
     // Inspect all records we will overwrite, even if incoming backup is valid.
     for(const name of keys){
       if(name==='journal')journal.read(storage);
-      else if(name==='bp'||name==='period')health.read(storage,name);
+      else if(name==='bp'||name==='period')readHealthForBackup(storage,name);
       else readPersonal(storage,name,
         name==='profile'?()=>({nickname:'',mode:'all',diet:'mixed',avoid:'',height:'',weight:'',measurements:[]}):name==='foods'?()=>[]:()=>({}),
         name==='profile'?validProfile:name==='foods'?validFoods:validPlans);

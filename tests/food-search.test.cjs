@@ -123,6 +123,36 @@ const familiarSources=[
 ];
 require('../usda-foods.js');
 const official=globalThis.KaloriUSDAFoods.foods;
+// The existing measured raw spinach, lettuce and watermelon are meaningful
+// Turkish food searches.  "Taze ıspanak" must not silently select cooked
+// spinach with added oil (63 kcal/100g) when raw is 27 kcal/100g; a bare
+// fresh-lettuce/watermelon search should not return an empty catalog.
+for(const [query,id,name,kcal,macros,grams,turkish] of [
+  ['taze ıspanak','usda-2709614','Spinach, raw',27,[2.85,2.41,0.62],[10,13,50,0.6,25],'Çiğ ıspanak'],
+  ['taze marul','usda-2709789','Lettuce, raw',20,[0.92,3.69,0.1],[8,539,70,18,35],'Çiğ marul'],
+  ['taze karpuz','usda-2709270','Watermelon, raw',30,[0.61,7.55,0.15],[6000,325,5200,432,78,15,3200,15,218,155,1300],'Çiğ karpuz']
+]){
+  const original=official.find(food=>food.id===id);
+  assert.ok(original&&original.name===name&&original.kcal===kcal,
+    `${query}: authentic USDA FNDDS raw source record, without invented calories`);
+  const snapshot=JSON.stringify(original);
+  const found=api.search(official,query,1)[0];
+  assert.equal(found?.id,id,`${query}: source whole raw produce, not oil-cooked food or missing result`);
+  assert.equal(found.name,name,`${query}: original English food name is immutable`);
+  assert.equal(found.source,'USDA FNDDS 2021-2023');
+  assert.deepEqual([found.protein,found.carbs,found.fat],macros);
+  assert.deepEqual(found.portions.map(portion=>portion.grams),grams,
+    `${query}: actual source portion grams are immutable`);
+  assert.ok(api.displayLabel(found).startsWith(turkish+' ('),
+    `${query}: show Turkish raw qualifier alongside original USDA source name`);
+  assert.equal(api.search(official,`1 adet ${query}`,1)[0]?.id,id,
+    `${query}: a counted query does not invent a serving size`);
+  assert.equal(JSON.stringify(original),snapshot,`${query}: do not mutate raw source food`);
+}
+assert.notEqual(api.search(official,'ıspanak yağlı pişmiş',1)[0]?.id,'usda-2709614',
+  'explicitly oil-cooked spinach must not masquerade as the raw food');
+assert.equal(api.search(official,'Spinach, fresh, cooked with oil',1)[0]?.id,'usda-2709618',
+  'the real 63 kcal/100g oil-cooked spinach must stay searchable by its original source title');
 // The shipped USDA archive contains real, differently prepared cucumber
 // pickles, but none is discoverable from the Turkish word "turşu". A generic
 // request must remain NFS, while a cucumber request offers labelled source

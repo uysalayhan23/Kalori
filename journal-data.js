@@ -33,6 +33,37 @@
     }
     return false;
   }
+  function duplicateJsonMembers(raw){
+    // JSON.parse silently keeps the LAST occurrence of a repeated member
+    // name. A malformed old source could therefore lose a water entry or
+    // nested private note while still passing every parsed-data validator.
+    // Scan valid raw JSON iteratively and compare decoded names per object;
+    // JSON string escapes and names in separate objects remain unambiguous.
+    const scopes=[];
+    for(let i=0;i<raw.length;i++){
+      const char=raw[i];
+      if(char==='"'){
+        const start=i;
+        while(++i<raw.length){
+          if(raw[i]==='\\'){i++;continue;}
+          if(raw[i]==='"')break;
+        }
+        const scope=scopes[scopes.length-1];
+        if(scope?.kind==='object'&&scope.expectKey){
+          const key=JSON.parse(raw.slice(start,i+1));
+          if(scope.keys.has(key))return true;
+          scope.keys.add(key);scope.expectKey=false;
+        }
+      }else if(char==='{')scopes.push({kind:'object',expectKey:true,keys:new Set()});
+      else if(char==='[')scopes.push({kind:'array'});
+      else if(char==='}'||char===']')scopes.pop();
+      else if(char===','){
+        const scope=scopes[scopes.length-1];
+        if(scope?.kind==='object')scope.expectKey=true;
+      }
+    }
+    return false;
+  }
   function finiteNestedNumbers(value){
     // JSON.parse accepts 1e400 as Infinity, but JSON.stringify silently
     // replaces it with null. Unknown legacy meal provenance and private
@@ -83,6 +114,7 @@
     const raw=storage.getItem(KEY);
     if(raw!==null&&unsafeJsonNumericUnderflow(raw))throw Error('Journal unsafe numeric underflow');
     const value=raw===null?{entries:[],water:{}}:JSON.parse(raw);
+    if(raw!==null&&duplicateJsonMembers(raw))throw Error('Journal duplicate JSON member; raw source protected');
     if(!valid(value))throw Error('Journal invalid');
     if(storage.getItem('kalori_restore_pending_v1')!==null)
       throw Error('Combined restore pending; journal snapshot protected');
@@ -224,6 +256,7 @@
         if(typeof source[key]!=='string')throw Error('Legacy value not text');
         if(strict&&unsafeJsonNumericUnderflow(source[key]))throw Error('Unsafe numeric underflow');
         const data=JSON.parse(source[key]);
+        if(strict&&duplicateJsonMembers(source[key]))throw Error('Legacy duplicate JSON member');
         if(strict&&data===null)throw Error('Legacy value null');
         return data;
       }catch(error){if(strict)throw Error('Legacy '+key+' unreadable');return null}
