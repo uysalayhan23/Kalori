@@ -47,6 +47,8 @@
     'Pomegranate, raw':'Çiğ nar',
     'Peach, raw':'Çiğ şeftali',
     'Apricot, raw':'Çiğ kayısı',
+    'Cucumber, raw':'Çiğ salatalık',
+    'Apple, raw':'Çiğ elma',
     'Fish, salmon, NFS':'Somon (hazırlama türü belirtilmemiş)',
     'Grapes, raw':'Çiğ üzüm',
     'Eggplant, raw':'Çiğ patlıcan',
@@ -304,6 +306,13 @@
     'taze nar':'pomegranate raw',
     'taze seftali':'peach raw',
     'taze kayisi':'apricot raw',
+    // "Tomatoes, fresh, cooked" is a distinct USDA recipe (50 kcal, 3.42g
+    // fat), not the raw tomato a Turkish user means by "taze domates".
+    // Map only these exact source-backed whole ingredients; explicit cooked,
+    // pickle and juice queries retain their different records and portions.
+    'taze domates':'tomatoes raw',
+    'taze salatalik':'cucumber raw',
+    'taze elma':'apple raw',
     kiraz:'cherries raw',visne:'cherries sour red raw',
     'kuru kiraz':'cherries dried',
     'hindistan cevizi':'coconut fresh',

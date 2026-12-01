@@ -10,7 +10,7 @@ License: Open Food Facts ODbL; attribution/share-alike obligations apply.
 """
 import argparse,csv,json,re,sys,gzip,unicodedata,os,tempfile,math
 from decimal import Decimal, InvalidOperation
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 FIELDS=("code","product_name_tr","product_name","brands","stores","countries_tags",
@@ -63,7 +63,12 @@ def safe_source_timestamp(value):
     """
     if not safe_source_label(value) or len(value)>30:return False
     if value=='':return True
-    if re.fullmatch(r'[0-9]{1,11}',value):return True
+    # Even a syntactically valid Unix-second or ISO timestamp cannot be an
+    # already-observed source modification decades in the future.  A small
+    # one-day allowance tolerates timezone/clock skew without ratifying fake
+    # community provenance (e.g. 2099-01-01 or Unix 4102444800).
+    latest=datetime.now(timezone.utc)+timedelta(days=1)
+    if re.fullmatch(r'[0-9]{1,11}',value):return int(value)<=latest.timestamp()
     if not re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[T ][0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})?)?',value):return False
     try:
         stamp=datetime.fromisoformat(value.replace('Z','+00:00'))
@@ -74,8 +79,10 @@ def safe_source_timestamp(value):
         # The civil bounds are asymmetric: UTC-12 to UTC+14. A symmetric
         # +/-14 check wrongly ratifies impossible UTC-12:30 or UTC-13 dates.
         # Keep valid ISO dates, UTC and historical timezone-less exports.
-        return offset is None or -timedelta(hours=12)<=offset<=timedelta(hours=14)
-    except ValueError:
+        if offset is not None and not -timedelta(hours=12)<=offset<=timedelta(hours=14):return False
+        utc=stamp.replace(tzinfo=timezone.utc) if offset is None else stamp.astimezone(timezone.utc)
+        return utc<=latest
+    except (ValueError,OverflowError):
         return False
 
 def reported_market_tags(stores):

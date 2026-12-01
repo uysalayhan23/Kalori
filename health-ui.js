@@ -223,7 +223,16 @@
       retireBrowserReports();
       if(restorePending())uncertainRestoreWrite();
       else if(error.code==='PERIOD_OVERLAP')feedback('Seçtiğin günler başka bir adet dönemiyle çakışıyor. Mevcut dönemi düzenleyebilirsin.',true);
-      else if(error.code==='STALE_EDIT')feedback('Bu kayıt başka bir sekmede değiştirildi veya silindi. Önce düzenlemeyi iptal edip güncel kaydı aç.',true);
+      else if(error.code==='STALE_EDIT'){
+        // A rejected Save can be the first observable sign of a cross-tab
+        // replacement. Its StorageEvent may still be queued; leaving the
+        // old Edit form visible exposes the superseded private note.
+        reload();retireSupersededEdit();
+        if(!editing){
+          try{records.tabIndex=-1;records.focus();}catch(focusError){}
+          feedback('Bu kayıt başka bir sekmede değiştirildi veya silindi. Güncel listeden yeniden seç.',true);
+        }else feedback('Kayıtlar başka sekmede değişti. Taslağın korunuyor; güncel listeyi kontrol edip yeniden kaydet.',true);
+      }
       else if(error.code==='DUPLICATE_ID')feedback('Kayıt kimliği zaten kullanılıyor. Önceki kayıtlar korunuyor; tekrar dene.',true);
       else feedback('Kayıt işleminin sonucu doğrulanamadı. Cihaz depolamasını ve mevcut kayıtlarını kontrol et.',true);
     }

@@ -35,6 +35,51 @@ assert.equal(saved.format,'kalori_backup_v3');
 assert.equal(saved.version,3);
 for(const name of Object.keys(first))assert.deepEqual(saved[name],first[name],name+' included in one export');
 assert.equal(backup.validBundle(saved),true);
+// JSON.parse accepts out-of-range exponent notation and produces Infinity.
+// A historical nested annotation is intentionally retained by v3, so blindly
+// accepting that number causes JSON.stringify during restore/export to turn
+// the original 1e400 provenance into null while still claiming success.
+// Reject only the malformed source, not valid large finite annotations.
+for(const [label,malformed] of [
+  ['profile', {...saved,profile:{...first.profile,importDetails:{fromOldApp:{weight:JSON.parse('1e400')}}}}],
+  ['foods', {...saved,foods:first.foods.map((x,i)=>i?x:{...x,legacy:{tag:-Infinity}})}],
+  ['plans', {...saved,plans:{'2026-11-29':{...first.plans['2026-11-29'],
+    oldRecipe:{sourceMacro:JSON.parse('-1e400')}}}}],
+  ['bp', {...saved,bp:{records:[{...first.bp.records[0],annotations:{oldResult:Infinity}}]}}]
+]){
+  assert.equal(backup.validBundle(malformed),false,
+    label+' nested nonfinite source number must not become a restorable v3 bundle');
+  const destination=storage(second),before=bytes(destination);
+  assert.throws(()=>backup.restore(destination,malformed),/invalid|incomplete/i,
+    label+' malformed backup must fail BEFORE creating a restore transaction');
+  assert.deepEqual(bytes(destination),before,label+' rejection must preserve all six personal sections');
+  assert.equal(destination.getItem(backup.TRANSACTION_KEY),null,
+    label+' rejection must not install a recovery marker');
+}
+const malformedHistoricalV2={format:'kalori_backup_v2',version:2,
+  journal:first.journal,
+  bp:{records:[{...first.bp.records[0],oldAnnotation:{value:JSON.parse('1e400')}}]},
+  period:first.period};
+assert.equal(backup.validBundle(malformedHistoricalV2),false,
+  'v2 partial restore must not silently convert an older private note number into null');
+const v2Destination=storage(second),v2Before=bytes(v2Destination);
+assert.throws(()=>backup.restore(v2Destination,malformedHistoricalV2),/invalid|incomplete/i);
+assert.deepEqual(bytes(v2Destination),v2Before,
+  'rejected v2 note must preserve all existing user data');
+assert.equal(v2Destination.getItem(backup.TRANSACTION_KEY),null);
+const historicalProfileRaw=JSON.stringify(first.profile).replace('"measurements":',
+  '"sourceAnnotation":{"oldQuantity":1e400},"measurements":');
+const malformedProfileSource=storage(first);
+malformedProfileSource.setItem(backup.KEYS.profile,historicalProfileRaw);
+assert.throws(()=>backup.capture(malformedProfileSource),/invalid|verification|protected/i,
+  'export must not silently turn a broken old profile annotation into null');
+assert.equal(malformedProfileSource.getItem(backup.KEYS.profile),historicalProfileRaw,
+  'failed export must preserve original invalid personal profile JSON byte-for-byte');
+assert.equal(malformedProfileSource.getItem(backup.TRANSACTION_KEY),null);
+const veryLargeFinite={...saved,profile:{...first.profile,
+  importDetails:{measurements:[1e308,-1e308]}}};
+assert.equal(backup.validBundle(veryLargeFinite),true,
+  'legitimate finite historical metadata and unknown extensible fields remain supported');
 // An explicit export timestamp is part of the file's source information. A
 // malformed date must not be accepted as a trustworthy complete six-section
 // backup, since restore would overwrite every existing personal section.

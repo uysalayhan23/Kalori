@@ -175,3 +175,39 @@ assert.notEqual(foodSearch.search(official,'nar suyu',1)[0]?.id,'usda-2709267',
   'real pomegranate juice must remain separate from whole raw pomegranate');
 assert.notEqual(foodSearch.search(official,'kuru kayısı',1)[0]?.id,'usda-2709221',
   'a dried apricot must not receive raw apricot nutrition or grams');
+
+// Turkish users mean an uncooked ingredient by "taze domates", not the
+// separate FNDDS "Tomatoes, fresh, cooked" recipe (50 kcal/100g and 3.42g
+// fat, versus the real raw tomato's 20 kcal and 0.31g fat). The original
+// FNDDS raw cucumber/apple are also present but the generic `fresh` alias
+// otherwise returns an empty result. Never infer grams or relabel cooked food.
+for(const [query,id,name,kcal,macros,portions,turkish] of [
+  ['taze domates','usda-2709719','Tomatoes, raw',20,[0.82,4.04,0.31],
+    [[20,'1 slice'],[17,'1 cherry'],[125,'1 whole'],[60,'1 plum tomato'],[180,'1 cup'],
+      [90,'Quantity not specified'],[60,'1 Italian tomato'],[8,'1 grape tomato']],'Çiğ domates'],
+  ['taze salatalık','usda-2709784','Cucumber, raw',16,[0.62,2.95,0.18],
+    [[10,'1 piece/slice'],[60,'Quantity not specified'],[10,'1 stick'],[200,'1 regular'],
+      [120,'1 cup'],[65,'1 miniature']],'Çiğ salatalık'],
+  ['taze elma','usda-2709215','Apple, raw',61,[0.17,14.8,0.15],
+    [[165,'1 small'],[34,'1 single serving package'],[200,'Quantity not specified'],
+      [25,'1 slice'],[200,'1 medium'],[295,'1 extra large'],[242,'1 large'],
+      [125,'1 cup']],'Çiğ elma']
+]){
+  const found=foodSearch.search(official,query,1)[0];
+  assert.equal(found?.id,id,`${query} must resolve to the original uncooked source, not a cooked recipe`);
+  assert.equal(found.name,name);
+  assert.equal(found.source,'USDA FNDDS 2021-2023');
+  assert.equal(found.kcal,kcal);
+  assert.deepEqual([found.protein,found.carbs,found.fat],macros);
+  assert.deepEqual(found.portions,portions.map(([grams,label])=>({grams,label})));
+  assert.equal(foodSearch.search(official,`1 adet ${query}`,1)[0]?.id,id,
+    'user-supplied count must not invent a portion gram weight');
+  assert.ok(foodSearch.displayLabel(found).startsWith(`${turkish} (`));
+  assert.ok(foodSearch.displayLabel(found).includes(name));
+}
+assert.equal(foodSearch.search(official,'pişmiş domates',1)[0]?.id,'usda-2709721',
+  'explicitly cooked fresh tomato must remain accessible with its original composition');
+assert.notEqual(foodSearch.search(official,'salatalık turşusu',1)[0]?.id,'usda-2709784',
+  'a pickled cucumber cannot inherit raw cucumber values');
+assert.notEqual(foodSearch.search(official,'elma suyu',1)[0]?.id,'usda-2709215',
+  'a source apple juice must remain separate from the whole raw fruit');

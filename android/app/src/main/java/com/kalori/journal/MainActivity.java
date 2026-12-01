@@ -512,7 +512,25 @@ public class MainActivity extends Activity {
         },"KaloriAndroid");
         view.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> callback, FileChooserParams params) {
-                if(uploadCallback!=null)finishFileChooser(null);
+                // Android returns both ACTION_OPEN_DOCUMENT results under the
+                // same request code. Replacing an unfinished callback would
+                // hand the first document (possibly a private v3 backup) to
+                // a different input that did not select it. Leave the first
+                // picker and its callback intact; cancel only the new request.
+                if(uploadCallback!=null){
+                    if(callback!=null){
+                        try{callback.onReceiveValue(null);}
+                        catch(RuntimeException error){
+                            android.util.Log.e("Kalori","Overlapping file input callback failed",error);
+                        }
+                    }
+                    Toast.makeText(MainActivity.this,"Önce açık dosya seçimini tamamlayın.",Toast.LENGTH_LONG).show();
+                    // We resolved the new callback with null ourselves, so
+                    // WebChromeClient must report handled to avoid a second
+                    // default cancellation by the WebView implementation.
+                    return true;
+                }
+                if(callback==null)return false;
                 uploadCallback=callback;
                 Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -525,7 +543,7 @@ public class MainActivity extends Activity {
                     android.util.Log.e("Kalori","Import document picker could not launch",error);
                     finishFileChooser(null);
                     Toast.makeText(MainActivity.this,"Dosya seçimi açılamadı. Lütfen yeniden deneyin.",Toast.LENGTH_LONG).show();
-                    return false;
+                    return true; // callback already resolved with null
                 }
             }
         });

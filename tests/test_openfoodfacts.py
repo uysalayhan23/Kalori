@@ -85,6 +85,29 @@ class OFFTests(unittest.TestCase):
             with self.subTest(valid_timestamp=stamped):
                 row=self.valid();row["last_modified_datetime"]=stamped
                 self.assertIsNotNone(row_to_product(row))
+    def test_source_modified_date_cannot_claim_a_distant_future_update(self):
+        # The importer previously accepted any 1..11 digit Unix timestamp
+        # and syntactically valid ISO date.  A community row could claim an
+        # update in the year 2099/5138 and have its lastModified published
+        # as real OFF source provenance.  Reject impossible future evidence
+        # for both new imports and otherwise intact historical catalogs.
+        for claimed in ("4102444800", "99999999999", "2099-01-01",
+                        "2099-01-01T00:00:00Z",
+                        "2099-01-01T12:30:00+14:00",
+                        # Conversion to UTC must also reject boundary dates
+                        # that underflow/overflow datetime's year range.
+                        "0001-01-01T00:00:00+14:00",
+                        "9999-12-31T23:59:59-12:00"):
+            with self.subTest(claimed_future=claimed):
+                row=self.valid();row["last_modified_datetime"]=claimed
+                self.assertIsNone(row_to_product(row),
+                                  "future source date is not verified OFF provenance")
+                old=row_to_product(self.valid());old["lastModified"]=claimed
+                self.assertFalse(valid_existing_product(old),
+                                 "historical reimport must not ratify future source dates")
+        row=self.valid();row["last_modified_datetime"]="2024-02-29T12:30:00+14:00"
+        self.assertIsNotNone(row_to_product(row),
+                             "valid historical positive-offset timestamps stay supported")
     def test_unseen_bidi_direction_marks_cannot_be_published_as_source_labels(self):
         # LRM/RLM and the Arabic Letter Mark are invisible direction controls,
         # just like the previously rejected bidi overrides/isolates. A forged

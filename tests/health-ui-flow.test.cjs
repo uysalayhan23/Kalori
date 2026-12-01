@@ -985,4 +985,49 @@ function screen(kind,options={}){
       kind+' cancelling stale editing must never rewrite changed imported evidence');
   }
 }
+{
+  // StorageEvent may be delivered after the user presses Save. The health
+  // storage layer then rejects the replaced row with STALE_EDIT, but the
+  // screen must also retire the superseded private Edit note immediately.
+  for(const kind of ['bp','period']){
+    const original=kind==='bp'?{id:'save-stale',day:'2026-12-01',time:'09:30',sys:122,dia:82,pulse:69,note:'Özel eski tansiyon notu'}:
+      {id:'save-stale',start:'2026-11-20',end:'2026-11-24',flow:'Orta',note:'Özel eski adet notu'};
+    const key=api.KEYS[kind];
+    const s=screen(kind,{initialEntries:[[key,JSON.stringify({records:[original]})]]});
+    s.get('records').children[0].children[1].children[0].dispatch('click');
+    assert.equal(s.get('cancel').hidden,false,kind+' edit is open before competing save');
+    s.get('note').value='Kaydedilmemiş eski özel taslak';
+    api.saveRow(s.storage,kind,{...original,note:'Yeni başka sekme özel notu'},original);
+    const freshRaw=s.storage.getItem(key);
+    s.submit(); // StorageEvent from the other tab has NOT arrived.
+    assert.equal(s.get('note').value,'',kind+' rejected stale Save must remove superseded private Edit note');
+    assert.equal(s.get('cancel').hidden,true,kind+' stale Save must leave the expired edit mode');
+    assert.equal(s.storage.getItem(key),freshRaw,kind+' stale Save must not overwrite the other tab');
+    assert.match(s.get('records').children[0].children[0].children.at(-1).textContent,/Yeni başka sekme özel notu/,
+      kind+' stale Save must show the current source note in refreshed history');
+    assert.equal(s.document.activeElement,s.get('records'),kind+' stale Save must restore keyboard/TalkBack focus');
+
+    const removed=screen(kind,{initialEntries:[[key,JSON.stringify({records:[original]})]]});
+    removed.get('records').children[0].children[1].children[0].dispatch('click');
+    removed.get('note').value='Silinmiş kaydın eski hassas taslağı';
+    api.removeRow(removed.storage,kind,original.id,original);
+    removed.submit(); // Still no cross-tab StorageEvent.
+    assert.equal(removed.get('note').value,'',kind+' deleted-row Save must retire old private note');
+    assert.equal(removed.get('cancel').hidden,true,kind+' deleted-row Save cannot stay in Edit mode');
+    assert.equal(removed.get('print').disabled,true,kind+' deleted-row Save refreshes the empty history');
+    assert.equal(api.read(removed.storage,kind).records.length,0,kind+' deleted source is never resurrected');
+
+    const unrelated=screen(kind,{initialEntries:[[key,JSON.stringify({records:[original]})]]});
+    unrelated.get('records').children[0].children[1].children[0].dispatch('click');
+    unrelated.get('note').value='Geçerli kaydedilmemiş özel notum';
+    const other=kind==='bp'?{id:'unrelated-save',day:'2026-11-30',time:'10:00',sys:130,dia:86,pulse:72,note:'Başka ölçüm'}:
+      {id:'unrelated-save',start:'2026-11-27',end:'2026-11-30',flow:'Hafif',note:'Başka dönem'};
+    api.createRow(unrelated.storage,kind,other);
+    unrelated.submit();
+    const retained=api.read(unrelated.storage,kind);
+    assert.equal(retained.records.length,2,kind+' a valid Save must preserve the unrelated external record');
+    assert.equal(retained.records.find(row=>row.id===original.id).note,'Geçerli kaydedilmemiş özel notum',
+      kind+' a valid Save after unrelated changes must retain the local draft');
+  }
+}
 console.log('PASS: simulated health UI saves, stale edits, period overlaps and range filters, deletes and Android PDF bridge.');

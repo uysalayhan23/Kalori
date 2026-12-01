@@ -7,6 +7,32 @@
     const date=new Date(day+'T12:00:00Z');
     return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===day;
   }
+  function unsafeJsonNumericUnderflow(raw){
+    // JSON.parse silently turns nonzero source measurements such as 1e-400
+    // into 0. Inspect the raw JSON number token before parsing it; otherwise
+    // migration/read can certify a fabricated *real zero* in private history.
+    // Quoted text (including escaped quotes) is never a numeric JSON token.
+    const number=/-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
+    let quoted=false,escaped=false;
+    for(let i=0;i<raw.length;i++){
+      const char=raw[i];
+      if(quoted){
+        if(escaped)escaped=false;
+        else if(char==='\\')escaped=true;
+        else if(char==='"')quoted=false;
+        continue;
+      }
+      if(char==='"'){quoted=true;continue;}
+      if(char!=='-'&&(char<'0'||char>'9'))continue;
+      number.lastIndex=i;
+      const match=number.exec(raw);
+      if(!match)continue;
+      const token=match[0],significand=token.split(/[eE]/,1)[0];
+      if(Number(token)===0&&/[1-9]/.test(significand))return true;
+      i=number.lastIndex-1;
+    }
+    return false;
+  }
   function finiteNestedNumbers(value){
     // JSON.parse accepts 1e400 as Infinity, but JSON.stringify silently
     // replaces it with null. Unknown legacy meal provenance and private
@@ -55,6 +81,7 @@
     if(storage.getItem('kalori_restore_pending_v1')!==null)
       throw Error('Combined restore pending; journal snapshot protected');
     const raw=storage.getItem(KEY);
+    if(raw!==null&&unsafeJsonNumericUnderflow(raw))throw Error('Journal unsafe numeric underflow');
     const value=raw===null?{entries:[],water:{}}:JSON.parse(raw);
     if(!valid(value))throw Error('Journal invalid');
     if(storage.getItem('kalori_restore_pending_v1')!==null)
@@ -195,6 +222,7 @@
       if(!Object.prototype.hasOwnProperty.call(source,key))return null;
       try{
         if(typeof source[key]!=='string')throw Error('Legacy value not text');
+        if(strict&&unsafeJsonNumericUnderflow(source[key]))throw Error('Unsafe numeric underflow');
         const data=JSON.parse(source[key]);
         if(strict&&data===null)throw Error('Legacy value null');
         return data;

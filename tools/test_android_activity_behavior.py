@@ -702,8 +702,8 @@ public final class ActivityBehaviorHarness {
      deniedFileResponses[0]++;
      check(value==null,"denied SAF file chooser must return no URI");
    },new android.webkit.WebChromeClient.FileChooserParams());
-   check(!fileHandled&&deniedFileResponses[0]==1&&get(deniedPicker,"uploadCallback")==null,
-     "SAF SecurityException must cancel file input without crashing or retaining callback");
+   check(fileHandled&&deniedFileResponses[0]==1&&get(deniedPicker,"uploadCallback")==null,
+     "cancelled SAF input must return handled when its callback was explicitly resolved");
    check(Toast.messages.get(Toast.messages.size()-1).contains("Dosya seçimi"),
      "denied SAF import should explain how to retry in Turkish");
    deniedPicker.denyPickerLaunch=false;
@@ -716,6 +716,36 @@ public final class ActivityBehaviorHarness {
    deniedPicker.handle(301,0,null);
    check(retriedFileResponses[0]==1&&get(deniedPicker,"uploadCallback")==null,
      "file import must be retryable after SAF provider permission failure");
+
+   // Two file inputs can request SAF almost simultaneously. A single Android
+   // request code cannot distinguish the first provider's result from the
+   // second if a new picker replaces the pending callback. The first private
+   // JSON must never be delivered to a different input/restore request.
+   CheckActivity overlappingPicker=new CheckActivity();
+   overlappingPicker.startupPrefs=new MigrationPrefs();
+   overlappingPicker.startupPrefs.migrationComplete=true;
+   overlappingPicker.onCreate(null);
+   final int[] firstResults={0},secondResults={0};
+   check(WebView.lastChromeClient.onShowFileChooser(null,value->{
+     firstResults[0]++;check(value!=null&&value.length==1,
+       "original SAF selection must reach the original WebView input");
+   },new android.webkit.WebChromeClient.FileChooserParams()),
+     "first SAF JSON picker should launch normally");
+   check(overlappingPicker.launchedPickers==1 && get(overlappingPicker,"uploadCallback")!=null,
+     "first SAF picker must remain pending until its own selection");
+   check(WebView.lastChromeClient.onShowFileChooser(null,value->{
+     secondResults[0]++;check(value==null,"overlapping input must receive no stale provider URI");
+   },new android.webkit.WebChromeClient.FileChooserParams()) &&
+     overlappingPicker.launchedPickers==1 && firstResults[0]==0 && secondResults[0]==1,
+     "second SAF request must not replace a pending callback or start another indistinguishable picker");
+   check(WebView.lastChromeClient.onShowFileChooser(null,value->{
+     throw new IllegalStateException("second input renderer detached");
+   },new android.webkit.WebChromeClient.FileChooserParams()) &&
+     overlappingPicker.launchedPickers==1 && firstResults[0]==0,
+     "throwing second input callback must never cancel the original pending SAF selection");
+   overlappingPicker.handle(301,-1,document());
+   check(firstResults[0]==1 && secondResults[0]==1 && get(overlappingPicker,"uploadCallback")==null,
+     "first provider result must reach only the original input; a later input remains safely cancelled");
 
    CheckActivity deniedBackup=new CheckActivity();
    deniedBackup.startupPrefs=new MigrationPrefs();

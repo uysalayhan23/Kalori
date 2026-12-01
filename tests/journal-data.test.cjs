@@ -616,6 +616,35 @@ assert.throws(()=>journal.mergeLegacySnapshots(overflowOrigins,{strict:true}),/j
  'strict old-origin capture must fail closed before a 1e400 provenance value becomes null');
 assert.equal(JSON.stringify(overflowOrigins),overflowOriginsBefore,
  'failed capture must preserve the literal 1e400 in its original six file-origin snapshots');
+// In the opposite direction JSON.parse('1e-400') yields ZERO, not a tiny
+// positive source value. The same silently lossy conversion can certify an
+// Android migration while changing a historical private reference to 0.
+for(const underflowToken of ['1e-400','-1e-400']){
+ const underflowRaw=JSON.stringify({entries:[{...entry,id:'underflow-source',
+  sourceReference:{originalAmount:0}}],water:{}})
+  .replace('"originalAmount":0','"originalAmount":'+underflowToken);
+ assert.ok(JSON.parse(underflowRaw).entries[0].sourceReference.originalAmount===0,
+  'the old exponent is silently parsed as zero');
+ const staleDisk=storage(underflowRaw);
+ assert.throws(()=>journal.read(staleDisk),/underflow|unsafe numeric|journal invalid/i,
+  'a direct journal reader must not certify a lossy source number for later overwriting');
+ assert.equal(staleDisk.snapshot(),underflowRaw,
+  'a bad numeric source must remain available for exact recovery');
+ const originalSources={...origins,'index.html':{[journal.KEY]:underflowRaw}};
+ const before=JSON.stringify(originalSources);
+ assert.throws(()=>journal.mergeLegacySnapshots(originalSources,{strict:true}),/underflow|unsafe numeric|journal invalid|unreadable/i,
+  'strict migration must not replace a nonzero historical number with real zero');
+ assert.equal(JSON.stringify(originalSources),before,
+  'unsafe numeric evidence must remain byte-for-byte in the old six-origin snapshot');
+}
+const harmlessExponentText={...origins,'index.html':{[journal.KEY]:JSON.stringify({
+ entries:[{...entry,id:'underflow-text',sourceReference:{literal:'1e-400',
+  escaped:'embedded "1e-400" note',exactZero:0,smallValid:1e-307}}],water:{}})}};
+const harmlessMerged=JSON.parse(journal.mergeLegacySnapshots(harmlessExponentText,{strict:true})[journal.KEY]);
+assert.equal(harmlessMerged.entries[0].sourceReference.literal,'1e-400',
+ 'a quoted number in a private note must not be mistaken for a JSON number');
+assert.equal(harmlessMerged.entries[0].sourceReference.smallValid,1e-307,
+ 'small but representable source measurements must stay valid');
 for(const nonfinite of [NaN,Infinity,-Infinity]){
  const invalidMetadata={entries:[entry],water:{},privateNutrition:{nested:[{estimate:nonfinite}]}};
  assert.equal(journal.valid(invalidMetadata),false,

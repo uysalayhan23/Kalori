@@ -13,6 +13,22 @@
   const V3_FIELDS=new Set(['format','version','exportedAt',...Object.keys(KEYS)]);
   const own=(obj,key)=>Object.prototype.hasOwnProperty.call(obj,key);
   const record=v=>v&&typeof v==='object'&&!Array.isArray(v);
+  function finiteNestedNumbers(value){
+    // JSON.parse('1e400') produces Infinity; JSON.stringify would turn that
+    // source number into null while claiming a complete personal backup.
+    // Preserve unknown historical annotations without allowing silent loss.
+    // Iteration supports deeply nested legacy metadata without stack overflow.
+    const pending=[value],seen=new WeakSet();
+    while(pending.length){
+      const current=pending.pop();
+      if(typeof current==='number'&&!Number.isFinite(current))return false;
+      if(current&&typeof current==='object'&&!seen.has(current)){
+        seen.add(current);
+        for(const child of Object.values(current))pending.push(child);
+      }
+    }
+    return true;
+  }
   const day=v=>{
     if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;
     const parsed=new Date(v+'T12:00:00Z');
@@ -79,7 +95,8 @@
   }
   function validBundle(value){
     if(!record(value)||!journal.valid(value.journal)||!health.validData('bp',value.bp)||
-       !health.validData('period',value.period)||!validExportTimestamp(value.exportedAt))return false;
+       !health.validData('period',value.period)||!validExportTimestamp(value.exportedAt)||
+       !finiteNestedNumbers(value))return false;
     if(value.format===PREVIOUS_FORMAT&&value.version===2){
       // v2 defined only the nutrition/water and two health sections. A file
       // labeled v2 but explicitly carrying profile, personal foods or plans
