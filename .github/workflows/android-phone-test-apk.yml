@@ -43,6 +43,14 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      # The shared GitHub runner can hit Maven Central HTTP 429. Google's
+      # documented Maven Central mirror is used for this CI build only; source
+      # settings and the original Maven Central fallback stay unchanged in git.
+      - name: Prefer the Google-hosted Maven Central mirror in this CI run
+        run: |
+          test "$(grep -o 'mavenCentral()' android/settings.gradle.kts | wc -l)" -eq 2
+          sed -i 's@mavenCentral()@maven("https://maven-central.storage-download.googleapis.com/maven2/"); mavenCentral()@g' android/settings.gradle.kts
+
       - name: Run all pre-APK regression tests
         run: python3 tools/verify_pre_apk.py --release
 
