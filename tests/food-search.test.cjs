@@ -484,6 +484,38 @@ for(const [query,id] of [
   ['yarım demet roka','usda-169387']
 ])assert.equal(api.search(official,query,1)[0]?.id,id,
   `${query}: a serving phrase finds the real source without guessing its gram weight`);
+// Fresh Turkish cabbage, beetroot, cauliflower and green summer squash are
+// the measured USDA raw foods, not pickles or oil-cooked dishes. The source
+// FDC IDs, macros and real gram portions must remain untouched.
+for(const [query,id,name,kcal,macros,grams] of [
+  ['taze kabak','usda-2709808','Summer squash, green, raw',17,[1.21,3.11,0.32],[115,10,58,200]],
+  ['taze karnabahar','usda-2709777','Cauliflower, raw',25,[1.92,4.97,0.28],[110,55,13,13]],
+  ['taze lahana','usda-169975','Cabbage, raw',25,[1.28,5.8,0.1],[89,70,1248,33,908,23,714,15]],
+  ['taze pancar','usda-2709770','Beets, raw',43,[1.61,9.56,0.17],[135,68,80]]
+]){
+  const original=official.find(food=>food.id===id),before=JSON.stringify(original);
+  const source=api.search(official,query,1)[0];
+  assert.equal(source?.id,id,`${query}: fresh should select original raw USDA food, not cooked or pickled`);
+  assert.equal(source.name,name,`${query}: retain original English source name`);
+  assert.deepEqual([source.kcal,source.protein,source.carbs,source.fat],[kcal,...macros],
+    `${query}: retain source energy and macros`);
+  assert.deepEqual(source.portions.map(portion=>portion.grams),grams,
+    `${query}: preserve real source gram portions; never guess a unit weight`);
+  assert.equal(JSON.stringify(original),before,`${query}: never mutate USDA catalogue`);
+}
+for(const [query,id] of [
+  ['1 adet taze kabak','usda-2709808'],['taze yeşil kabak','usda-2709808'],
+  ['1 kase taze karnabahar','usda-2709777'],['2 kase taze lahana','usda-169975'],
+  ['1 porsiyon taze pancar','usda-2709770']
+])assert.equal(api.search(official,query,1)[0]?.id,id,
+  `${query}: a size/serving query must not invent grams or choose a cooked source`);
+for(const [name,id] of [
+  ['Summer squash, yellow or green, fresh, cooked with oil','usda-2709997'],
+  ['Cabbage, japanese style, fresh, pickled','usda-169890'],
+  ['Beets, fresh, cooked, fat added','usda-2709875']
+])assert.equal(api.search(official,name,1)[0]?.id,id,
+  `${name}: the distinct original cooked/pickled food must stay findable`);
+
 // A fresh/raw Turkish ingredient must not resolve to a different measured
 // oil-cooked USDA dish.  These are genuine offline source records, and no
 // serving quantities, nutrients, or gram weights may be inferred from words.

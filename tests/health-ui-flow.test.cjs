@@ -1187,4 +1187,63 @@ function screen(kind,options={}){
       'Yeni başka satır notu',kind+' competing other-row change must not be overwritten');
   }
 }
+{
+  // Another tab can supersede a private BP/period note while its StorageEvent
+  // is still queued. A date-filter/history-pagination action must not
+  // re-render the *cached* note or leave a pending browser-PDF srcdoc alive.
+  for(const kind of ['bp','period']){
+    const key=api.KEYS[kind];
+    const original=kind==='bp'?{id:'filter-stale',day:'2026-12-01',time:'10:15',sys:123,dia:81,pulse:null,note:'Eski özel tansiyon notu'}:
+      {id:'filter-stale',start:'2026-11-18',end:'2026-11-21',flow:'Orta',note:'Eski özel adet notu'};
+    const s=screen(kind,{browserPrint:true,initialEntries:[[key,JSON.stringify({records:[original]})]]});
+    s.get('records').children[0].children[1].children[0].dispatch('click');
+    s.click('print');
+    const oldFrame=s.frames[0];
+    assert.match(oldFrame.srcdoc,/Eski özel/,'baseline browser report includes source note');
+    api.saveRow(s.storage,kind,{...original,note:'Yeni özel kaynak notu'},original);
+    s.click('clearFilter'); // no cross-tab StorageEvent has arrived
+    assert.equal(s.get('note').value,'',kind+' filter action must retire superseded private edit note');
+    assert.equal(s.get('cancel').hidden,true,kind+' filter action must retire stale Edit session');
+    assert.equal(oldFrame.removed,true,kind+' filter action must retire stale browser-PDF srcdoc');
+    assert.match(s.get('records').children[0].children[0].children.at(-1).textContent,/Yeni özel kaynak notu/,
+      kind+' filter action must draw the latest durable note');
+    oldFrame.onload();
+    assert.equal(s.browserPrinted.length,0,kind+' delayed old iframe load must never print superseded health report');
+  }
+  // Unrelated localStorage writes must not steal a still-current draft or
+  // invalidate a valid pending browser report when the user filters history.
+  const original={id:'filter-current',day:'2026-12-01',time:'10:15',sys:125,dia:83,pulse:null,note:'Geçerli özel not'};
+  const s=screen('bp',{browserPrint:true,initialEntries:[[api.KEYS.bp,JSON.stringify({records:[original]})]]});
+  s.get('records').children[0].children[1].children[0].dispatch('click');
+  s.get('note').value='Kaydedilmemiş taslak';
+  s.click('print');const frame=s.frames[0];
+  s.storage.setItem('kalori_profile_v1','{"other":"tab"}');
+  s.change('from');
+  assert.equal(s.get('note').value,'Kaydedilmemiş taslak','unrelated change must preserve current draft');
+  assert.equal(frame.removed,undefined,'unrelated storage must not cancel valid pending browser PDF');
+  for(const kind of ['bp','period']){
+    const rows=Array.from({length:7},(_,i)=>kind==='bp'
+      ?{id:'page-'+i,day:'2026-12-0'+(i+1),time:'10:00',sys:120+i,dia:80,pulse:null,note:'Özel sayfa '+i}
+      :{id:'page-'+i,start:'2026-11-'+String(i+1).padStart(2,'0'),end:'',flow:'Orta',note:'Özel sayfa '+i});
+    const s=screen(kind,{initialEntries:[[api.KEYS[kind],JSON.stringify({records:rows})]]});
+    assert.equal(s.get('nextPage').disabled,false,kind+' fixture has a second page');
+    s.get('records').children[0].children[1].children[0].dispatch('click');
+    const latest=rows[6];
+    api.saveRow(s.storage,kind,{...latest,note:'Yeni sayfa notu'},latest);
+    s.click('nextPage'); // delayed StorageEvent while user pages history
+    assert.equal(s.get('note').value,'',kind+' paging must retire superseded edit note');
+    assert.equal(s.get('cancel').hidden,true,kind+' paging must close stale Edit mode');
+    assert.equal(s.get('pageInfo').textContent,'2 / 2',kind+' paging remains functional after live refresh');
+  }
+  const restoring=screen('period',{browserPrint:true,initialEntries:[[api.KEYS.period,JSON.stringify({records:[
+    {id:'filter-restore',start:'2026-11-20',end:'2026-11-22',flow:'Orta',note:'Eski kurtarma notu'}
+  ]})]]});
+  restoring.get('records').children[0].children[1].children[0].dispatch('click');
+  restoring.click('print');const restoringFrame=restoring.frames[0];
+  restoring.storage.setItem('kalori_restore_pending_v1','{"phase":"restoring"}');
+  restoring.change('to'); // marker event not yet delivered
+  assert.equal(restoring.get('note').value,'','date filter must hide an in-progress restore edit');
+  assert.equal(restoring.get('records').children.length,0,'date filter must not reveal transitional health rows');
+  assert.equal(restoringFrame.removed,true,'date filter must retire pre-restore browser PDF');
+}
 console.log('PASS: simulated health UI saves, stale edits, period overlaps and range filters, deletes and Android PDF bridge.');

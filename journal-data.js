@@ -11,6 +11,9 @@
     // JSON.parse silently turns nonzero source measurements such as 1e-400
     // into 0. Inspect the raw JSON number token before parsing it; otherwise
     // migration/read can certify a fabricated *real zero* in private history.
+    // Large literal integers may also round to an entirely different ID:
+    // 9007199254740993 becomes 9007199254740992. Preserve the old source
+    // instead of certifying that changed private provenance as recovered.
     // Quoted text (including escaped quotes) is never a numeric JSON token.
     const number=/-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
     let quoted=false,escaped=false;
@@ -29,6 +32,8 @@
       if(!match)continue;
       const token=match[0],significand=token.split(/[eE]/,1)[0];
       if(Number(token)===0&&/[1-9]/.test(significand))return true;
+      if(!/[.eE]/.test(token)&&!Number.isSafeInteger(Number(token))&&
+        String(Number(token))!==token)return true;
       i=number.lastIndex-1;
     }
     return false;
@@ -112,7 +117,7 @@
     if(storage.getItem('kalori_restore_pending_v1')!==null)
       throw Error('Combined restore pending; journal snapshot protected');
     const raw=storage.getItem(KEY);
-    if(raw!==null&&unsafeJsonNumericUnderflow(raw))throw Error('Journal unsafe numeric underflow');
+    if(raw!==null&&unsafeJsonNumericUnderflow(raw))throw Error('Journal unsafe numeric precision or underflow');
     const value=raw===null?{entries:[],water:{}}:JSON.parse(raw);
     if(raw!==null&&duplicateJsonMembers(raw))throw Error('Journal duplicate JSON member; raw source protected');
     if(!valid(value))throw Error('Journal invalid');
@@ -254,7 +259,7 @@
       if(!Object.prototype.hasOwnProperty.call(source,key))return null;
       try{
         if(typeof source[key]!=='string')throw Error('Legacy value not text');
-        if(strict&&unsafeJsonNumericUnderflow(source[key]))throw Error('Unsafe numeric underflow');
+        if(strict&&unsafeJsonNumericUnderflow(source[key]))throw Error('Unsafe numeric precision or underflow');
         const data=JSON.parse(source[key]);
         if(strict&&duplicateJsonMembers(source[key]))throw Error('Legacy duplicate JSON member');
         // Profile, personal-food and saved-menu validators allow unknown

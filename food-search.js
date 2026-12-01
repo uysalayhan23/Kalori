@@ -78,6 +78,7 @@
     Radish:'Turp (hazırlama türü belirtilmemiş)',
     'Green peas, raw':'Çiğ bezelye',
     'Cabbage, raw':'Çiğ lahana (türü belirtilmemiş)',
+    'Summer squash, green, raw':'Çiğ yeşil yaz kabağı',
     Raisins:'Kuru üzüm',
     'Apricot, dried':'Kuru kayısı',
     'Prune, dried':'Kuru erik',
@@ -336,6 +337,14 @@
     'taze bezelye':'green peas raw',
     'taze roka':'arugula raw',
     'taze maydanoz':'parsley raw',
+    // The existing genuine raw vegetables must not be replaced by a 51 kcal
+    // oil-cooked squash, pickled cabbage or fat-added cooked beetroot just
+    // because those USDA titles happen to contain the word "fresh".
+    'taze kabak':'summer squash green raw',
+    'taze yesil kabak':'summer squash green raw',
+    'taze karnabahar':'cauliflower raw',
+    'taze lahana':'cabbage raw',
+    'taze pancar':'beets raw',
     kiraz:'cherries raw',visne:'cherries sour red raw',
     'kuru kiraz':'cherries dried',
     'hindistan cevizi':'coconut fresh',

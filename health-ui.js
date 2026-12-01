@@ -101,6 +101,17 @@
     reload();
     retireSupersededEdit();
   }
+  function refreshBeforeHistoryNavigation(){
+    // Date filters and paging can be tapped before another tab's StorageEvent
+    // arrives. Rendering the cached history here would revive a superseded
+    // private note, even after the other tab has removed its source row.
+    const previous=data.records,wasBlocked=blocked,wasEditing=!!editing;
+    reload(); // checks restore marker before/after reading durable health rows
+    if(wasBlocked||blocked||!sameSourceRow(previous,data.records))retireBrowserReports();
+    retireSupersededEdit();
+    if(wasEditing&&!editing&&!blocked)
+      feedback('Bu kayıt başka bir sekmede değiştirildi veya silindi. Güncel listeden yeniden seç.',true);
+  }
   function button(label,kindName,onClick,accessibleLabel){
     const el=document.createElement('button');
     el.type='button';el.textContent=label;el.className=kindName;
@@ -275,11 +286,11 @@
     }
   });
   $('cancel').addEventListener('click',()=>{reset();feedback('Düzenleme iptal edildi.');});
-  $('from').addEventListener('change',()=>{page=0;render();});
-  $('to').addEventListener('change',()=>{page=0;render();});
-  $('clearFilter').addEventListener('click',()=>{$('from').value='';$('to').value='';page=0;render();});
-  $('prevPage').addEventListener('click',()=>{if(page>0){page--;render();}});
-  $('nextPage').addEventListener('click',()=>{page++;render();});
+  $('from').addEventListener('change',()=>{refreshBeforeHistoryNavigation();page=0;render();});
+  $('to').addEventListener('change',()=>{refreshBeforeHistoryNavigation();page=0;render();});
+  $('clearFilter').addEventListener('click',()=>{refreshBeforeHistoryNavigation();$('from').value='';$('to').value='';page=0;render();});
+  $('prevPage').addEventListener('click',()=>{refreshBeforeHistoryNavigation();if(page>0){page--;render();}});
+  $('nextPage').addEventListener('click',()=>{refreshBeforeHistoryNavigation();page++;render();});
   $('print').addEventListener('click',()=>{
     // A browser can delay the restore marker's removal StorageEvent too.
     // An explicit retry may safely re-read the now-completed history.

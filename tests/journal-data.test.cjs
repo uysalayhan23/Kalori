@@ -670,12 +670,43 @@ for(const underflowToken of ['1e-400','-1e-400']){
  assert.equal(JSON.stringify(originalSources),before,
   'unsafe numeric evidence must remain byte-for-byte in the old six-origin snapshot');
 }
+// Raw JSON integers beyond IEEE-754 safe precision can be rounded to a
+// different *integer* by JSON.parse. Historical source/receipt identifiers
+// are not allowed to change from 9007199254740993 to 9007199254740992 just
+// because strict Android migration serializes a parsed nested annotation.
+for(const token of ['9007199254740993','-9007199254740993']){
+ const raw=JSON.stringify({entries:[{...entry,id:'source-serial',
+  sourceReference:{receipt:{sourceSerial:0}}}],water:{}})
+  .replace('"sourceSerial":0','"sourceSerial":'+token);
+ assert.notEqual(String(JSON.parse(raw).entries[0].sourceReference.receipt.sourceSerial),token,
+  'a high-precision historical integer really is silently rounded by JSON.parse');
+ const source=storage(raw),originsWithSource={...origins,'index.html':{[journal.KEY]:raw}};
+ const before=JSON.stringify(originsWithSource);
+ assert.throws(()=>journal.read(source),/precision|unsafe|integer|invalid/i,
+  'direct journal history must not present rounded historical source IDs as original evidence');
+ assert.equal(source.snapshot(),raw,'unreadable high-precision journal remains byte-identical');
+ assert.throws(()=>journal.mergeLegacySnapshots(originsWithSource,{strict:true}),
+  /precision|unsafe|integer|unreadable|invalid/i,
+  'strict old-origin migration must not certify rounded nested source identifiers');
+ assert.equal(JSON.stringify(originsWithSource),before,
+  'ambiguous high-precision source identifiers remain in all original file-origin snapshots');
+}
+const preciseBoundaryRaw=JSON.stringify({entries:[{...entry,id:'safe-serial',
+ sourceReference:{receipt:{sourceSerial:Number.MAX_SAFE_INTEGER}}}],water:{}});
+assert.equal(journal.read(storage(preciseBoundaryRaw)).entries[0].sourceReference.receipt.sourceSerial,
+ Number.MAX_SAFE_INTEGER,'safe historical integer source IDs remain usable');
+assert.deepEqual(JSON.parse(journal.mergeLegacySnapshots({...origins,
+ 'index.html':{[journal.KEY]:preciseBoundaryRaw}},{strict:true})[journal.KEY]),
+ JSON.parse(preciseBoundaryRaw),'exact safe integer source IDs still migrate');
 const harmlessExponentText={...origins,'index.html':{[journal.KEY]:JSON.stringify({
  entries:[{...entry,id:'underflow-text',sourceReference:{literal:'1e-400',
-  escaped:'embedded "1e-400" note',exactZero:0,smallValid:1e-307}}],water:{}})}};
+  escaped:'embedded "1e-400" note',largeIdentifierText:'Receipt "9007199254740993"',
+  exactZero:0,smallValid:1e-307}}],water:{}})}};
 const harmlessMerged=JSON.parse(journal.mergeLegacySnapshots(harmlessExponentText,{strict:true})[journal.KEY]);
 assert.equal(harmlessMerged.entries[0].sourceReference.literal,'1e-400',
  'a quoted number in a private note must not be mistaken for a JSON number');
+assert.equal(harmlessMerged.entries[0].sourceReference.largeIdentifierText,'Receipt "9007199254740993"',
+ 'even an escaped quote and large digit sequence in an actual note stay as unmodified text');
 assert.equal(harmlessMerged.entries[0].sourceReference.smallValid,1e-307,
  'small but representable source measurements must stay valid');
 // JSON.parse uses last-value-wins for duplicate object keys. A malformed
@@ -756,6 +787,28 @@ for(const [key,page,validSection] of [
  const safeMerged=journal.mergeLegacySnapshots(safe,{strict:true});
  assert.deepEqual(JSON.parse(safeMerged[key]),JSON.parse(finiteRaw),
   'legitimate finite 1e308 annotations survive strict migration exactly in '+key);
+}
+// Profile, personal foods and menu plans also carry historical unknown
+// annotations. Reject a rounded literal source identifier in ANY section;
+// picking a preferred page cannot justify destroying the original number.
+for(const [key,page,section] of [
+ [profileKey,'profile.html',profileGood],
+ ['kalori_food_library_v1','foods.html',[{id:'precision-food',name:'Ev yemeği',kcal:137}]],
+ [plansKey,'meal-builder.html',plansGood]
+]){
+ const annotated=JSON.parse(JSON.stringify(section));
+ if(Array.isArray(annotated))annotated[0].sourceAnnotation={sourceSerial:0};
+ else if(key===profileKey)annotated.sourceAnnotation={sourceSerial:0};
+ else annotated['2026-11-30'].sourceAnnotation={sourceSerial:0};
+ const raw=JSON.stringify(annotated).replace('"sourceSerial":0','"sourceSerial":9007199254740993');
+ const sixOrigins={...origins,[page]:{[key]:raw}},before=JSON.stringify(sixOrigins);
+ assert.notEqual(JSON.stringify(JSON.parse(raw)),raw,
+  'native JSON conversion silently alters this private section source integer');
+ assert.throws(()=>journal.mergeLegacySnapshots(sixOrigins,{strict:true}),
+  /precision|unsafe|integer|unreadable/i,
+  'strict Android transfer must preserve source precision in '+key);
+ assert.equal(JSON.stringify(sixOrigins),before,
+  'all six old raw sources remain intact after rejecting a rounded identifier');
 }
 // A legacy tab does not yet participate in the opt-in Web Locks protocol.
 // When it saves a meal or 500 ml while a locked transaction is transforming

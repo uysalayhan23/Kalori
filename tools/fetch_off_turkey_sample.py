@@ -5,7 +5,8 @@ Requires internet, uses one search request (OFF rate limits apply).
 """
 import argparse,json,sys,urllib.parse,urllib.request,os,tempfile
 from pathlib import Path
-from import_openfoodfacts import row_to_product,valid_existing_product,valid_gtin,canonical_gtin_key
+from import_openfoodfacts import (row_to_product,valid_existing_product,valid_gtin,
+                                  canonical_gtin_key,HISTORIC_JS_PRELUDE,unambiguous_json_object)
 
 API="https://world.openfoodfacts.org/api/v2/search"
 FIELDS="code,product_name_tr,product_name,brands,stores,countries_tags,nutriments,quantity,last_modified_t"
@@ -57,7 +58,14 @@ def main():
             if len(raw)>3_000_000:raise ValueError("API payload unexpectedly large")
     except Exception as exc:
         p.exit(2,f"OFF API unavailable: {exc}\n")
-    response=json.loads(raw)
+    # Python's default JSON parser keeps only the last of duplicate source
+    # members. A second raw OFF energy, barcode or country claim must not
+    # silently disappear before its GTIN and nutrition evidence is audited.
+    try:
+        response=json.loads(raw,object_pairs_hook=unambiguous_json_object)
+    except (ValueError,UnicodeError,TypeError) as exc:
+        p.exit(5,f"Ambiguous or malformed OFF API JSON; catalog unchanged: {exc}\n")
+    if not isinstance(response,dict):p.error("Unexpected OFF response")
     items=response.get("products")
     if not isinstance(items,list):p.error("Unexpected OFF response")
     products={}
@@ -113,10 +121,17 @@ def main():
         except (OSError,UnicodeError) as exc:
             p.exit(5,f"Existing catalog unreadable; refusing to overwrite: {exc}\n")
         prefix="globalThis.KaloriPackagedFoods="
-        if prefix not in existing_raw or not existing_raw.strip().endswith(";"):
+        assignment_start=existing_raw.find(prefix)
+        if (assignment_start<0 or
+                HISTORIC_JS_PRELUDE.fullmatch(existing_raw[:assignment_start]) is None or
+                not existing_raw.strip().endswith(";")):
             p.exit(5,"Existing catalog is unrecognized; refusing to overwrite.\\n")
         try:
-            previous=json.loads(existing_raw.split(prefix,1)[1].strip()[:-1])
+            # Reuse the TSV importer’s exact raw-catalog provenance rules;
+            # duplicate decoded keys and executable prelude cannot be
+            # laundered into a fresh, apparently authoritative OFF catalog.
+            previous=json.loads(existing_raw[assignment_start+len(prefix):].strip()[:-1],
+                                object_pairs_hook=unambiguous_json_object)
             if not isinstance(previous,list):raise ValueError("catalog must be an array")
             historical_barcodes=set()
             historical_gtin_spellings={}

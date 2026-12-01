@@ -8,6 +8,58 @@ from fetch_off_turkey_sample import from_api,main
 from import_openfoodfacts import row_to_product
 
 class APISampleTests(unittest.TestCase):
+    def test_api_duplicate_raw_json_nutrient_key_fails_closed(self):
+        """A raw OFF response cannot hide two conflicting reported energies."""
+        raw=(b'{"products":[{"code":"8691234567890",'
+             b'"product_name_tr":"Kaynak bildirimi",'
+             b'"countries_tags":["en:turkey"],'
+             b'"nutriments":{"energy-kcal_100g":145,"energy-kcal_100g":345}}]}')
+        with tempfile.TemporaryDirectory() as directory:
+            target=Path(directory)/"packaged-foods.js"
+            original="globalThis.KaloriPackagedFoods=[];\n"
+            target.write_text(original,encoding="utf-8")
+            with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",return_value=io.BytesIO(raw)),\
+                 mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(target)]):
+                with self.assertRaises(SystemExit) as failure:main()
+            self.assertEqual(failure.exception.code,5)
+            self.assertEqual(target.read_text(encoding="utf-8"),original)
+
+    def test_api_historical_duplicate_raw_json_member_cannot_republish_lost_kcal(self):
+        """The previous raw source must not silently choose last-value-wins."""
+        original_product=row_to_product({"code":"96385074","product_name_tr":"Eski kaynak",
+                                         "countries_tags":"en:turkey","energy-kcal_100g":"145"})
+        source=json.dumps([original_product],ensure_ascii=False,separators=(",",":"))
+        self.assertIn('"kcal":145',source)
+        source=source.replace('"kcal":145','"kcal":75,"kcal":145')
+        old="globalThis.KaloriPackagedFoods="+source+";\n"
+        new={"code":"8691234567890","product_name_tr":"Yeni kaynak",
+             "countries_tags":["en:turkey"],"nutriments":{"energy-kcal_100g":150}}
+        with tempfile.TemporaryDirectory() as directory:
+            target=Path(directory)/"packaged-foods.js"
+            target.write_text(old,encoding="utf-8")
+            with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",
+                            return_value=io.BytesIO(json.dumps({"products":[new]}).encode("utf-8"))),\
+                 mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(target)]):
+                with self.assertRaises(SystemExit) as failure:main()
+            self.assertEqual(failure.exception.code,5)
+            self.assertEqual(target.read_text(encoding="utf-8"),old)
+
+    def test_api_historical_executable_prelude_cannot_be_sanitized_by_merge(self):
+        """Executable source data before the OFF assignment is not attribution."""
+        old=("globalThis.inStockAtAnpaGross=true;\n"
+             "globalThis.KaloriPackagedFoods=[];\n")
+        fresh={"code":"8691234567890","product_name_tr":"Yeni kaynak",
+               "countries_tags":["en:turkey"],"nutriments":{"energy-kcal_100g":150}}
+        with tempfile.TemporaryDirectory() as directory:
+            target=Path(directory)/"packaged-foods.js"
+            target.write_text(old,encoding="utf-8")
+            with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",
+                            return_value=io.BytesIO(json.dumps({"products":[fresh]}).encode("utf-8"))),\
+                 mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(target)]):
+                with self.assertRaises(SystemExit) as failure:main()
+            self.assertEqual(failure.exception.code,5)
+            self.assertEqual(target.read_text(encoding="utf-8"),old)
+
     def test_api_zero_padded_gtin_alias_conflicting_source_fails_closed(self):
         """GS1 EAN-13 and zero-padded GTIN-14 denote the same trade item."""
         first={"code":"8691234567890","product_name_tr":"Sentetik kaynak",

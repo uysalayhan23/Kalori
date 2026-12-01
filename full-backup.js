@@ -195,6 +195,10 @@
     if(unsafeJsonNumericUnderflow(raw))throw Error('Stored '+name+' contains unsafe numeric underflow; records protected');
     const value=JSON.parse(raw);
     if(duplicateJsonMembers(raw))throw Error('Stored '+name+' contains duplicate JSON members; records protected');
+    // The core personal validators deliberately preserve unknown legacy
+    // annotations. A nested 1e400 parses as Infinity and would be silently
+    // discarded when restore overwrites this otherwise valid live section.
+    if(!finiteNestedNumbers(value))throw Error('Stored '+name+' contains nonfinite source numbers; records protected');
     if(!validator(value))throw Error('Stored '+name+' data is invalid; existing records protected');
     return value;
   }
@@ -209,7 +213,9 @@
       throw Error('Stored '+type+' contains unsafe numeric underflow or duplicate JSON members; records protected');
     // Reuse the precise raw bytes inspected above; a second storage read
     // would reopen a cross-tab race between validation and JSON parsing.
-    return health.read({getItem:key=>key===KEYS[type]?raw:storage.getItem(key)},type);
+    const value=health.read({getItem:key=>key===KEYS[type]?raw:storage.getItem(key)},type);
+    if(!finiteNestedNumbers(value))throw Error('Stored '+type+' contains nonfinite source numbers; records protected');
+    return value;
   }
   const same=(before,actual,keys)=>keys.every(name=>before[name]===actual[name]);
   // Compact accidental-concurrent-change guards, not cryptographic signatures.

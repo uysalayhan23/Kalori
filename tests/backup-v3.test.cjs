@@ -130,6 +130,45 @@ assert.deepEqual(bytes(unsafeLiveProfile),unsafeLiveBefore,
   'rejected restore leaves all six live sections byte-for-byte intact');
 assert.equal(unsafeLiveProfile.getItem(backup.TRANSACTION_KEY),null,
   'unsafe live data must be discovered before opening the restore marker');
+// Capture has a final finiteNestedNumbers bundle check, but restore also
+// overwrites the *existing* six personal sections. A historical unknown
+// 1e400 annotation remains parseable as Infinity and passes the permissive
+// profile/food/plan/health core validators; accepting it silently destroys
+// the raw source evidence even though an export would fail closed.
+for(const [section,raw] of [
+  ['profile',JSON.stringify(first.profile).replace('"measurements":',
+    '"oldSource":{"quantity":1e400},"measurements":')],
+  ['foods',JSON.stringify(first.foods).replace('"source":"user"',
+    '"oldSource":{"macro":-1e400},"source":"user"')],
+  ['plans',JSON.stringify(first.plans).replace('"version":2',
+    '"oldSource":{"portion":1e400},"version":2')],
+  ['bp',JSON.stringify(first.bp).replace('"note":""',
+    '"oldSource":{"reading":1e400},"note":""')],
+  ['period',JSON.stringify(first.period).replace('"note":""',
+    '"oldSource":{"reading":-1e400},"note":""')]
+]){
+  const target=storage(first);
+  target.setItem(backup.KEYS[section],raw);
+  const before=bytes(target);
+  assert.throws(()=>backup.restore(target,saved),/nonfinite|invalid|protected|unsafe/i,
+    'restore must reject existing historical '+section+' nonfinite annotation');
+  assert.deepEqual(bytes(target),before,
+    'rejected '+section+' restore must preserve all six live sections exactly');
+  assert.equal(target.getItem(backup.TRANSACTION_KEY),null,
+    'rejected '+section+' restore must not install recovery marker');
+}
+for(const [section,raw] of [
+  ['profile',JSON.stringify(first.profile).replace('"measurements":',
+    '"oldSource":{"quantity":1e308},"measurements":')],
+  ['bp',JSON.stringify(first.bp).replace('"note":""',
+    '"oldSource":{"reading":-1e308},"note":""')]
+]){
+  const target=storage(first);
+  target.setItem(backup.KEYS[section],raw);
+  assert.equal(backup.restore(target,saved).kind,'combined',
+    'legitimate finite '+section+' source annotation must not block requested restore');
+  assert.equal(target.getItem(backup.TRANSACTION_KEY),null);
+}
 // JSON.parse keeps the final value for duplicate member names, even when
 // the second spelling uses a Unicode escape. A historical BP/period note,
 // personal-food name or plan revision would be silently replaced in a

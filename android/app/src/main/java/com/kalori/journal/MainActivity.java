@@ -405,15 +405,23 @@ public class MainActivity extends Activity {
         // the HTTPS diary is authoritative (or the capture is complete).
         legacyNavigationAllowed=!migrationDone&&!captureDone;
         view = new WebView(this);
-        view.getSettings().setJavaScriptEnabled(true);
-        view.getSettings().setUserAgentString(WebSettings.getDefaultUserAgent(this)+" Kalori/0.3.0 (+https://github.com/uysalayhan23/Kalori)");
-        view.getSettings().setDomStorageEnabled(true);
-        view.getSettings().setAllowFileAccess(!migrationDone && !captureDone);
-        view.getSettings().setAllowContentAccess(true);
-        view.getSettings().setAllowFileAccessFromFileURLs(false);
-        view.getSettings().setAllowUniversalAccessFromFileURLs(false);
-        view.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        view.getSettings().setJavaScriptCanOpenWindowsAutomatically(false);
+        try{
+            view.getSettings().setJavaScriptEnabled(true);
+            view.getSettings().setUserAgentString(WebSettings.getDefaultUserAgent(this)+" Kalori/0.3.0 (+https://github.com/uysalayhan23/Kalori)");
+            view.getSettings().setDomStorageEnabled(true);
+            view.getSettings().setAllowFileAccess(!migrationDone && !captureDone);
+            view.getSettings().setAllowContentAccess(true);
+            view.getSettings().setAllowFileAccessFromFileURLs(false);
+            view.getSettings().setAllowUniversalAccessFromFileURLs(false);
+            view.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+            view.getSettings().setJavaScriptCanOpenWindowsAutomatically(false);
+        }catch(RuntimeException error){
+            // Renderer failure during setup precedes the guarded loadUrl().
+            // Never leave a partially configured legacy editor available for
+            // edits that cannot be certified by the durable HTTPS migration.
+            stopLegacyCaptureAfterNavigationError(view,error);
+            return;
+        }
         view.addJavascriptInterface(new Object() {
             @JavascriptInterface public void saveBackup(String json) {
                 if(activityDestroyed)return;

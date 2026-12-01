@@ -370,6 +370,28 @@ public final class ActivityBehaviorHarness {
      Toast.messages.size()>noticesBeforeRendererFailure &&
      Toast.messages.get(Toast.messages.size()-1).contains("yeniden aç"),
      "renderer failure in static migration recovery notice must close safely and preserve private records");
+   // A WebView renderer can die while Android is still configuring its
+   // initial DOM storage setting, before loadUrl's existing guarded block.
+   // Never crash or open an editable legacy origin after this setup failure;
+   // all three durable migration states must remain untouched and retryable.
+   for(int state=0;state<3;state++){
+     MigrationPrefs initial=new MigrationPrefs();
+     initial.captureComplete=state>=1;initial.migrationComplete=state==2;
+     CheckActivity failedSetup=new CheckActivity();failedSetup.startupPrefs=initial;
+     WebView.loadedUrls.clear();
+     int beforeSetupNotice=Toast.messages.size();
+     android.webkit.WebSettings.throwOnInitialDomStorage=true;
+     try{failedSetup.onCreate(null);}
+     finally{android.webkit.WebSettings.throwOnInitialDomStorage=false;}
+     check(failedSetup.finishes==1 && WebView.loadedUrls.isEmpty() &&
+       Boolean.FALSE.equals(android.webkit.WebSettings.javascriptEnabled) &&
+       Boolean.FALSE.equals(android.webkit.WebSettings.fileAccessEnabled) &&
+       initial.commits==0 && initial.captureComplete==(state>=1) &&
+       initial.migrationComplete==(state==2) &&
+       Toast.messages.size()>beforeSetupNotice &&
+       Toast.messages.get(Toast.messages.size()-1).contains("yeniden aç"),
+       "renderer failure during initial WebView settings must safely close without editing personal origins; state="+state);
+   }
    for(int state=0;state<3;state++){
      MigrationPrefs working=new MigrationPrefs();
      working.captureComplete=state>=1;working.migrationComplete=state==2;
@@ -1482,9 +1504,13 @@ def main():
                     'return null;}')
             if name=="android/webkit/WebSettings.java":
                 body=body.replace('public class WebSettings {',
-                    'public class WebSettings {public static Boolean javascriptEnabled,fileAccessEnabled,contentAccessEnabled,networkBlocked;')
+                    'public class WebSettings {public static Boolean javascriptEnabled,fileAccessEnabled,contentAccessEnabled,networkBlocked;'+
+                    'public static boolean throwOnInitialDomStorage;')
                 body=body.replace('public void setJavaScriptEnabled(boolean b){}',
                     'public void setJavaScriptEnabled(boolean b){javascriptEnabled=b;}')
+                body=body.replace('public void setDomStorageEnabled(boolean b){}',
+                    'public void setDomStorageEnabled(boolean b){if(throwOnInitialDomStorage)'+
+                    'throw new IllegalStateException("renderer detached during initial DOM storage setup");}')
                 body=body.replace('public void setAllowFileAccess(boolean b){}',
                     'public void setAllowFileAccess(boolean b){fileAccessEnabled=b;}')
                 body=body.replace('public void setAllowContentAccess(boolean b){}',
