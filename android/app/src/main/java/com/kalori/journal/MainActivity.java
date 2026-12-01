@@ -456,6 +456,7 @@ public class MainActivity extends Activity {
                 final String jobName="Kalori-Tansiyon".equals(name)?"Kalori-Tansiyon":"Kalori-Adet-Takvimi";
                 runOnUiThread(()->{
                     if(activityDestroyed)return;
+                    WebView printable=null;
                     try{
                         // A previous health-report renderer may have detached
                         // after its print dialog closed. Its destroy() can
@@ -469,7 +470,7 @@ public class MainActivity extends Activity {
                                 android.util.Log.e("Kalori","Previous PDF renderer destroy failed",error);
                             }
                         }
-                        WebView printable=new WebView(MainActivity.this);
+                        printable=new WebView(MainActivity.this);
                         printable.getSettings().setJavaScriptEnabled(false);
                         printable.getSettings().setBlockNetworkLoads(true);
                         // A printable HTML body must never load a private
@@ -504,6 +505,21 @@ public class MainActivity extends Activity {
                         printView=printable;
                         printable.loadDataWithBaseURL(PRINT_REPORT_URL,html,"text/html","UTF-8",null);
                     }catch(Exception error){
+                        // A renderer may accept private HTML/navigation and
+                        // THEN throw. Retire it before a delayed onPageFinished
+                        // can unexpectedly print a report we just said failed.
+                        // Also destroy partially configured private renderers.
+                        if(printView==printable)printView=null;
+                        if(printable!=null){
+                            try{printable.stopLoading();}
+                            catch(RuntimeException stopError){
+                                android.util.Log.e("Kalori","Failed PDF renderer stop unavailable",stopError);
+                            }
+                            try{printable.destroy();}
+                            catch(RuntimeException destroyError){
+                                android.util.Log.e("Kalori","Failed PDF renderer destroy unavailable",destroyError);
+                            }
+                        }
                         android.util.Log.e("Kalori","Print report failed",error);
                         Toast.makeText(MainActivity.this,"PDF raporu hazırlanamadı.",Toast.LENGTH_LONG).show();
                     }

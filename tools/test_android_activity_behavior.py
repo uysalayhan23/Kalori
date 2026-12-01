@@ -851,6 +851,33 @@ public final class ActivityBehaviorHarness {
    check(active.printRequests==3,
      "recovered PDF renderer must launch exactly one new print dialog");
 
+   // A damaged WebView renderer can schedule the private HTML navigation
+   // and THEN throw from loadDataWithBaseURL. The bridge has already told
+   // the person PDF preparation failed. A late onPageFinished must not open
+   // a surprise system print dialog exposing the superseded private report.
+   CheckActivity failedPdfLoad=new CheckActivity();
+   failedPdfLoad.startupPrefs=new MigrationPrefs();
+   failedPdfLoad.startupPrefs.migrationComplete=true;
+   failedPdfLoad.onCreate(null);
+   Object failedPdfBridge=WebView.lastJavascriptInterface;
+   Method failedPdfPrint=failedPdfBridge.getClass().getDeclaredMethod("printReport",String.class,String.class);
+   failedPdfPrint.setAccessible(true);
+   int destroyedBefore=WebView.destroyedPdfCount;
+   WebView.throwAfterPdfLoad=true;
+   failedPdfPrint.invoke(failedPdfBridge,"<p>Eski hassas tansiyon notu</p>","Kalori-Tansiyon");
+   WebView.throwAfterPdfLoad=false;
+   WebView failedRenderer=WebView.lastConstructed;
+   check(get(failedPdfLoad,"printView")==null && WebView.destroyedPdfCount==destroyedBefore+1,
+     "failed PDF HTML load must retire and destroy renderer holding private report bytes");
+   WebView.lastWebViewClient.onPageFinished(failedRenderer,"https://appassets.androidplatform.net/assets/print/");
+   check(failedPdfLoad.printRequests==0,
+     "delayed page-finished from failed private report must never open a surprise print dialog");
+   failedPdfPrint.invoke(failedPdfBridge,"<p>Yeni doğrulanmış tansiyon raporu</p>","Kalori-Tansiyon");
+   WebView validRenderer=WebView.lastConstructed;
+   WebView.lastWebViewClient.onPageFinished(validRenderer,"https://appassets.androidplatform.net/assets/print/");
+   check(failedPdfLoad.printRequests==1,
+     "subsequent deliberate PDF request must still print exactly once after a failed load");
+
    final int[] responses={0};
    ValueCallback<Uri[]> callback=value->{responses[0]++;check(value==null,"cancel should return null");};
    set(a,"uploadCallback",callback);
@@ -1348,11 +1375,18 @@ def main():
                 # Track what the real Activity chooses to load at startup,
                 # without substituting a fake implementation of onCreate().
                 body=body.replace('public class WebView {',
-                    'public class WebView {public static final java.util.List<String> loadedUrls=new java.util.ArrayList<>();public static String lastDataHtml;')
+                    'public class WebView {public static final java.util.List<String> loadedUrls=new java.util.ArrayList<>();'+
+                    'public static String lastDataHtml;public static WebView lastConstructed;'+
+                    'public static boolean throwAfterPdfLoad;public static int destroyedPdfCount;')
+                body=body.replace('public WebView(Activity a){}',
+                    'public WebView(Activity a){lastConstructed=this;}')
                 body=body.replace('public void loadUrl(String u){}',
                     'public void loadUrl(String u){loadedUrls.add(u);}')
                 body=body.replace('public void loadDataWithBaseURL(String base,String data,String mime,String encoding,String history){}',
-                    'public void loadDataWithBaseURL(String base,String data,String mime,String encoding,String history){lastDataHtml=data;}')
+                    'public void loadDataWithBaseURL(String base,String data,String mime,String encoding,String history){'+
+                    'lastDataHtml=data;if(throwAfterPdfLoad)throw new IllegalStateException("PDF renderer died after accepting private HTML");}')
+                body=body.replace('public void stopLoading(){}public void destroy(){}',
+                    'public void stopLoading(){}public void destroy(){destroyedPdfCount++;}')
                 body=body.replace('public void addJavascriptInterface(Object obj,String name){}',
                     'public static Object lastJavascriptInterface;public static WebChromeClient lastChromeClient;public static WebViewClient lastWebViewClient;'+
                     'public void addJavascriptInterface(Object obj,String name){lastJavascriptInterface=obj;}')

@@ -538,6 +538,39 @@ const matchedGlasses=JSON.parse(journal.mergeLegacySnapshots(matchingGlassCopies
 assert.equal(matchedGlasses.water[day],3,'identical unknown-volume glass copies deduplicate');
 assert.equal(matchedGlasses.waterServings?.[day],undefined,
  'unknown legacy glass volume must never become an inferred ml serving');
+// The legacy Geri al button leaves an explicit zero-valued day in the old
+// journal. Another file-origin may never have recorded that day at all.
+// Both snapshots attest ZERO glasses: rejecting this as a deletion conflict
+// blocks a safe Android HTTPS upgrade despite no water event to resurrect.
+// Keep the real zero, and retain the positive-versus-missing conflict below.
+const zeroGlassDayOrigin={...origins,
+ 'index.html':{[journal.KEY]:JSON.stringify({entries:[],water:{[day]:0}})},
+ 'history.html':{[journal.KEY]:JSON.stringify({entries:[],water:{}})}};
+const zeroGlassBefore=JSON.stringify(zeroGlassDayOrigin);
+const zeroGlassMerged=JSON.parse(journal.mergeLegacySnapshots(zeroGlassDayOrigin,{strict:true})[journal.KEY]);
+assert.equal(zeroGlassMerged.water[day],0,
+ 'an explicitly undone last glass and an absent day both mean zero glasses');
+assert.equal(JSON.stringify(zeroGlassDayOrigin),zeroGlassBefore,
+ 'successful zero-glass migration must preserve every original file-origin byte');
+const zeroWithOtherDay={...origins,
+ 'index.html':{[journal.KEY]:JSON.stringify({entries:[],water:{[day]:0,'2026-10-13':2}})},
+ 'history.html':{[journal.KEY]:JSON.stringify({entries:[],water:{'2026-10-13':2}})}};
+const zeroWithOtherMerged=JSON.parse(journal.mergeLegacySnapshots(zeroWithOtherDay,{strict:true})[journal.KEY]);
+assert.equal(zeroWithOtherMerged.water['2026-10-13'],2,
+ 'unrelated real old glasses remain unchanged across an explicit zero day');
+assert.equal(zeroWithOtherMerged.water[day],0,
+ 'a historical zero key is not invented milliliters');
+for(const counts of [[0,3],[3,0]]){
+ const conflictedZeroDay={...origins,
+  'index.html':{[journal.KEY]:JSON.stringify({entries:[],water:{[day]:counts[0]}})},
+  'history.html':{[journal.KEY]:JSON.stringify({entries:[],water:{[day]:counts[1]}})}};
+ const original=JSON.stringify(conflictedZeroDay);
+ assert.throws(()=>journal.mergeLegacySnapshots(conflictedZeroDay,{strict:true}),
+  /water.*conflict|conflict.*water/i,
+  'a genuinely deleted positive glass must not be revived even when another origin records zero');
+ assert.equal(JSON.stringify(conflictedZeroDay),original,
+  'ambiguous zero versus positive water sources must keep all six originals unchanged');
+}
 const emptiedGlassDay={...origins,
  'index.html':{[journal.KEY]:oldGlasses(3)},
  'history.html':{[journal.KEY]:JSON.stringify({entries:[],water:{}})}};

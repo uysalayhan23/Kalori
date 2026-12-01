@@ -211,3 +211,38 @@ assert.notEqual(foodSearch.search(official,'salatalık turşusu',1)[0]?.id,'usda
   'a pickled cucumber cannot inherit raw cucumber values');
 assert.notEqual(foodSearch.search(official,'elma suyu',1)[0]?.id,'usda-2709215',
   'a source apple juice must remain separate from the whole raw fruit');
+
+// "Taze" describes an uncooked ingredient in common Turkish grocery/meal
+// searches. The current generic fresh alias instead ranks oil-cooked
+// broccoli (67 kcal/3.37g fat) and carrots (76 kcal/3.38g fat) above their
+// original *raw* FNDDS records. A fresh banana even returns nothing.
+// These are existing source measurements, never inferred portions or kcal.
+for(const [query,id,name,kcal,macros,sourcePortions,turkish] of [
+  ['taze brokoli','usda-2709643','Broccoli, raw',39,[2.57,6.27,0.34],
+    [[45,'Quantity not specified'],[10,'1 floweret'],[10,'1 piece'],[90,'1 cup']],'Çiğ brokoli'],
+  ['taze havuç','usda-2709660','Carrots, raw',44,[0.87,9.68,0.24],
+    [[80,'1 single serving bag'],[60,'1 regular carrot'],[60,'Quantity not specified'],
+      [120,'1 cup'],[5,'1 piece/slice'],[10,'1 baby carrot'],[10,'1 strip/stick']],'Çiğ havuç'],
+  ['taze muz','usda-2709224','Banana, raw',97,[0.74,22.7,0.28],
+    [[225,'1 cup, mashed'],[126,'1 banana'],[150,'1 cup'],[6,'1 slice'],
+      [126,'Quantity not specified'],[15,'1 linear inch']],'Çiğ muz']
+]){
+  const found=foodSearch.search(official,query,1)[0];
+  assert.equal(found?.id,id,`${query} must find the measured raw source, not a cooked-in-oil dish`);
+  assert.equal(found.name,name);
+  assert.equal(found.source,'USDA FNDDS 2021-2023');
+  assert.equal(found.kcal,kcal);
+  assert.deepEqual([found.protein,found.carbs,found.fat],macros);
+  assert.deepEqual(found.portions,sourcePortions.map(([grams,label])=>({grams,label})));
+  assert.equal(foodSearch.search(official,`1 adet ${query}`,1)[0]?.id,id,
+    'a serving count must not imply or invent a source gram measurement');
+  assert.ok(foodSearch.displayLabel(found).startsWith(`${turkish} (`));
+  assert.ok(foodSearch.displayLabel(found).includes(name),
+    'show the exact original USDA source name alongside a verified Turkish label');
+}
+assert.equal(foodSearch.search(official,'Broccoli, fresh, cooked with oil',1)[0]?.id,'usda-2709650',
+  'explicit original cooked broccoli remains available as a distinct measured recipe');
+assert.equal(foodSearch.search(official,'Carrots, fresh, cooked with oil',1)[0]?.id,'usda-2709667',
+  'explicit original oil-cooked carrots remain available');
+assert.equal(foodSearch.search(official,'Banana chips',1)[0]?.id,'usda-2709200',
+  'source banana chips retain their distinct energy and preparation');

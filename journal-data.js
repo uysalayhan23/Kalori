@@ -293,7 +293,14 @@
         // An explicitly empty map beside a populated map can mean the user
         // undid the final glass; blindly unioning revives that deletion.
         // Truly disjoint day histories remain safe independent additions.
-        const current=new Set(Object.keys(data.water));
+        // The old Geri al button leaves {day:0} after undoing the final
+        // glass. An older origin that never stored that day has the same
+        // actual zero-glass history: there is no positive event to revive.
+        // Compare only positive day counts for deletion ambiguity, while
+        // preserving the original zero-valued key in the merged snapshot.
+        // A positive count versus absent/zero still fails closed below.
+        const current=new Set(Object.entries(data.water)
+          .filter(([,count])=>count>0).map(([day])=>day));
         for(const earlier of explicitGlassRevisions){
           const currentInsideEarlier=[...current].every(day=>earlier.has(day));
           const earlierInsideCurrent=[...earlier].every(day=>current.has(day));

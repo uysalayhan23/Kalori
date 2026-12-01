@@ -13,6 +13,32 @@
   const V3_FIELDS=new Set(['format','version','exportedAt',...Object.keys(KEYS)]);
   const own=(obj,key)=>Object.prototype.hasOwnProperty.call(obj,key);
   const record=v=>v&&typeof v==='object'&&!Array.isArray(v);
+  function unsafeJsonNumericUnderflow(raw){
+    // JSON.parse silently turns a nonzero 1e-400 source number into 0.
+    // Check raw private profile/foods/plans JSON before parsing it: unknown
+    // historical annotations must not be exported as invented real zeroes.
+    // Quoted strings and escaped quotes are never numeric JSON tokens.
+    const number=/-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
+    let quoted=false,escaped=false;
+    for(let i=0;i<raw.length;i++){
+      const char=raw[i];
+      if(quoted){
+        if(escaped)escaped=false;
+        else if(char==='\\')escaped=true;
+        else if(char==='"')quoted=false;
+        continue;
+      }
+      if(char==='"'){quoted=true;continue;}
+      if(char!=='-'&&(char<'0'||char>'9'))continue;
+      number.lastIndex=i;
+      const match=number.exec(raw);
+      if(!match)continue;
+      const token=match[0],significand=token.split(/[eE]/,1)[0];
+      if(Number(token)===0&&/[1-9]/.test(significand))return true;
+      i=number.lastIndex-1;
+    }
+    return false;
+  }
   function finiteNestedNumbers(value){
     // JSON.parse('1e400') produces Infinity; JSON.stringify would turn that
     // source number into null while claiming a complete personal backup.
@@ -134,6 +160,7 @@
   function readPersonal(storage,name,empty,validator){
     const raw=storage.getItem(KEYS[name]);
     if(raw===null)return empty();
+    if(unsafeJsonNumericUnderflow(raw))throw Error('Stored '+name+' contains unsafe numeric underflow; records protected');
     const value=JSON.parse(raw);
     if(!validator(value))throw Error('Stored '+name+' data is invalid; existing records protected');
     return value;

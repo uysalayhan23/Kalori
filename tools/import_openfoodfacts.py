@@ -118,6 +118,14 @@ def safe_number(raw, max_value):
     # JSON booleans are not observed nutrition measurements, even though
     # Python silently coerces True/False to 1.0/0.0 via float().
     if isinstance(raw,bool):return None
+    # float() also accepts underscores ("0_5" -> 5) and non-ASCII decimal
+    # digits. Neither is an unambiguous OFF source measurement. Require the
+    # source's textual number to be an ASCII decimal before interpreting it;
+    # retain normal signs, precision and scientific notation.
+    if isinstance(raw,str) and not re.fullmatch(
+            r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',
+            raw.strip()):
+        return None
     try:
         value=float(raw)
         if value!=value or not 0<=value<=max_value:return None

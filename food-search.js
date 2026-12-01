@@ -49,6 +49,8 @@
     'Apricot, raw':'Çiğ kayısı',
     'Cucumber, raw':'Çiğ salatalık',
     'Apple, raw':'Çiğ elma',
+    'Broccoli, raw':'Çiğ brokoli',
+    'Banana, raw':'Çiğ muz',
     'Fish, salmon, NFS':'Somon (hazırlama türü belirtilmemiş)',
     'Grapes, raw':'Çiğ üzüm',
     'Eggplant, raw':'Çiğ patlıcan',
@@ -313,6 +315,12 @@
     'taze domates':'tomatoes raw',
     'taze salatalik':'cucumber raw',
     'taze elma':'apple raw',
+    // Fresh whole broccoli, carrots and banana are already measured USDA
+    // FNDDS raw foods. Without exact phrases, "fresh" ranks oil-cooked
+    // vegetables (or finds no banana) even though their nutrients differ.
+    'taze brokoli':'broccoli raw',
+    'taze havuc':'carrots raw',
+    'taze muz':'banana raw',
     kiraz:'cherries raw',visne:'cherries sour red raw',
     'kuru kiraz':'cherries dried',
     'hindistan cevizi':'coconut fresh',

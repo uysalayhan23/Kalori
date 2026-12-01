@@ -76,6 +76,47 @@ assert.throws(()=>backup.capture(malformedProfileSource),/invalid|verification|p
 assert.equal(malformedProfileSource.getItem(backup.KEYS.profile),historicalProfileRaw,
   'failed export must preserve original invalid personal profile JSON byte-for-byte');
 assert.equal(malformedProfileSource.getItem(backup.TRANSACTION_KEY),null);
+// JSON.parse('1e-400') is a *finite* zero. The v3 finite-number validator
+// cannot recover the original nonzero exponent after the source has been
+// parsed. A backup of an old private profile/food/menu annotation would
+// otherwise silently change its source quantity into a genuine numeric 0.
+for(const [section,raw] of [
+  ['profile',JSON.stringify(first.profile).replace('"measurements":',
+    '"sourceAnnotation":{"historicalMass":1e-400},"measurements":')],
+  ['foods',JSON.stringify(first.foods).replace('"source":"user"',
+    '"oldMacro":{"amount":-1e-400},"source":"user"')],
+  ['plans',JSON.stringify(first.plans).replace('"version":2',
+    '"oldRecipe":{"uncertainAmount":1.000e-400},"version":2')]
+]){
+  const unrounded=storage(first);
+  unrounded.setItem(backup.KEYS[section],raw);
+  const before=bytes(unrounded);
+  assert.throws(()=>backup.capture(unrounded),/invalid|underflow|protected|unsafe/i,
+    'v3 export must not silently certify an underflowed nonzero '+section+' annotation as 0');
+  assert.deepEqual(bytes(unrounded),before,
+    'rejected '+section+' export must preserve all six original private data bytes');
+  assert.equal(unrounded.getItem(backup.TRANSACTION_KEY),null,
+    'unsafe source numbers must not leave a restore marker');
+}
+const unsafeLiveProfile=storage(first);
+unsafeLiveProfile.setItem(backup.KEYS.profile,JSON.stringify(first.profile).replace('"measurements":',
+  '"oldMeasurement":{"source":1e-400},"measurements":'));
+const unsafeLiveBefore=bytes(unsafeLiveProfile);
+assert.throws(()=>backup.restore(unsafeLiveProfile,saved),/underflow|invalid|protected/i,
+  'valid new v3 restore must never overwrite an underflowed live profile annotation');
+assert.deepEqual(bytes(unsafeLiveProfile),unsafeLiveBefore,
+  'rejected restore leaves all six live sections byte-for-byte intact');
+assert.equal(unsafeLiveProfile.getItem(backup.TRANSACTION_KEY),null,
+  'unsafe live data must be discovered before opening the restore marker');
+// Quoted values, actual source zero and representable small values must not
+// acquire a false underflow rejection. Only raw JSON numeric tokens matter.
+const safeNumbers=storage(first);
+safeNumbers.setItem(backup.KEYS.profile,JSON.stringify({
+  ...first.profile,sourceAnnotation:{literal:'1e-400',quoted:'eski "1e-400"',zero:0,tiny:1e-308}
+}).replace('"zero":0','"zero":0,"negativeZero":-0'));
+assert.equal(backup.capture(safeNumbers).profile.sourceAnnotation.literal,'1e-400');
+assert.equal(backup.capture(safeNumbers).profile.sourceAnnotation.quoted,'eski "1e-400"');
+assert.equal(backup.capture(safeNumbers).profile.sourceAnnotation.tiny,1e-308);
 const veryLargeFinite={...saved,profile:{...first.profile,
   importDetails:{measurements:[1e308,-1e308]}}};
 assert.equal(backup.validBundle(veryLargeFinite),true,

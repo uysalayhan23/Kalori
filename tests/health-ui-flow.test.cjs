@@ -1030,4 +1030,62 @@ function screen(kind,options={}){
       kind+' a valid Save after unrelated changes must retain the local draft');
   }
 }
+{
+  // A delayed StorageEvent also races an old Sil button while an Edit form is
+  // open. The storage layer rejects the old row with STALE_EDIT, but simply
+  // reloading the list leaves its superseded private note on the screen.
+  // Both the edit draft and keyboard/TalkBack focus must be retired before
+  // the user can mistake it for the latest BP/period record.
+  for(const kind of ['bp','period']){
+    const original=kind==='bp'?
+      {id:'delete-race',day:'2026-12-01',time:'09:30',sys:124,dia:84,pulse:70,note:'Eski tansiyon özel notu'}:
+      {id:'delete-race',start:'2026-11-20',end:'2026-11-24',flow:'Orta',note:'Eski adet özel notu'};
+    const key=api.KEYS[kind];
+    const s=screen(kind,{initialEntries:[[key,JSON.stringify({records:[original]})]]});
+    const buttons=s.get('records').children[0].children[1].children;
+    buttons[0].dispatch('click');
+    s.get('note').value='Kaydedilmemiş eski gizli taslak';
+    api.saveRow(s.storage,kind,{...original,note:'Başka sekmenin güncel özel notu'},original);
+    const latestRaw=s.storage.getItem(key);
+    buttons[1].focus();buttons[1].dispatch('click'); // No StorageEvent delivered yet.
+    assert.equal(s.get('note').value,'',kind+' rejected stale Sil must clear superseded private Edit note');
+    assert.equal(s.get('cancel').hidden,true,kind+' stale Sil must leave obsolete edit session');
+    assert.equal(s.document.activeElement,s.get('records'),kind+' stale Sil must restore TalkBack/keyboard focus');
+    assert.equal(s.storage.getItem(key),latestRaw,kind+' stale Sil must not overwrite a competing edit');
+    assert.match(s.get('records').children[0].children[0].children.at(-1).textContent,/Başka sekmenin güncel özel notu/,
+      kind+' the refreshed history must display the new source note');
+
+    const deleted=screen(kind,{initialEntries:[[key,JSON.stringify({records:[original]})]]});
+    const oldButtons=deleted.get('records').children[0].children[1].children;
+    oldButtons[0].dispatch('click');
+    deleted.get('note').value='Silinen kaydın hassas taslağı';
+    api.removeRow(deleted.storage,kind,original.id,original);
+    oldButtons[1].dispatch('click'); // Stale Sil after another tab has deleted it.
+    assert.equal(deleted.get('note').value,'',kind+' deleted source must retire the obsolete Edit note');
+    assert.equal(deleted.get('cancel').hidden,true,kind+' deleted source must close stale edit');
+    assert.equal(api.read(deleted.storage,kind).records.length,0,kind+' stale Sil must never resurrect deleted data');
+
+    // If the other tab changed a DIFFERENT row, the user's current edit is
+    // still valid. Its unsaved private draft must not be thrown away just
+    // because a stale Sil action refreshed the containing list.
+    const other=kind==='bp'?
+      {id:'other-race',day:'2026-11-30',time:'10:00',sys:130,dia:85,pulse:75,note:'Başka tansiyon notu'}:
+      {id:'other-race',start:'2026-11-27',end:'2026-11-29',flow:'Hafif',note:'Başka adet notu'};
+    const independent=screen(kind,{initialEntries:[[key,JSON.stringify({records:[original,other]})]]});
+    const editIndex=kind==='bp'?0:1,removeIndex=1-editIndex;
+    const oldDelete=independent.get('records').children[removeIndex].children[1].children[1];
+    independent.get('records').children[editIndex].children[1].children[0].dispatch('click');
+    independent.get('note').value='Kaydedilmemiş geçerli özel taslak';
+    api.saveRow(independent.storage,kind,{...other,note:'Yeni başka satır notu'},other);
+    oldDelete.dispatch('click'); // Delayed StorageEvent, stale different row.
+    assert.equal(independent.get('note').value,'Kaydedilmemiş geçerli özel taslak',
+      kind+' stale Sil on a different row must preserve this valid edit draft');
+    assert.equal(independent.get('cancel').hidden,false,kind+' still-current original edit remains open');
+    independent.submit();
+    assert.equal(api.read(independent.storage,kind).records.find(row=>row.id===original.id).note,
+      'Kaydedilmemiş geçerli özel taslak',kind+' preserved draft must remain savable');
+    assert.equal(api.read(independent.storage,kind).records.find(row=>row.id===other.id).note,
+      'Yeni başka satır notu',kind+' competing other-row change must not be overwritten');
+  }
+}
 console.log('PASS: simulated health UI saves, stale edits, period overlaps and range filters, deletes and Android PDF bridge.');

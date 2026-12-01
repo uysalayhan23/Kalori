@@ -157,7 +157,12 @@
       retireBrowserReports();
       if(restorePending())uncertainRestoreWrite();
       else if(error.code==='STALE_EDIT'){
-        reload();feedback('Bu kayıt başka bir sekmede değiştirildi veya silindi. Liste güncellendi; silmek istersen yeniden seç.',true);
+        // A stale Sil click can be observed before the other tab's StorageEvent.
+        // The deletion is correctly rejected, but its obsolete Edit form may
+        // still show a private note from the changed/deleted source row.
+        reload();retireSupersededEdit();
+        try{records.tabIndex=-1;records.focus();}catch(focusError){}
+        feedback('Bu kayıt başka bir sekmede değiştirildi veya silindi. Liste güncellendi; silmek istersen yeniden seç.',true);
       }else feedback('Silme işleminin sonucu doğrulanamadı. Kayıtlarını yeniden açıp kontrol et.',true);
     }
   }

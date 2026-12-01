@@ -200,6 +200,24 @@ class OFFTests(unittest.TestCase):
                 with self.subTest(column=column,corrupted="control-only"):
                     row=self.valid();row[column]="\x0b"
                     self.assertIsNone(row_to_product(row))
+    def test_non_ascii_or_underscored_nutrition_is_not_verified_as_a_number(self):
+        # float() accepts underscores and Unicode decimal digits in strings:
+        # "0_5" becomes 5 g, "1_2_0" becomes 120 kcal. These are not
+        # unambiguous, source-labeled OFF decimal measurements.
+        for column in ("energy-kcal_100g", "proteins_100g", "fat_100g",
+                       "carbohydrates_100g"):
+            for corrupted in ("1_2_0", "0_5", "１２", "٠٥", "0_0"):
+                with self.subTest(column=column, corrupted=corrupted):
+                    row=self.valid();row[column]=corrupted
+                    self.assertIsNone(row_to_product(row))
+        # Plain ASCII decimal and scientific notation remain valid source
+        # numbers, including small nonzero macros, signed exponent and zero.
+        row=self.valid();row["energy-kcal_100g"]="+1.25e2"
+        row["proteins_100g"]="5e-1"
+        row["fat_100g"]="0.0"
+        self.assertEqual((row_to_product(row)["kcal"],
+                          row_to_product(row)["protein"],
+                          row_to_product(row)["fat"]), (125,0.5,0))
     def test_zero_energy_chocolate_rejected(self):
         row=self.valid();row["product_name_tr"]="Çikolata";row["energy-kcal_100g"]="0"
         self.assertIsNone(row_to_product(row))
