@@ -39,6 +39,38 @@
     }
     return false;
   }
+  function duplicateJsonMembers(raw){
+    // JSON.parse silently keeps the LAST occurrence of a duplicated member,
+    // even when its spelling differs only by a Unicode escape. That would
+    // lose historical private notes/annotations during backup or recovery.
+    // Scan the original bytes, tracking each object's decoded property names
+    // independently; iteration also supports deeply nested legacy metadata.
+    const scopes=[];
+    for(let i=0;i<raw.length;i++){
+      const char=raw[i];
+      if(char==='"'){
+        const start=i;
+        while(++i<raw.length){
+          if(raw[i]==='\\'){i++;continue;}
+          if(raw[i]==='"')break;
+        }
+        const scope=scopes[scopes.length-1];
+        if(scope?.kind==='object'&&scope.expectKey){
+          const key=JSON.parse(raw.slice(start,i+1));
+          if(scope.keys.has(key))return true;
+          scope.keys.add(key);
+          scope.expectKey=false;
+        }
+      }else if(char==='{')scopes.push({kind:'object',expectKey:true,keys:new Set()});
+      else if(char==='[')scopes.push({kind:'array'});
+      else if(char==='}'||char===']')scopes.pop();
+      else if(char===','){
+        const scope=scopes[scopes.length-1];
+        if(scope?.kind==='object')scope.expectKey=true;
+      }
+    }
+    return false;
+  }
   function finiteNestedNumbers(value){
     // JSON.parse('1e400') produces Infinity; JSON.stringify would turn that
     // source number into null while claiming a complete personal backup.
@@ -162,6 +194,7 @@
     if(raw===null)return empty();
     if(unsafeJsonNumericUnderflow(raw))throw Error('Stored '+name+' contains unsafe numeric underflow; records protected');
     const value=JSON.parse(raw);
+    if(duplicateJsonMembers(raw))throw Error('Stored '+name+' contains duplicate JSON members; records protected');
     if(!validator(value))throw Error('Stored '+name+' data is invalid; existing records protected');
     return value;
   }
@@ -172,8 +205,8 @@
     // 1e-400 source number has already become a fabricated real zero by then.
     // Refuse a "complete" export/restore instead of losing those raw bytes.
     const raw=storage.getItem(KEYS[type]);
-    if(raw!==null&&unsafeJsonNumericUnderflow(raw))
-      throw Error('Stored '+type+' contains unsafe numeric underflow; records protected');
+    if(raw!==null&&(unsafeJsonNumericUnderflow(raw)||duplicateJsonMembers(raw)))
+      throw Error('Stored '+type+' contains unsafe numeric underflow or duplicate JSON members; records protected');
     // Reuse the precise raw bytes inspected above; a second storage read
     // would reopen a cross-tab race between validation and JSON parsing.
     return health.read({getItem:key=>key===KEYS[type]?raw:storage.getItem(key)},type);
@@ -273,6 +306,7 @@
     if(raw===null)return true;
     try{
       const value=JSON.parse(raw);
+      if(duplicateJsonMembers(raw))return false;
       // Older v1 markers predate calendar/quantity and period-end
       // strictness; preserve those historical bytes. Even a legacy marker
       // must NOT restore a parseable but invalid meal/health/personal section
@@ -323,6 +357,7 @@
     const raw=storage.getItem(TRANSACTION_KEY);
     if(raw===null)return false;
     const marker=JSON.parse(raw);
+    if(duplicateJsonMembers(raw))throw Error('Pending restore marker contains duplicate JSON members; data protected');
     if(!markerValid(marker))throw Error('Pending restore marker is invalid; data protected');
     if(storage.getItem(TRANSACTION_KEY)!==raw)
       throw Error('Concurrent recovery marker changed; records protected');

@@ -257,6 +257,11 @@
         if(strict&&unsafeJsonNumericUnderflow(source[key]))throw Error('Unsafe numeric underflow');
         const data=JSON.parse(source[key]);
         if(strict&&duplicateJsonMembers(source[key]))throw Error('Legacy duplicate JSON member');
+        // Profile, personal-food and saved-menu validators allow unknown
+        // historical annotations. Those fields can contain 1e400 from raw
+        // legacy JSON: JSON.parse makes Infinity and stringify erases it as
+        // null. Never certify an irreversible origin migration with that loss.
+        if(strict&&key!==KEY&&!finiteNestedNumbers(data))throw Error('Legacy nonfinite nested source');
         if(strict&&data===null)throw Error('Legacy value null');
         return data;
       }catch(error){if(strict)throw Error('Legacy '+key+' unreadable');return null}

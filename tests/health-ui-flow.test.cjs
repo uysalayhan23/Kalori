@@ -986,6 +986,53 @@ function screen(kind,options={}){
   }
 }
 {
+  // A user can submit an invalid edited measurement while the other tab's
+  // StorageEvent is still queued. Invalid local values must not bypass the
+  // source check and leave a superseded private note exposed indefinitely.
+  for(const kind of ['bp','period']){
+    const original=kind==='bp'?
+      {id:'invalid-stale',day:'2026-12-01',time:'09:45',sys:121,dia:81,pulse:70,note:'Eski özel tansiyon notu'}:
+      {id:'invalid-stale',start:'2026-11-20',end:'2026-11-23',flow:'Orta',note:'Eski özel adet notu'};
+    const key=api.KEYS[kind],raw=JSON.stringify({records:[original]});
+    const stale=screen(kind,{initialEntries:[[key,raw]]});
+    stale.get('records').children[0].children[1].children[0].dispatch('click');
+    stale.get('note').value='Geçersiz eski hassas taslak';
+    if(kind==='bp')stale.get('sys').value='70';
+    else stale.get('end').value='2026-11-19';
+    api.saveRow(stale.storage,kind,{...original,note:'Diğer sekmenin yeni özel notu'},original);
+    const revisedRaw=stale.storage.getItem(key);
+    stale.submit(); // invalid input and queued cross-tab StorageEvent
+    assert.equal(stale.get('note').value,'',kind+' invalid Save must retire superseded sensitive edit note');
+    assert.equal(stale.get('cancel').hidden,true,kind+' invalid Save cannot retain expired Edit mode');
+    assert.equal(stale.document.activeElement,stale.get('records'),kind+' stale invalid Save restores TalkBack focus');
+    assert.equal(stale.storage.getItem(key),revisedRaw,kind+' invalid Save must preserve current raw record');
+    assert.match(stale.get('records').children[0].children[0].children.at(-1).textContent,/Diğer sekmenin yeni özel notu/);
+
+    const unrelated=screen(kind,{initialEntries:[[key,raw]]});
+    unrelated.get('records').children[0].children[1].children[0].dispatch('click');
+    unrelated.get('note').value='Kaydedilmemiş kişisel taslağım';
+    if(kind==='bp')unrelated.get('sys').value='70';
+    else unrelated.get('end').value='2026-11-19';
+    const other=kind==='bp'?
+      {id:'other-invalid-save',day:'2026-11-30',time:'10:00',sys:130,dia:85,pulse:null,note:'İlgisiz ölçüm'}:
+      {id:'other-invalid-save',start:'2026-11-27',end:'2026-11-29',flow:'Hafif',note:'İlgisiz dönem'};
+    api.createRow(unrelated.storage,kind,other);
+    unrelated.submit();
+    assert.equal(unrelated.get('note').value,'Kaydedilmemiş kişisel taslağım',kind+' unrelated insertion cannot discard invalid private draft');
+    assert.equal(unrelated.get('cancel').hidden,false,kind+' unrelated insertion keeps edit active');
+
+    const restoring=screen(kind,{initialEntries:[[key,raw]]});
+    restoring.get('records').children[0].children[1].children[0].dispatch('click');
+    if(kind==='bp')restoring.get('sys').value='70';
+    else restoring.get('end').value='2026-11-19';
+    restoring.storage.setItem('kalori_restore_pending_v1','{"phase":"restoring"}');
+    restoring.submit();
+    assert.equal(restoring.get('note').value,'',kind+' invalid Save must hide pre-restore private note');
+    assert.equal(restoring.get('records').children.length,0,kind+' invalid Save must not display transitional restore history');
+    assert.equal(restoring.storage.getItem(key),raw,kind+' recovery must preserve raw original history');
+  }
+}
+{
   // StorageEvent may be delivered after the user presses Save. The health
   // storage layer then rejects the replaced row with STALE_EDIT, but the
   // screen must also retire the superseded private Edit note immediately.

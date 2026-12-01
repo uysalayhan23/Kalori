@@ -346,6 +346,30 @@ public final class ActivityBehaviorHarness {
      check(broken.commits==0&&broken.durablePending.equals(broken.pending),
        "startup preference read error must not write, clear or certify old nutrition/health records");
    }
+   // A corrupted migration preference already requires a fail-closed static
+   // recovery notice. If its WebView renderer dies AFTER accepting that
+   // notice HTML, onCreate must not crash or open either data origin.
+   // The old private records and migration flags must stay untouched.
+   MigrationPrefs brokenNoticePrefs=new MigrationPrefs();
+   brokenNoticePrefs.pending="{\"index.html\":{\"kalori_journal_v1\":\"private original\"}}";
+   brokenNoticePrefs.durablePending=brokenNoticePrefs.pending;
+   brokenNoticePrefs.failReadDone=true;
+   CheckActivity brokenNotice=new CheckActivity();brokenNotice.startupPrefs=brokenNoticePrefs;
+   WebView.loadedUrls.clear();
+   WebView.throwOnRecoveryNoticeLoad=true;
+   int noticesBeforeRendererFailure=Toast.messages.size();
+   try{brokenNotice.onCreate(null);}
+   finally{WebView.throwOnRecoveryNoticeLoad=false;}
+   check(brokenNotice.finishes==1 && WebView.loadedUrls.isEmpty() &&
+     Boolean.FALSE.equals(android.webkit.WebSettings.javascriptEnabled) &&
+     Boolean.FALSE.equals(android.webkit.WebSettings.fileAccessEnabled) &&
+     Boolean.FALSE.equals(android.webkit.WebSettings.contentAccessEnabled) &&
+     Boolean.TRUE.equals(android.webkit.WebSettings.networkBlocked) &&
+     brokenNoticePrefs.commits==0 &&
+     brokenNoticePrefs.pending.equals(brokenNoticePrefs.durablePending) &&
+     Toast.messages.size()>noticesBeforeRendererFailure &&
+     Toast.messages.get(Toast.messages.size()-1).contains("yeniden aç"),
+     "renderer failure in static migration recovery notice must close safely and preserve private records");
    for(int state=0;state<3;state++){
      MigrationPrefs working=new MigrationPrefs();
      working.captureComplete=state>=1;working.migrationComplete=state==2;
@@ -1399,14 +1423,17 @@ def main():
                 body=body.replace('public class WebView {',
                     'public class WebView {public static final java.util.List<String> loadedUrls=new java.util.ArrayList<>();'+
                     'public static String lastDataHtml;public static WebView lastConstructed;'+
-                    'public static boolean throwAfterPdfLoad,throwOnInitialLoad;public static int destroyedPdfCount;')
+                    'public static boolean throwAfterPdfLoad,throwOnInitialLoad,throwOnRecoveryNoticeLoad;public static int destroyedPdfCount;')
                 body=body.replace('public WebView(Activity a){}',
                     'public WebView(Activity a){lastConstructed=this;}')
                 body=body.replace('public void loadUrl(String u){}',
                     'public void loadUrl(String u){if(throwOnInitialLoad)throw new IllegalStateException("initial WebView renderer detached");loadedUrls.add(u);}')
                 body=body.replace('public void loadDataWithBaseURL(String base,String data,String mime,String encoding,String history){}',
                     'public void loadDataWithBaseURL(String base,String data,String mime,String encoding,String history){'+
-                    'lastDataHtml=data;if(throwAfterPdfLoad)throw new IllegalStateException("PDF renderer died after accepting private HTML");}')
+                    'lastDataHtml=data;'+
+                    'if(throwOnRecoveryNoticeLoad && "about:blank".equals(base))'+
+                    'throw new IllegalStateException("recovery notice renderer died after accepting HTML");'+
+                    'if(throwAfterPdfLoad)throw new IllegalStateException("PDF renderer died after accepting private HTML");}')
                 body=body.replace('public void stopLoading(){}public void destroy(){}',
                     'public void stopLoading(){}public void destroy(){destroyedPdfCount++;}')
                 body=body.replace('public void addJavascriptInterface(Object obj,String name){}',

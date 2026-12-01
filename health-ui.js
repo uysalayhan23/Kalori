@@ -240,6 +240,18 @@
       pulse:$('pulse').value===''?null:Number($('pulse').value),note:$('note').value
     }:{id,start:$('start').value,end:$('end').value,flow:$('flow').value,note:$('note').value};
     if(!api.validRecord(kind,row)){
+      if(editing){
+        // A malformed local edit can otherwise return before the stale-row
+        // guard in saveRow runs. On a delayed cross-tab StorageEvent or v3
+        // restore, keep no superseded private note in the Edit form.
+        reload();retireSupersededEdit();
+        if(!editing){
+          retireBrowserReports();
+          try{records.tabIndex=-1;records.focus();}catch(focusError){}
+          if(!blocked)feedback('Bu kayıt başka bir sekmede değiştirildi veya silindi. Güncel listeden yeniden seç.',true);
+          return;
+        }
+      }
       feedback(isBP?'Ölçüm değerlerini kontrol et. Büyük tansiyon, küçük tansiyondan yüksek olmalı.':'Tarihleri kontrol et. Bitiş günü başlangıçtan önce olamaz.',true);
       return;
     }

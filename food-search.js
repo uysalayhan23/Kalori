@@ -329,6 +329,13 @@
     'taze ispanak':'spinach raw',
     'taze marul':'lettuce raw',
     'taze karpuz':'watermelon raw',
+    // FNDDS uses "fresh" in oil-cooked mushroom and pea recipe titles; a
+    // Turkish request for fresh ingredients must select the separately
+    // measured raw source, without borrowing any recipe calories or portions.
+    'taze mantar':'mushrooms raw',
+    'taze bezelye':'green peas raw',
+    'taze roka':'arugula raw',
+    'taze maydanoz':'parsley raw',
     kiraz:'cherries raw',visne:'cherries sour red raw',
     'kuru kiraz':'cherries dried',
     'hindistan cevizi':'coconut fresh',

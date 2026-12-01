@@ -374,18 +374,28 @@ public class MainActivity extends Activity {
             // any WebView is loaded. Do not guess which storage origin owns
             // personal data or silently mark a migration as complete.
             android.util.Log.e("Kalori","Legacy migration startup state unreadable",error);
-            view=new WebView(this);
-            view.getSettings().setJavaScriptEnabled(false);
-            view.getSettings().setAllowFileAccess(false);
-            view.getSettings().setAllowContentAccess(false);
-            view.getSettings().setBlockNetworkLoads(true);
-            setContentView(view);
-            view.loadDataWithBaseURL("about:blank",
-                "<!doctype html><html lang='tr'><head><meta name='viewport' content='width=device-width, initial-scale=1'></head>"+
-                "<body style='font:18px/1.5 sans-serif;max-width:36em;margin:32px auto;padding:0 20px'>"+
-                "<h1>Eski kayıtlar korunuyor</h1><p>Aktarım durumu okunamadığı için kayıtlar açılmadı. " +
-                "Verileriniz silinmedi veya değiştirilmedi.</p><p>Lütfen uygulamayı kapatıp yeniden açın.</p></body></html>",
-                "text/html","UTF-8",null);
+            try{
+                view=new WebView(this);
+                view.getSettings().setJavaScriptEnabled(false);
+                view.getSettings().setAllowFileAccess(false);
+                view.getSettings().setAllowContentAccess(false);
+                view.getSettings().setBlockNetworkLoads(true);
+                setContentView(view);
+                view.loadDataWithBaseURL("about:blank",
+                    "<!doctype html><html lang='tr'><head><meta name='viewport' content='width=device-width, initial-scale=1'></head>"+
+                    "<body style='font:18px/1.5 sans-serif;max-width:36em;margin:32px auto;padding:0 20px'>"+
+                    "<h1>Eski kayıtlar korunuyor</h1><p>Aktarım durumu okunamadığı için kayıtlar açılmadı. " +
+                    "Verileriniz silinmedi veya değiştirilmedi.</p><p>Lütfen uygulamayı kapatıp yeniden açın.</p></body></html>",
+                    "text/html","UTF-8",null);
+            }catch(RuntimeException noticeError){
+                // A detached renderer can also fail while the static
+                // recovery notice is being created. Close this Activity
+                // instead of crashing or opening an unverified data origin.
+                android.util.Log.e("Kalori","Migration recovery notice unavailable",noticeError);
+                Toast.makeText(this,"Eski kayıtlar korunuyor. Uygulamayı yeniden açın.",Toast.LENGTH_LONG).show();
+                finish();
+                return;
+            }
             Toast.makeText(this,"Eski kayıtların aktarım durumu okunamadı. Veriler korunuyor; yeniden deneyin.",Toast.LENGTH_LONG).show();
             return;
         }

@@ -8,6 +8,80 @@ from fetch_off_turkey_sample import from_api,main
 from import_openfoodfacts import row_to_product
 
 class APISampleTests(unittest.TestCase):
+    def test_api_zero_padded_gtin_alias_conflicting_source_fails_closed(self):
+        """GS1 EAN-13 and zero-padded GTIN-14 denote the same trade item."""
+        first={"code":"8691234567890","product_name_tr":"Sentetik kaynak",
+               "countries_tags":["en:turkey"],
+               "nutriments":{"energy-kcal_100g":145}}
+        alias={**first,"code":"08691234567890",
+               "nutriments":{"energy-kcal_100g":345}}
+        with tempfile.TemporaryDirectory() as directory:
+            target=Path(directory)/"packaged-foods.js"
+            original="globalThis.KaloriPackagedFoods=[];\n"
+            target.write_text(original,encoding="utf-8")
+            body=io.BytesIO(json.dumps({"products":[first,alias]}).encode("utf-8"))
+            with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",return_value=body),\
+                 mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(target)]):
+                with self.assertRaises(SystemExit) as failure:main()
+            self.assertEqual(failure.exception.code,5)
+            self.assertEqual(target.read_text(encoding="utf-8"),original)
+
+    def test_api_historical_padded_gtin_alias_cannot_split_one_product(self):
+        """An additive API merge cannot reclassify an old GTIN as new."""
+        barcode="8691234567890"
+        old=row_to_product({"code":barcode,"product_name_tr":"Korunan sentetik ürün",
+                            "countries_tags":"en:turkey","energy-kcal_100g":"145"})
+        fresh={"code":"08691234567890","product_name_tr":"Çelişen sentetik ürün",
+               "countries_tags":["en:turkey"],
+               "nutriments":{"energy-kcal_100g":345}}
+        with tempfile.TemporaryDirectory() as directory:
+            target=Path(directory)/"packaged-foods.js"
+            original="globalThis.KaloriPackagedFoods="+json.dumps([old],ensure_ascii=False)+";\n"
+            target.write_text(original,encoding="utf-8")
+            body=io.BytesIO(json.dumps({"products":[fresh]}).encode("utf-8"))
+            with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",return_value=body),\
+                 mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(target)]):
+                with self.assertRaises(SystemExit) as failure:main()
+            self.assertEqual(failure.exception.code,5)
+            self.assertEqual(target.read_text(encoding="utf-8"),original)
+
+    def test_api_padded_gtin_alias_invalid_nutrition_cannot_be_ignored(self):
+        """Malformed alias report must not disappear behind its healthy peer."""
+        first={"code":"8691234567890","product_name_tr":"Sentetik kaynak",
+               "countries_tags":["en:turkey"],
+               "nutriments":{"energy-kcal_100g":145}}
+        alias={**first,"code":"08691234567890",
+               "nutriments":{"energy-kcal_100g":-1}}
+        with tempfile.TemporaryDirectory() as directory:
+            target=Path(directory)/"packaged-foods.js"
+            original="globalThis.KaloriPackagedFoods=[];\n"
+            target.write_text(original,encoding="utf-8")
+            body=io.BytesIO(json.dumps({"products":[first,alias]}).encode("utf-8"))
+            with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",return_value=body),\
+                 mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(target)]):
+                with self.assertRaises(SystemExit) as failure:main()
+            self.assertEqual(failure.exception.code,5)
+            self.assertEqual(target.read_text(encoding="utf-8"),original)
+
+    def test_api_preexisting_padded_aliases_preserve_ambiguous_history(self):
+        """A historically ambiguous 8/14-digit pair must not be republished."""
+        first=row_to_product({"code":"96385074","product_name_tr":"Sentetik ilk",
+                              "countries_tags":"en:turkey","energy-kcal_100g":"210"})
+        alias=row_to_product({"code":"00000096385074","product_name_tr":"Sentetik ikinci",
+                              "countries_tags":"en:turkey","energy-kcal_100g":"345"})
+        fresh={"code":"8691234567890","product_name_tr":"Sentetik ayrı kaynak",
+               "countries_tags":["en:turkey"],"nutriments":{"energy-kcal_100g":145}}
+        with tempfile.TemporaryDirectory() as directory:
+            target=Path(directory)/"packaged-foods.js"
+            original="globalThis.KaloriPackagedFoods="+json.dumps([first,alias],ensure_ascii=False)+";\n"
+            target.write_text(original,encoding="utf-8")
+            body=io.BytesIO(json.dumps({"products":[fresh]}).encode("utf-8"))
+            with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",return_value=body),\
+                 mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(target)]):
+                with self.assertRaises(SystemExit) as failure:main()
+            self.assertEqual(failure.exception.code,5)
+            self.assertEqual(target.read_text(encoding="utf-8"),original)
+
     def test_api_merge_rejects_existing_overlong_stores_forged_market(self):
         """An API merge must not ratify a market tag cut from legacy source text."""
         code="96385074"

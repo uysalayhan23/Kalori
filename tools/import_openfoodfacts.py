@@ -229,6 +229,16 @@ def valid_gtin(barcode):
         checksum+=int(digit)*(3 if index%2==0 else 1)
     return checksum%10==0
 
+def canonical_gtin_key(barcode):
+    """Compare GS1 keys without changing the source's barcode spelling.
+
+    EAN-13 ``8691234567890`` and zero-padded GTIN-14 ``08691234567890``
+    identify the same item. We retain whichever original OFF barcode is
+    present for provenance, but cannot publish contradictory aliases.
+    Call only after checking the barcode's accepted digit/length format.
+    """
+    return barcode.zfill(14)
+
 def reported_in_turkey(row):
     raw_countries=row.get("countries_tags") or ""
     # Country tags are provenance, too. Inspect the raw source *before*
@@ -341,6 +351,7 @@ def run():
     # source snapshot looking uniquely authoritative. This set is scoped to
     # the bounded input window; no nutrition values are inferred or repaired.
     rejected_turkey_gtins=set()
+    source_gtin_spellings={}
     opener=gzip.open if str(args.input).lower().endswith(".gz") else open
     with opener(args.input,mode="rt",encoding="utf-8",newline="") as fh:
         rows=csv.DictReader(fh,delimiter="\t")
@@ -373,7 +384,11 @@ def run():
             barcode=(row.get("code") or "").strip()
             f=row_to_product(row)
             if f:
-                if barcode in rejected_turkey_gtins:
+                identity=canonical_gtin_key(f["barcode"])
+                prior_spelling=source_gtin_spellings.get(identity)
+                if prior_spelling is not None and prior_spelling!=f["barcode"]:
+                    p.error("Conflicting zero-padded GTIN aliases in Open Food Facts source")
+                if identity in rejected_turkey_gtins:
                     p.error("Conflicting incomplete Open Food Facts records for barcode " + barcode)
                 # Conflicting source rows cannot be settled by arbitrary TSV
                 # order: a later row may contain stale or malformed nutrition.
@@ -381,12 +396,14 @@ def run():
                 if previous_row is not None and previous_row!=f:
                     p.error("Conflicting Open Food Facts records for barcode " + f["barcode"])
                 products[f["barcode"]]=f
+                source_gtin_spellings[identity]=f["barcode"]
             else:
                 rejected+=1
                 if valid_gtin(barcode) and reported_in_turkey(row):
-                    if barcode in products:
+                    identity=canonical_gtin_key(barcode)
+                    if identity in source_gtin_spellings:
                         p.error("Conflicting incomplete Open Food Facts records for barcode " + barcode)
-                    rejected_turkey_gtins.add(barcode)
+                    rejected_turkey_gtins.add(identity)
             if len(products)>=args.limit:break
     # Importing a newer TSV must be additive by default.  A later snapshot
     # may omit previously shipped products, including historical community
@@ -406,10 +423,18 @@ def run():
                                 object_pairs_hook=unambiguous_json_object)
             if not isinstance(previous,list):raise ValueError("catalog must be an array")
             seen=set()
+            historical_gtin_spellings={}
             for entry in previous:
                 if not valid_existing_product(entry) or entry["barcode"] in seen:
                     raise ValueError("invalid or duplicate historical barcode")
                 seen.add(entry["barcode"])
+                identity=canonical_gtin_key(entry["barcode"])
+                prior_spelling=historical_gtin_spellings.get(identity)
+                if (prior_spelling is not None and prior_spelling!=entry["barcode"] or
+                        identity in source_gtin_spellings and
+                        source_gtin_spellings[identity]!=entry["barcode"]):
+                    raise ValueError("conflicting zero-padded historical GTIN aliases")
+                historical_gtin_spellings[identity]=entry["barcode"]
                 products[entry["barcode"]]=entry
         except (OSError,UnicodeError,ValueError,TypeError) as exc:
             p.error(f"Existing catalog invalid; refusing to overwrite: {exc}")

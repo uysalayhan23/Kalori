@@ -28,6 +28,89 @@ def read_catalog(path):
     return json.loads(path.read_text(encoding="utf-8").split(PREFIX,1)[1].strip().removesuffix(";"))
 
 class ImportIntegrationTests(unittest.TestCase):
+    def test_off_zero_padded_gtin14_alias_cannot_publish_conflicting_nutrition(self):
+        """EAN-13 and its leading-zero GTIN-14 are one GS1 identifier.
+
+        Synthetic source rows may not create two conflicting foods by merely
+        spelling the same checked GTIN with different numeric lengths.
+        """
+        header, first, *_ = FIXTURE.read_text(encoding="utf-8").splitlines()
+        fields = header.split("\t")
+        code_index = fields.index("code")
+        kcal_index = fields.index("energy-kcal_100g")
+        alias = first.split("\t")
+        alias[code_index] = "08691234567890"
+        alias[kcal_index] = "345"
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "packaged-foods.js"
+            historical = historic_product("96385074", "Korunan sentetik ürün", 210)
+            existing_catalog(target, [historical])
+            before = target.read_bytes()
+            source = Path(tmp) / "ambiguous-gtin.tsv"
+            source.write_text(header + "\n" + first + "\n" + "\t".join(alias) + "\n",
+                              encoding="utf-8")
+            result = subprocess.run([sys.executable, str(IMPORT), "--input", str(source),
+                                     "--output", str(target)], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0,
+                "One GS1 GTIN cannot acquire contradictory source kcal through zero padding")
+            self.assertEqual(target.read_bytes(), before,
+                "Conflicting barcode aliases must preserve existing ODbL catalog bytes")
+
+    def test_off_historical_zero_padded_gtin_alias_cannot_be_added_as_new_food(self):
+        """A changed-length source alias cannot contradict an existing GTIN."""
+        header, first, *_ = FIXTURE.read_text(encoding="utf-8").splitlines()
+        fields = header.split("\t")
+        alias = first.split("\t")
+        alias[fields.index("code")] = "08691234567890"
+        alias[fields.index("energy-kcal_100g")] = "345"
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "packaged-foods.js"
+            historical = historic_product("8691234567890", "Korunan sentetik kaynak", 490)
+            existing_catalog(target, [historical])
+            before = target.read_bytes()
+            source = Path(tmp) / "alias-history.tsv"
+            source.write_text(header + "\n" + "\t".join(alias) + "\n", encoding="utf-8")
+            result = subprocess.run([sys.executable, str(IMPORT), "--input", str(source),
+                                     "--output", str(target)], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0,
+                "Importer must not add conflicting source claims under a padded historic GTIN")
+            self.assertEqual(target.read_bytes(), before)
+
+    def test_off_historical_duplicate_padded_identities_preserve_raw_catalog(self):
+        """A preexisting contradictory 8/14 digit GS1 alias needs review."""
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "packaged-foods.js"
+            existing_catalog(target, [
+                historic_product("96385074", "İlk sentetik kayıt", 210),
+                historic_product("00000096385074", "Çelişen sentetik kayıt", 345),
+            ])
+            before = target.read_bytes()
+            result = subprocess.run([sys.executable, str(IMPORT), "--input", str(FIXTURE),
+                                     "--output", str(target)], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(target.read_bytes(), before,
+                "Ambiguous historic source identity must not be rewritten or deleted")
+
+    def test_off_incomplete_padded_alias_cannot_hide_conflicting_turkey_report(self):
+        """Malformed kcal in a padded alias cannot be ignored as unrelated."""
+        header, first, *_ = FIXTURE.read_text(encoding="utf-8").splitlines()
+        fields = header.split("\t")
+        alias = first.split("\t")
+        alias[fields.index("code")] = "08691234567890"
+        alias[fields.index("energy-kcal_100g")] = "invalid-kcal"
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "packaged-foods.js"
+            old = historic_product("96385074", "Korunmuş sentetik kayıt", 210)
+            existing_catalog(target, [old])
+            before = target.read_bytes()
+            source = Path(tmp) / "partial-gtin-alias.tsv"
+            source.write_text(header + "\n" + first + "\n" + "\t".join(alias) + "\n",
+                              encoding="utf-8")
+            result = subprocess.run([sys.executable, str(IMPORT), "--input", str(source),
+                                     "--output", str(target)], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(target.read_bytes(), before)
+
     def test_off_country_tag_controls_cannot_forge_turkey_provenance(self):
         """A hidden C0/bidi control is not a clean OFF Turkey country report.
 

@@ -484,6 +484,37 @@ for(const [query,id] of [
   ['yarım demet roka','usda-169387']
 ])assert.equal(api.search(official,query,1)[0]?.id,id,
   `${query}: a serving phrase finds the real source without guessing its gram weight`);
+// A fresh/raw Turkish ingredient must not resolve to a different measured
+// oil-cooked USDA dish.  These are genuine offline source records, and no
+// serving quantities, nutrients, or gram weights may be inferred from words.
+for(const [query,id,name,kcal,protein,carbs,fat,grams] of [
+  ['taze mantar','usda-2709793','Mushrooms, raw',31,2.9,4.13,0.35,[18,35,6,70]],
+  ['taze bezelye','usda-2709797','Green peas, raw',81,5.42,14.4,0.4,[145,73]],
+  ['taze roka','usda-169387','Arugula, raw',25,2.58,3.65,0.66,[2,10]],
+  ['taze maydanoz','usda-2709796','Parsley, raw',36,2.97,6.33,0.79,[1,4,60]]
+]){
+  const result=api.search(official,query,1)[0];
+  assert.equal(result?.id,id,`${query}: raw ingredient, not oil-cooked USDA food`);
+  assert.equal(result.name,name,`${query}: original English source title`);
+  assert.deepEqual([result.kcal,result.protein,result.carbs,result.fat],
+    [kcal,protein,carbs,fat],`${query}: original USDA source nutrients`);
+  assert.deepEqual(result.portions.map(p=>p.grams),grams,
+    `${query}: preserve sourced real gram weights, including unknown-size portions`);
+  assert.ok(api.displayLabel(result).includes(name),`${query}: expose source English identity`);
+}
+for(const [query,id] of [
+  ['1 kase taze mantar','usda-2709793'],
+  ['2 kase taze bezelye','usda-2709797'],
+  ['1 demet taze roka','usda-169387'],
+  ['1 demet taze maydanoz','usda-2709796']
+])assert.equal(api.search(official,query,1)[0]?.id,id,
+  `${query}: quantity words narrow the search without guessing portion grams`);
+for(const [query,id] of [
+  ['Mushrooms, fresh, cooked with oil','usda-2709941'],
+  ['Green peas, fresh, cooked with oil','usda-2709966'],
+  ['Mushrooms, raw','usda-2709793']
+])assert.equal(api.search(official,query,1)[0]?.id,id,
+  `${query}: distinct cooked preparation must remain searchable unchanged`);
 // Dry fruit is not nutritionally interchangeable with fresh fruit: the
 // shipped FNDDS/SR archive includes distinct measured raisins, dried
 // apricots, prunes, figs and fresh figs, but their everyday Turkish names

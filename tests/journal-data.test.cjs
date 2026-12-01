@@ -728,6 +728,35 @@ assert.throws(()=>journal.mergeLegacySnapshots(brokenPlan,{strict:true}),/plan/i
 const hiddenBrokenPlan={...intact,'history.html':{[plansKey]:JSON.stringify({'2026-11-30':{version:0,lines:[{meal:'Kahvaltı',id:'food-x',grams:-1}]}})}};
 assert.throws(()=>journal.mergeLegacySnapshots(hiddenBrokenPlan,{strict:true}),/plan/i,
   'even a nonpreferred legacy screen with an invalid plan must be diagnosed');
+// A legacy profile, custom food or saved menu can contain historical source
+// annotations beyond the current v3 fields. JSON.parse(1e400) becomes
+// Infinity, while JSON.stringify silently converts it to null. The strict
+// six-origin migration must not mark LEGACY_DONE after losing that evidence.
+for(const [key,page,validSection] of [
+ [profileKey,'profile.html',profileGood],
+ ['kalori_food_library_v1','foods.html',[{id:'source-food',name:'Ev yemeği',kcal:137}]],
+ [plansKey,'meal-builder.html',plansGood]
+]){
+ const annotated=JSON.parse(JSON.stringify(validSection));
+ if(Array.isArray(annotated))annotated[0].sourceAnnotation={nested:{amount:0}};
+ else if(key===profileKey)annotated.sourceAnnotation={nested:{amount:0}};
+ else annotated['2026-11-30'].sourceAnnotation={nested:{amount:0}};
+ const raw=JSON.stringify(annotated).replace('"amount":0','"amount":1e400');
+ assert.ok(raw.includes('"amount":1e400'),'source contains an actual JSON numeric exponent');
+ assert.ok(JSON.stringify(JSON.parse(raw)).includes('"amount":null'),
+  'native JSON conversion would erase the old annotation without the migration guard');
+ const unsafe={...origins,[page]:{[key]:raw}};
+ const before=JSON.stringify(unsafe);
+ assert.throws(()=>journal.mergeLegacySnapshots(unsafe,{strict:true}),/nonfinite|finite|overflow|unreadable|invalid|unsafe numeric/i,
+  'strict migration must fail closed for a nonfinite historical annotation in '+key);
+ assert.equal(JSON.stringify(unsafe),before,
+  'rejecting numeric overflow must preserve all raw old-origin private records for '+key);
+ const finiteRaw=raw.replace('1e400','1e308');
+ const safe={...origins,[page]:{[key]:finiteRaw}};
+ const safeMerged=journal.mergeLegacySnapshots(safe,{strict:true});
+ assert.deepEqual(JSON.parse(safeMerged[key]),JSON.parse(finiteRaw),
+  'legitimate finite 1e308 annotations survive strict migration exactly in '+key);
+}
 // A legacy tab does not yet participate in the opt-in Web Locks protocol.
 // When it saves a meal or 500 ml while a locked transaction is transforming
 // an older snapshot, the locked writer must not overwrite that newer data.

@@ -130,6 +130,73 @@ assert.deepEqual(bytes(unsafeLiveProfile),unsafeLiveBefore,
   'rejected restore leaves all six live sections byte-for-byte intact');
 assert.equal(unsafeLiveProfile.getItem(backup.TRANSACTION_KEY),null,
   'unsafe live data must be discovered before opening the restore marker');
+// JSON.parse keeps the final value for duplicate member names, even when
+// the second spelling uses a Unicode escape. A historical BP/period note,
+// personal-food name or plan revision would be silently replaced in a
+// supposedly complete six-section export (or overwritten by restore).
+for(const [section,raw] of [
+  ['profile',JSON.stringify(first.profile).replace('"nickname":"Ayhan"',
+    String.raw`"nickname":"Ayhan","nick\u006eame":"Sahte profil"`)],
+  ['foods',JSON.stringify(first.foods).replace('"name":"Ev yoğurdu"',
+    String.raw`"name":"Ev yoğurdu","na\u006de":"Yanlış yiyecek"`)],
+  ['plans',JSON.stringify(first.plans).replace('"version":2',
+    String.raw`"version":2,"ver\u0073ion":0`)],
+  ['bp',JSON.stringify(first.bp).replace('"note":""',
+    String.raw`"note":"Özel not","no\u0074e":""`)],
+  ['period',JSON.stringify(first.period).replace('"note":""',
+    String.raw`"note":"Özel adet notu","no\u0074e":""`)]
+]){
+  const ambiguous=storage(first),before=bytes(ambiguous);
+  ambiguous.setItem(backup.KEYS[section],raw);
+  const protectedBytes=bytes(ambiguous);
+  assert.throws(()=>backup.capture(ambiguous),/duplicate|invalid|protected|ambiguous/i,
+    section+' export must not certify silently overwritten duplicate JSON members');
+  assert.deepEqual(bytes(ambiguous),protectedBytes,
+    section+' rejected export preserves all six raw personal sections');
+  assert.equal(ambiguous.getItem(backup.TRANSACTION_KEY),null);
+  assert.throws(()=>backup.restore(ambiguous,saved),/duplicate|invalid|protected|ambiguous/i,
+    section+' restore must not overwrite ambiguous live private source');
+  assert.deepEqual(bytes(ambiguous),protectedBytes,
+    section+' rejected restore preserves all six raw personal sections');
+  assert.equal(ambiguous.getItem(backup.TRANSACTION_KEY),null);
+}
+// A historical crash-recovery marker can hold the ONLY before-snapshot
+// evidence for a private section. A duplicate property inside that snapshot
+// must not be normalized by JSON.parse and then declared safely recovered.
+const duplicateProfileRaw=JSON.stringify(first.profile).replace('"nickname":"Ayhan"',
+  String.raw`"nickname":"Özgün","nick\u006eame":"Son yazan"`);
+const ambiguousMarkerStore=storage(first);
+ambiguousMarkerStore.setItem(backup.KEYS.profile,duplicateProfileRaw);
+const duplicateMarker={version:1,keys:['profile'],
+  before:{profile:duplicateProfileRaw},
+  next:{profile:oldFingerprint(JSON.stringify(first.profile))}};
+const duplicateMarkerRaw=JSON.stringify(duplicateMarker);
+ambiguousMarkerStore.setItem(backup.TRANSACTION_KEY,duplicateMarkerRaw);
+assert.throws(()=>backup.recoverPending(ambiguousMarkerStore),
+  /duplicate|invalid|protected|ambiguous/i,
+  'recovery must not discard a marker containing ambiguous private before evidence');
+assert.equal(ambiguousMarkerStore.getItem(backup.TRANSACTION_KEY),duplicateMarkerRaw,
+  'ambiguous historical marker remains intact for fail-closed recovery');
+assert.equal(ambiguousMarkerStore.getItem(backup.KEYS.profile),duplicateProfileRaw);
+// Duplicate fields on the marker itself are equally ambiguous: JSON.parse
+// would keep only the final keys list and discard the earlier recovery scope.
+const duplicateMarkerTopLevel=storage(first);
+const ambiguousMarkerRaw=JSON.stringify({version:1,keys:['profile'],
+  before:{profile:JSON.stringify(first.profile)},
+  next:{profile:oldFingerprint(JSON.stringify(second.profile))}}).replace(
+  '"keys":["profile"]',String.raw`"keys":["journal"],"ke\u0079s":["profile"]`);
+duplicateMarkerTopLevel.setItem(backup.TRANSACTION_KEY,ambiguousMarkerRaw);
+assert.throws(()=>backup.recoverPending(duplicateMarkerTopLevel),/duplicate|invalid|protected/i,
+  'duplicate marker keys must never narrow original crash-recovery ownership');
+assert.equal(duplicateMarkerTopLevel.getItem(backup.TRANSACTION_KEY),ambiguousMarkerRaw,
+  'ambiguous marker remains byte-for-byte for explicit recovery');
+// Identical member names in DIFFERENT objects and duplicate-looking text
+// inside a quoted string are normal historical annotations, not collisions.
+const safelyRepeated=storage(first);
+safelyRepeated.setItem(backup.KEYS.profile,JSON.stringify({...first.profile,
+  sourceAnnotation:{literal:String.raw`{"note":1,"no\u0074e":2}`,
+    old:[{note:'birinci'},{note:'ikinci'}]}}));
+assert.equal(backup.capture(safelyRepeated).profile.sourceAnnotation.old[1].note,'ikinci');
 // Quoted values, actual source zero and representable small values must not
 // acquire a false underflow rejection. Only raw JSON numeric tokens matter.
 const safeNumbers=storage(first);

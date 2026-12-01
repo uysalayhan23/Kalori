@@ -5,7 +5,7 @@ Requires internet, uses one search request (OFF rate limits apply).
 """
 import argparse,json,sys,urllib.parse,urllib.request,os,tempfile
 from pathlib import Path
-from import_openfoodfacts import row_to_product,valid_existing_product,valid_gtin
+from import_openfoodfacts import row_to_product,valid_existing_product,valid_gtin,canonical_gtin_key
 
 API="https://world.openfoodfacts.org/api/v2/search"
 FIELDS="code,product_name_tr,product_name,brands,stores,countries_tags,nutriments,quantity,last_modified_t"
@@ -62,6 +62,7 @@ def main():
     if not isinstance(items,list):p.error("Unexpected OFF response")
     products={}
     source_rows={}
+    source_gtin_spellings={}
     for item in items:
         if not isinstance(item,dict):continue
         raw_code=item.get("code")
@@ -83,12 +84,17 @@ def main():
             code=code.strip()
             source["code"]=code
         if isinstance(code,str) and valid_gtin(code):
+            identity=canonical_gtin_key(code)
+            prior_spelling=source_gtin_spellings.get(identity)
+            if prior_spelling is not None and prior_spelling!=code:
+                p.exit(5,"Conflicting zero-padded OFF API GTIN aliases; catalog unchanged.\n")
             # A malformed or implausible nutritional report still contributes
             # conflicting source evidence. Checking duplicates *after* row
             # normalization silently discards that row and chooses its peer.
-            if code in source_rows and source_rows[code]!=source:
+            if identity in source_rows and source_rows[identity]!=source:
                 p.exit(5,f"Conflicting OFF API source rows for barcode {code}; existing catalog unchanged.\n")
-            source_rows[code]=source
+            source_rows[identity]=source
+            source_gtin_spellings[identity]=code
         if normalized:
             barcode=normalized["barcode"]
             if barcode in products and products[barcode]!=normalized:
@@ -113,6 +119,7 @@ def main():
             previous=json.loads(existing_raw.split(prefix,1)[1].strip()[:-1])
             if not isinstance(previous,list):raise ValueError("catalog must be an array")
             historical_barcodes=set()
+            historical_gtin_spellings={}
             for entry in previous:
                 # Share the TSV importer's strict historic-provenance rules.
                 # An additive API page must never re-publish a damaged catalog
@@ -123,6 +130,13 @@ def main():
                 if entry["barcode"] in historical_barcodes:
                     raise ValueError("duplicate historical barcode "+entry["barcode"])
                 historical_barcodes.add(entry["barcode"])
+                identity=canonical_gtin_key(entry["barcode"])
+                prior_spelling=historical_gtin_spellings.get(identity)
+                if (prior_spelling is not None and prior_spelling!=entry["barcode"] or
+                        identity in source_gtin_spellings and
+                        source_gtin_spellings[identity]!=entry["barcode"]):
+                    raise ValueError("conflicting zero-padded historical GTIN aliases")
+                historical_gtin_spellings[identity]=entry["barcode"]
                 # A later community response can be incomplete or corrected without
                 # review. This *additive* acquisition must never silently replace
                 # a product already shipped with an existing barcode.
