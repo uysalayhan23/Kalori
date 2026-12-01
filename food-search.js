@@ -74,6 +74,9 @@
     'Peppers, raw, NFS':'Çiğ biber (türü belirtilmemiş)',
     'Cauliflower, raw':'Çiğ karnabahar',
     'Leeks, (bulb and lower leaf-portion), raw':'Çiğ pırasa (soğanımsı alt bölüm)',
+    'Artichokes, (globe or french), raw':'Çiğ enginar',
+    'Brussels sprouts, raw':'Çiğ Brüksel lahanası',
+    'Radishes, raw':'Çiğ turp',
     'Beets, raw':'Çiğ pancar',
     Radish:'Turp (hazırlama türü belirtilmemiş)',
     'Green peas, raw':'Çiğ bezelye',
@@ -352,6 +355,14 @@
     'taze fasulye':'green beans raw',
     'taze misir':'corn raw',
     'taze kuskonmaz':'asparagus raw',
+    // Genuine USDA raw records carry their own macros and measured portions.
+    // Do not confuse globe artichoke with Jerusalem artichokes, fresh
+    // Brussels sprouts with cooked/fat-added recipes or fresh radish with
+    // radish sprouts. No gram or preparation is inferred for a bare query.
+    'taze enginar':'artichokes globe or french raw',
+    'taze pirasa':'leeks bulb and lower leaf portion raw',
+    'taze bruksel lahanasi':'brussels sprouts raw',
+    'taze turp':'radishes raw',
     kiraz:'cherries raw',visne:'cherries sour red raw',
     'kuru kiraz':'cherries dried',
     'hindistan cevizi':'coconut fresh',

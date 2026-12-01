@@ -179,6 +179,38 @@ for(const [query,id,name,kcal,macros,grams] of [
 }
 assert.notEqual(api.search(official,'bamya yağda pişmiş',1)[0]?.id,'usda-169260',
   'explicit oil-cooked okra must remain distinct from the raw source');
+// The shipped USDA catalogue has independently measured *raw* globe
+// artichoke, leek, Brussels sprouts and radish. Turkish 'taze' searches
+// currently return nothing although real source portions exist. The globe
+// artichoke must never inherit the nutrition of Jerusalem artichokes, and
+// fresh Brussels sprouts must never borrow calories from a fat-added dish.
+for(const [query,id,name,kcal,macros,grams,turkish] of [
+  ['taze enginar','usda-169205','Artichokes, (globe or french), raw',47,[3.27,10.51,0.15],[128,162],'Çiğ enginar'],
+  ['taze pırasa','usda-169246','Leeks, (bulb and lower leaf-portion), raw',61,[1.5,14.15,0.3],[89,89,6],'Çiğ pırasa'],
+  ['taze brüksel lahanası','usda-2709772','Brussels sprouts, raw',43,[3.38,8.95,0.3],[45,20,90],'Çiğ Brüksel lahanası'],
+  ['taze turp','usda-169276','Radishes, raw',16,[0.68,3.4,0.1],[116,9,4.5,1,2,58],'Çiğ turp']
+]){
+  const original=official.find(food=>food.id===id);
+  assert.ok(original&&original.name===name&&original.kcal===kcal,
+    `${query}: original USDA raw source exists without inferred nutrition`);
+  const before=JSON.stringify(original);
+  const found=api.search(official,query,1)[0];
+  assert.equal(found?.id,id,`${query}: raw source must not be replaced by cooked or missing food`);
+  assert.equal(found.name,name,`${query}: unchanged English source name`);
+  assert.deepEqual([found.protein,found.carbs,found.fat],macros,
+    `${query}: original source macros remain exact`);
+  assert.deepEqual(found.portions.map(portion=>portion.grams),grams,
+    `${query}: preserve real source gram portions`);
+  assert.ok(api.displayLabel(found).startsWith(turkish+' ('),
+    `${query}: comprehensible Turkish label retains source English title`);
+  assert.equal(api.search(official,`1 adet ${query}`,1)[0]?.id,id,
+    `${query}: counted query must not invent portion weight`);
+  assert.equal(JSON.stringify(original),before,`${query}: no mutation of authentic USDA source`);
+}
+assert.equal(api.search(official,'Jerusalem-artichokes, raw',1)[0]?.id,'usda-169236',
+  'real Jerusalem artichokes must stay distinct from raw globe artichokes');
+assert.equal(api.search(official,'Brussels sprouts, fresh, cooked, fat added',1)[0]?.id,'usda-2709884',
+  'fat-added cooked Brussels sprouts remain a separate real source');
 // The shipped USDA archive contains real, differently prepared cucumber
 // pickles, but none is discoverable from the Turkish word "turşu". A generic
 // request must remain NFS, while a cucumber request offers labelled source

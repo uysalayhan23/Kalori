@@ -681,6 +681,50 @@ function screen(kind,options={}){
     'ambiguous save must explain recovery, not just generic device storage failure');
 }
 {
+  // A combined restore can start in another tab after a sensitive Edit form
+  // opened, with the StorageEvent still queued. A confirmed Delete rejected
+  // by the pending restore must not leave the old private BP note/list alive.
+  const s=screen('bp');
+  s.get('day').value='2026-12-01';s.get('time').value='10:25';
+  s.get('sys').value='124';s.get('dia').value='83';
+  s.get('note').value='Özel tansiyon açıklaması';s.submit();
+  const raw=s.storage.getItem(api.KEYS.bp);
+  s.get('records').children[0].children[1].children[0].dispatch('click');
+  assert.equal(s.get('note').value,'Özel tansiyon açıklaması');
+  const marker='{"phase":"restoring"}';
+  s.storage.setItem('kalori_restore_pending_v1',marker);
+  s.get('records').children[0].children[1].children[1].dispatch('click');
+  assert.equal(s.get('note').value,'','confirmed Delete detecting pending restore must retire stale private BP Edit note');
+  assert.equal(s.get('records').children.length,0,
+    'pending restore must hide cached BP rows before delayed StorageEvent');
+  assert.equal(s.get('print').disabled,true,'pending restore must disable BP PDF');
+  assert.equal(s.document.activeElement,s.get('records'),'TalkBack focus must return to protected BP history');
+  assert.equal(s.storage.getItem(api.KEYS.bp),raw,'rejected Delete must not touch raw BP records');
+  assert.equal(s.storage.getItem('kalori_restore_pending_v1'),marker,'UI cleanup must preserve recovery marker');
+}
+{
+  // The same race occurs on a *valid* period Save, not just on the
+  // already-covered invalid-form path: the API rejects the write, but the
+  // old private Edit note must be hidden before StorageEvent arrives.
+  const s=screen('period');
+  s.get('start').value='2026-11-15';s.get('end').value='2026-11-18';
+  s.get('note').value='Özel adet açıklaması';s.submit();
+  const raw=s.storage.getItem(api.KEYS.period);
+  s.get('records').children[0].children[1].children[0].dispatch('click');
+  assert.equal(s.get('note').value,'Özel adet açıklaması');
+  const marker='{"phase":"restoring"}';
+  s.storage.setItem('kalori_restore_pending_v1',marker);
+  s.get('note').value='Güncellenmemiş hassas taslak';
+  s.submit();
+  assert.equal(s.get('note').value,'','valid Save detecting pending restore must retire stale private period Edit note');
+  assert.equal(s.get('records').children.length,0,
+    'pending restore must hide cached period rows before delayed StorageEvent');
+  assert.equal(s.get('print').disabled,true,'pending restore must disable period PDF');
+  assert.equal(s.document.activeElement,s.get('records'),'TalkBack focus must return to protected period history');
+  assert.equal(s.storage.getItem(api.KEYS.period),raw,'rejected Save must not touch raw period records');
+  assert.equal(s.storage.getItem('kalori_restore_pending_v1'),marker,'UI cleanup must preserve recovery marker');
+}
+{
   // Repeated identical screen-reader labels leave the user unable to tell
   // which sensitive measurement/cycle is about to be edited or deleted.
   const s=screen('bp');

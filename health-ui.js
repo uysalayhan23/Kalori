@@ -110,6 +110,15 @@
     blocked=true;data={records:[]};reset();render();
     try{records.tabIndex=-1;records.focus();}catch(error){}
   }
+  function suspendAfterRestoreCollision(){
+    // A valid Save or confirmed Delete may first discover an in-progress
+    // v3 restore through the storage API, before the other tab's StorageEvent.
+    // The write outcome is uncertain; neither the cached history nor an
+    // old private Edit note can remain visible as completed health data.
+    retireBrowserReports();reset();reload();
+    try{records.tabIndex=-1;records.focus();}catch(error){}
+    uncertainRestoreWrite();
+  }
   function refreshBeforeHistoryNavigation(){
     // Date filters and paging can be tapped before another tab's StorageEvent
     // arrives. Rendering the cached history here would revive a superseded
@@ -195,7 +204,7 @@
       // A storage provider can persist the write and then throw. Neither a
       // stale completed PDF nor a pending report is safe in that ambiguity.
       retireBrowserReports();
-      if(restorePending())uncertainRestoreWrite();
+      if(restorePending())suspendAfterRestoreCollision();
       else if(error.code==='STALE_EDIT'){
         // A stale Sil click can be observed before the other tab's StorageEvent.
         // The deletion is correctly rejected, but its obsolete Edit form may
@@ -278,7 +287,7 @@
     try{data=editing?api.saveRow(localStorage,kind,row,editBaseline):api.createRow(localStorage,kind,row);retireBrowserReports();reset();render();feedback('Kayıt kaydedildi.');}
     catch(error){
       retireBrowserReports();
-      if(restorePending())uncertainRestoreWrite();
+      if(restorePending())suspendAfterRestoreCollision();
       else if(error.code==='PERIOD_OVERLAP')feedback('Seçtiğin günler başka bir adet dönemiyle çakışıyor. Mevcut dönemi düzenleyebilirsin.',true);
       else if(error.code==='STALE_EDIT'){
         // A rejected Save can be the first observable sign of a cross-tab

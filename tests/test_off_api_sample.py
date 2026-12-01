@@ -8,6 +8,29 @@ from fetch_off_turkey_sample import from_api,main
 from import_openfoodfacts import row_to_product
 
 class APISampleTests(unittest.TestCase):
+    def test_api_invisible_cf_label_claim_does_not_publish_product(self):
+        """Source API may return visibly identical but distinct invisible brand claims."""
+        for field,tainted in (
+            ("product_name_tr","Sentetik\u200b ürün"),
+            ("brands","Örnek\u2060 marka"),
+            ("quantity","45\u00ad g"),
+            ("stores","BİM\u200b"),
+        ):
+            with self.subTest(field=field),tempfile.TemporaryDirectory() as directory:
+                target=Path(directory)/"packaged-foods.js"
+                original="globalThis.KaloriPackagedFoods=[];\n"
+                target.write_text(original,encoding="utf-8")
+                item={"code":"8691234567890","product_name_tr":"Sentetik ürün",
+                      "countries_tags":["en:turkey"],"brands":"Örnek marka",
+                      "nutriments":{"energy-kcal_100g":145},field:tainted}
+                body=io.BytesIO(json.dumps({"products":[item]},ensure_ascii=False).encode("utf-8"))
+                with mock.patch("fetch_off_turkey_sample.urllib.request.urlopen",
+                                return_value=body),\
+                     mock.patch.object(sys,"argv",["fetch_off_turkey_sample.py","--output",str(target)]):
+                    with self.assertRaises(SystemExit) as failure:main()
+                self.assertEqual(failure.exception.code,3)
+                self.assertEqual(target.read_text(encoding="utf-8"),original)
+
     def test_api_nonzero_raw_energy_underflow_never_publishes_false_zero(self):
         """A real 1e-400 OFF measurement cannot become a verified 0 kcal."""
         for raw_energy in (b"1e-400", b"-1e-400"):

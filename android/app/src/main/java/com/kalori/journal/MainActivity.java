@@ -653,8 +653,10 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView browser,String url){
                 // A failed renderer may report a missing navigation URL.
-                // Never treat an unreadable page as a completed migration.
-                if(url==null)return;
+                // A queued callback from a retired WebView or destroyed
+                // Activity must never execute migration JavaScript against
+                // private data or block the active six-origin capture.
+                if(activityDestroyed || browser==null || browser!=view || url==null)return;
                 if(legacyPageIndex<LEGACY_PAGES.length && url.equals(LEGACY_ORIGIN+LEGACY_PAGES[legacyPageIndex])){
                     if(!legacyCaptureBusy){legacyCaptureBusy=true;readLegacyStorage(browser);}
                     return;

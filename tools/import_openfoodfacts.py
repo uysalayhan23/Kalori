@@ -53,7 +53,14 @@ MARKET_PATTERN = (
 SOURCE_LABEL_CONTROLS=re.compile(r'[\x00-\x1f\x7f-\x9f\u061c\u200e-\u200f\u202a-\u202e\u2066-\u206f]')
 
 def safe_source_label(value):
-    return isinstance(value,str) and SOURCE_LABEL_CONTROLS.search(value) is None
+    # Invisible Unicode format characters beyond the known bidi controls
+    # can forge a visually identical product, brand, quantity or store label.
+    # E.g. "Ülker\u200b" and "Ülker" look alike, yet are distinct source
+    # claims. Preserve the untrusted raw source by rejecting it rather than
+    # stripping a zero-width space/soft hyphen/word joiner and republishing a
+    # manufactured clean label. Actual Turkish/Arabic letters remain valid.
+    return (isinstance(value,str) and SOURCE_LABEL_CONTROLS.search(value) is None
+            and not any(unicodedata.category(char)=='Cf' for char in value))
 
 def safe_source_timestamp(value):
     """Never publish arbitrary sales text as an OFF source update date.

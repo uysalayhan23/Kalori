@@ -28,6 +28,44 @@ def read_catalog(path):
     return json.loads(path.read_text(encoding="utf-8").split(PREFIX,1)[1].strip().removesuffix(";"))
 
 class ImportIntegrationTests(unittest.TestCase):
+    def test_off_invisible_cf_product_labels_cannot_masquerade_as_sourced_text(self):
+        """Invisible formatting must not turn an altered OFF brand/name into a visual twin.
+
+        U+200B ZERO WIDTH SPACE, U+2060 WORD JOINER and U+00AD SOFT HYPHEN
+        change the underlying source claim while leaving a familiar-looking
+        consumer brand or quantity in the Turkish UI. Reject raw evidence,
+        not silently normalize it into a legitimate-looking label.
+        """
+        row={"code":"8691234567890","product_name_tr":"Sentetik ürün",
+             "brands":"Örnek marka","stores":"BİM","quantity":"45 g",
+             "countries_tags":"en:turkey","energy-kcal_100g":"145"}
+        self.assertIsNotNone(row_to_product(row))
+        self.assertIsNotNone(row_to_product({**row,"product_name_tr":"İçim kaynak"}))
+        self.assertIsNotNone(row_to_product({**row,"product_name_tr":"غذاء عربي"}))
+        for field,tainted in (
+            ("product_name_tr","Sentetik\u200b ürün"),
+            ("brands","Örnek\u2060 marka"),
+            ("quantity","45\u00ad g"),
+            ("stores","BİM\u200b"),
+        ):
+            with self.subTest(field=field):
+                self.assertIsNone(row_to_product({**row,field:tainted}),
+                    "Invisible Cf source text must not become verified product evidence")
+        header,first,*_=FIXTURE.read_text(encoding="utf-8").splitlines()
+        parts=first.split("\t")
+        parts[header.split("\t").index("brands")]="Örnek\u2060 Marka"
+        with tempfile.TemporaryDirectory() as tmp:
+            source=Path(tmp)/"cf-source.tsv"
+            source.write_text(header+"\n"+"\t".join(parts)+"\n",encoding="utf-8")
+            target=Path(tmp)/"packaged-foods.js"
+            old=historic_product("96385074","Korunan sentetik ürün",210)
+            existing_catalog(target,[old])
+            result=subprocess.run([sys.executable,str(IMPORT),"--input",str(source),
+                                   "--output",str(target)],capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(read_catalog(target),[old],
+                "Invisible source brand must not add a seemingly sourced OFF product")
+
     def test_historic_json_underflow_does_not_become_sourced_zero_on_tsv_reimport(self):
         """Keep damaged raw legacy kcal evidence when 1e-400 would parse to 0."""
         with tempfile.TemporaryDirectory() as directory:

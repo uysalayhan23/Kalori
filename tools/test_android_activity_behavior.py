@@ -76,7 +76,7 @@ public final class ActivityBehaviorHarness {
    };}
  }
  static class ProbeWebView extends WebView {
-   int navigations=0,reloads=0,clears=0;
+   int navigations=0,reloads=0,clears=0,evaluations=0;
    boolean throwOnEvaluate=false;
    boolean throwOnLoadUrl=false;
    boolean throwOnDisableFileAccess=false,javascriptDisabled=false;
@@ -106,6 +106,7 @@ public final class ActivityBehaviorHarness {
    };
    @Override public WebSettings getSettings(){return probeSettings;}
    @Override public void evaluateJavascript(String script,ValueCallback<String> callback){
+     evaluations++;
      if(throwOnEvaluate)throw new IllegalStateException("WebView renderer detached");
      if(divertDuringCapture!=null && script.contains("JSON.stringify(data)"))
        lastUrl=divertDuringCapture; // Main-frame navigation races the delayed JS callback.
@@ -1448,6 +1449,36 @@ public final class ActivityBehaviorHarness {
    runMigration(wrongActivity,"restoreLegacyStorage",web[0]);
    check(wrongOrigin.commits==0 && web[0].reloads==0 && !wrongOrigin.migrationComplete,
      "a legacy file-origin page must never be allowed to report HTTPS migration completion");
+   // Android may deliver a previously queued page-finished signal after a
+   // WebView is retired or its Activity is destroyed. This signal must not
+   // execute private-data migration JavaScript in the stale renderer.
+   MigrationPrefs retiredCapturePrefs=new MigrationPrefs();
+   CheckActivity retiredCapture=new CheckActivity();retiredCapture.startupPrefs=retiredCapturePrefs;
+   retiredCapture.onCreate(null);
+   android.webkit.WebViewClient retiredCaptureClient=WebView.lastWebViewClient;
+   ProbeWebView currentCapture=new ProbeWebView(retiredCapture),oldCapture=new ProbeWebView(retiredCapture);
+   currentCapture.lastUrl="file:///android_asset/index.html";
+   oldCapture.lastUrl=currentCapture.lastUrl;
+   set(retiredCapture,"view",currentCapture);
+   retiredCaptureClient.onPageFinished(oldCapture,oldCapture.lastUrl);
+   check(oldCapture.evaluations==0 && !((Boolean)get(retiredCapture,"legacyCaptureBusy")),
+     "retired legacy renderer must not execute storage capture or strand the active capture guard");
+   retiredCaptureClient.onPageFinished(currentCapture,currentCapture.lastUrl);
+   check(currentCapture.evaluations==1,
+     "valid active legacy renderer must still capture the source storage");
+   MigrationPrefs destroyedRestorePrefs=new MigrationPrefs();
+   destroyedRestorePrefs.captureComplete=true;
+   CheckActivity destroyedRestore=new CheckActivity();destroyedRestore.startupPrefs=destroyedRestorePrefs;
+   destroyedRestore.onCreate(null);
+   android.webkit.WebViewClient destroyedRestoreClient=WebView.lastWebViewClient;
+   ProbeWebView lateHttps=new ProbeWebView(destroyedRestore);
+   lateHttps.lastUrl="https://appassets.androidplatform.net/assets/index.html";
+   set(destroyedRestore,"view",lateHttps);
+   destroyedRestore.onDestroy();
+   destroyedRestoreClient.onPageFinished(lateHttps,lateHttps.lastUrl);
+   check(lateHttps.evaluations==0 && destroyedRestorePrefs.commits==0 &&
+     !destroyedRestorePrefs.migrationComplete,
+     "destroyed Activity must not run stale HTTPS private-data restore JavaScript");
    System.out.println("PASS: corrupt migration-startup preferences, legacy retries, denied SAF launches, SAF picker/backup, write errors and recreation.");
  }
 }
