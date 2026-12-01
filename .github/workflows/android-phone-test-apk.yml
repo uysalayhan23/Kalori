@@ -1,0 +1,69 @@
+name: Kalori Android phone-test APK
+
+# Run once when this workflow is first added to main. Later builds are manual.
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/android-phone-test-apk.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kalori-phone-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  debug-apk:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out the requested main revision
+        uses: actions/checkout@v4
+
+      - name: Set up Temurin JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK Platform 35 and Build-Tools 34
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;34.0.0"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Run all pre-APK regression tests
+        run: python3 tools/verify_pre_apk.py --release
+
+      - name: Assemble test-only Android debug APK
+        run: gradle --no-daemon --stacktrace -p android :app:assembleDebug
+
+      - name: Check APK contents and record SHA-256
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          for asset in index.html meal-builder.html foods.html history.html profile.html barcode.html tracking.html blood-pressure.html period-tracker.html journal-data.js full-backup.js health-ui.js food-search.js food-catalog.js packaged-foods.js usda-foods.js kalori-ui.css kalori-nav.js; do
+            unzip -Z1 "$APK" | grep -Fx "assets/$asset"
+          done
+          sha256sum "$APK" | tee android/app/build/outputs/apk/debug/Kalori-debug-SHA256.txt
+
+      - name: Upload APK for physical Android acceptance
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kalori-Android-debug-telefon-testi
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/debug/Kalori-debug-SHA256.txt
+          if-no-files-found: error
+          retention-days: 7
