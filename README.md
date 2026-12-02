@@ -1,5 +1,17 @@
 # Kalori — Beslenme Günlüğü ve Planlayıcı
 
+## 39. tur — 2026-12-02 (güncel kabul ve teslim)
+
+Bu bölüm önceki tur durumlarının güncel devamıdır; tarihçe korunmuştur. Kabul edilmiş ürün commit'i `bf3d4af38450d3d27e1cc9e3c32b4da508126136`, tree `1e2b57470f9a142d9fb248f4fa09389a7417ae5a`, parent `8816d5b78dc29e80bc4a725e5372cc7ebb5ac7d9`. 121 dosya, 117 değişmeyen ve dört değişen/yeni kaynak. Geçici CI dosyaları ürün tree'sinde yok.
+
+- 320 px Bugün ekranında sabit alt gezinme kontrolü örtüyordu: RED bottom 739.703125, navTop 668, örtüşme 71.703125 px. CSS scroll-padding-bottom ile onarıldı. 320/360/390/430 px, %100/%200 ve beş ana ekran için 17 gerçek Chromium görünürlük ölçümü PASS; 23 kombinasyonda uygun hedef bulunmadı. 40/40 PASS değildir.
+- Service worker cache v87; eski/yeni cache koruma testi PASS. Değişiklikler: kalori-ui.css, service-worker.js, tests/service-worker.test.cjs, tools/verify_navigation_visibility_browser.py.
+- [Gerçek Android kabulü](https://github.com/uysalayhan23/Kalori/actions/runs/46917441465): SUCCESS attempt 1, job 143589255497. Python 109/109 skip 0, Node 41 test dosyası, Gradle 8.9 / JDK 17.0.21.1 / SDK35 / Build-Tools34; BUILD SUCCESSFUL in 40s, 18/18 görev, generated/merged asset byte eşliği 28/28. Test öncesi/sonrası aday tree aynı. 38. tur resmi USDA 13224 denetimi değişmeyen gıda blobları üzerinden korunur; yeni USDA arşiv denetimi iddiası yok. OFF85, 223 karantina, 13504 ham kayıt, v3 güvenliği korunur.
+- Artifact 15626840375, 10737 bayt; GitHub SHA256 ef3026f57ba021c5096d5e115e18ec50e4976513a99e877a9d04654824bcce16. [Kanıt](https://github.com/uysalayhan23/Kalori/actions/runs/46917441465). 38. tur kurtarma ZIP SHA256 13c3369080dcc4751ffeedb9b7ad1f351ceb0314064bfe65aa010e68806b8346.
+- CI Pages 46917436961 SUCCESS, ürün Pages 46918733061 SUCCESS. Belge commit'i öncesi toplam 7/10 Actions; belge teslimi otomatik Pages tetiklerse 8/10. Canlı run listesini kontrol et; gereksiz Actions başlatma.
+- Yalnız mevcut main, expected-HEAD force=false, yeni dal/PR/force-push yok. GitHub aboneliği, ödeme, faturalandırma, hesap planı ve bağlantı ayarlarına müdahale yok. Mevcut saatlik otomasyonu değiştirme.
+- Fiziksel Android, gerçek SAF/PDF/TalkBack, yükseltme, offline açılış ve güç kesintisi kabulü açık. Ara APK yok. 39. tur kaynak ve otomatik kabul tamamlanmıştır; tamamlanan derlemeyi yeniden çalıştırma. Birleşik 39. tur kurtarma paketi ancak gerçek bayt ve SHA256 doğrulamasıyla tamamlanmış sayılır.
+
 ## 2 Aralık 2026 — 38. tur kaynak teslimi (güncel durum)
 
 Bu kayıt önceki tarihsel taslak/NOT RUN durumlarının yerine güncel durum olarak okunur; eski kayıtlar tarihçe olarak korunmuştur. Kabul edilmiş ürün commit'i `579ab270804fdc97339698bf3b762a2e97743b76`, tree `86a0643c13fbcf41d601a3a28b604e62460eec99`, parent `6bee46a7d4cb61538968abeed343d1e76257e74a`. 120 kaynak, 36 değişen/yeni, 84 değişmeyen, 0 özgün silme; üç geçici CI dosyası yalnız yeni tree'den kaldırıldı. Expected-HEAD force=false [skip ci] teslim ve uzak readback PASS.
