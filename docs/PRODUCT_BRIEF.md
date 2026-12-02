@@ -1,5 +1,16 @@
 # Kalori — kalıcı ürün ve geliştirme talimatı
 
+## 40. tur — 2026-12-02 (güncel kabul ve teslim)
+
+Kabul edilmiş ürün commit'i `54557afca570a332f8e7d66e690720c3d1635ed2`, tree `cf99841b5b6d60894368059a2024f1422d8d1698`, parent `fbc5334dfd8a9d710a4d157c68661559a55b50e3`. 121 kaynak, 117 değişmeyen, dört değişen, sıfır silinen; geçici beş CI dosyası ürün tree'sinden kaldırıldı. Önceki tarihçe korunur.
+
+- Beş ekran, 320/360/390/430 px, %100/%200 yazı: RED 22/40 başarısız kombinasyon; GREEN 40/40, 432/432 görünür kontrol ve 88/88 dokunma hedefi. Yatay taşma ve minimum 44 px hedefler onarıldı. Gömülü Chromium HTML/CSS ölçümü; gerçek WebView, TalkBack veya fiziksel cihaz kabulü değildir. Cache v88.
+- [Android kabulü](https://github.com/uysalayhan23/Kalori/actions/runs/46924764153): SUCCESS attempt1, job 143616232203. Python109/109 skip0, Node41 dosya, JDK17.0.21.1, Gradle8.9, SDK35, Build-Tools34; BUILD SUCCESSFUL in 43s, 18/18 görev, generated/merged asset byte eşliği 28/28. Test öncesi/sonrası tree aynı. Önceki resmi USDA13224 denetimi değişmeyen gıda blobları üzerinden korunur; OFF85, 223 karantina, 13504 ham kayıt ve v3 güvenliği korunur.
+- Artifact15629133317, 10743 bayt, SHA256 a36c66c9f4a6b582d1fccc699662be760798dd231a2406404ebda957bf8e63c9, CRC8/8 ve yerel aday ile 28 asset SHA256 eşliği doğrulandı. Aday QA ZIP SHA256 51d014cff90519e4e67381a73452e3ffbf56050c15e11c8791ad7ed855e232b6; önceki 39 kurtarma SHA256 92848759ea192cba37a6b7746e3cdc87ab487588863f5f9256807d4a818ebd25.
+- Kullanıcı toplam Actions iznini 12 olarak güncelledi. CI Pages46924763126 SUCCESS. Ürün Pages46926171333 son kayıt IN_PROGRESS; belge commit'i öncesi toplam11/12 kullanıldı. Belge Pages dahil 12/12 sınırı; canlı sonuç kontrolü dışında yeni Actions başlatma. Yeni izin olmadan bütçeyi aşma.
+- Yalnız mevcut main, expected-HEAD force=false, yeni dal/PR/force-push/repo silme yok. GitHub aboneliği, ödeme, faturalandırma, hesap planı ve bağlantı ayarlarına müdahale yok. Otomasyonu değiştirme. Ara APK yok.
+- Fiziksel Android/SAF/PDF/TalkBack/yükseltme/offline ilk açılış/güç kesintisi kabulü açık. 40. tur kaynak ve otomatik Android kabulü tamamlandı; başarılı derlemeyi tekrar çalıştırma. Nihai kurtarma ancak gerçek bayt ve SHA256 doğrulamasıyla tamamlanmış sayılır.
+
 ## 39. tur — 2026-12-02 (güncel kabul ve teslim)
 
 Bu bölüm önceki tur durumlarının güncel devamıdır; tarihçe korunmuştur. Kabul edilmiş ürün commit'i `bf3d4af38450d3d27e1cc9e3c32b4da508126136`, tree `1e2b57470f9a142d9fb248f4fa09389a7417ae5a`, parent `8816d5b78dc29e80bc4a725e5372cc7ebb5ac7d9`. 121 dosya, 117 değişmeyen ve dört değişen/yeni kaynak. Geçici CI dosyaları ürün tree'sinde yok.
