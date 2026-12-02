@@ -668,7 +668,189 @@
     });
     return ranking.slice(0,Math.max(0,limit)).map(({food})=>food);
   }
-  const api=Object.freeze({normalize,label,displayLabel,displayJournalEntry,foodQuery,search});
+  // Daily Turkish catalogue: explicit source identity + original household measure.
+  // This is a presentation allowlist, not a new nutrition dataset or an origin claim.
+  // Untranslated records are retained in storage/backup but excluded from new discovery.
+  const dailyRecords=Object.freeze({
+    "usda-173424":{"name":"Egg, whole, cooked, hard-boiled","title":"Haşlanmış yumurta","category":"Kahvaltılık","portions":[{"sourceLabel":"large","label":"1 adet (büyük)","grams":50},{"sourceLabel":"tbsp","label":"1 yemek kaşığı (doğranmış)","grams":8.5}]},
+    "usda-2707158":{"name":"Egg, whole, fried with oil","title":"Yağda yumurta","category":"Kahvaltılık","portions":[{"sourceLabel":"1 egg","label":"1 adet","grams":55}]},
+    "usda-2707156":{"name":"Egg, whole, fried no added fat","title":"Yağsız tavada yumurta","category":"Kahvaltılık","portions":[{"sourceLabel":"1 egg","label":"1 adet","grams":50}]},
+    "usda-2707598":{"name":"Bread, white","title":"Beyaz ekmek","category":"Kahvaltılık","portions":[{"sourceLabel":"1 medium or regular slice","label":"1 dilim (orta)","grams":28},{"sourceLabel":"1 small or thin/very thin slice","label":"1 dilim (ince)","grams":24},{"sourceLabel":"1 large or thick slice","label":"1 dilim (kalın)","grams":43}]},
+    "usda-2707709":{"name":"Bread, whole wheat","title":"Tam buğday ekmeği","category":"Kahvaltılık","portions":[{"sourceLabel":"1 medium or regular slice","label":"1 dilim (orta)","grams":36},{"sourceLabel":"1 small or thin/very thin slice","label":"1 dilim (ince)","grams":24},{"sourceLabel":"1 large or thick slice","label":"1 dilim (kalın)","grams":43}]},
+    "usda-2707755":{"name":"Bread, rye","title":"Çavdar ekmeği","category":"Kahvaltılık","portions":[{"sourceLabel":"1 medium or regular slice","label":"1 dilim (orta)","grams":32}]},
+    "usda-2705714":{"name":"Cheese, Feta","title":"Beyaz peynir (feta türü)","category":"Kahvaltılık","portions":[{"sourceLabel":"1 wedge (1.33 oz)","label":"1 parça","grams":38}]},
+    "usda-2710088":{"name":"Olives, NFS","title":"Zeytin (türü belirtilmemiş)","category":"Kahvaltılık","portions":[{"sourceLabel":"1 olive","label":"1 adet","grams":5}]},
+    "usda-2709719":{"name":"Tomatoes, raw","title":"Domates","category":"Sebze","portions":[{"sourceLabel":"1 whole","label":"1 adet","grams":125},{"sourceLabel":"1 slice","label":"1 dilim","grams":20},{"sourceLabel":"1 cherry","label":"1 adet kiraz domates","grams":17}]},
+    "usda-2709784":{"name":"Cucumber, raw","title":"Salatalık","category":"Sebze","portions":[{"sourceLabel":"1 regular","label":"1 adet (orta)","grams":200},{"sourceLabel":"1 miniature","label":"1 adet (küçük)","grams":65},{"sourceLabel":"1 piece/slice","label":"1 dilim","grams":10}]},
+    "usda-171284":{"name":"Yogurt, plain, whole milk","title":"Tam yağlı sade yoğurt","category":"Süt ürünleri","portions":[{"sourceLabel":"container (6 oz)","label":"1 küçük kap (170 g)","grams":170},{"sourceLabel":"container (4 oz)","label":"1 kap (113 g)","grams":113},{"sourceLabel":"cup (8 fl oz)","label":"1 porsiyon (kaynak ölçüsü)","grams":245}]},
+    "usda-2705385":{"name":"Milk, whole","title":"Tam yağlı süt","category":"Süt ürünleri","portions":[{"sourceLabel":"1 cup","label":"1 porsiyon (kaynak ölçüsü)","grams":244}]},
+    "usda-2709215":{"name":"Apple, raw","title":"Elma","category":"Meyve","portions":[{"sourceLabel":"1 medium","label":"1 adet (orta)","grams":200},{"sourceLabel":"1 small","label":"1 adet (küçük)","grams":165},{"sourceLabel":"1 large","label":"1 adet (büyük)","grams":242},{"sourceLabel":"1 slice","label":"1 dilim","grams":25}]},
+    "usda-169105":{"name":"Tangerines, (mandarin oranges), raw","title":"Mandalina","category":"Meyve","portions":[{"sourceLabel":"medium (2-1/2\" dia)","label":"1 adet (orta)","grams":88},{"sourceLabel":"small (2-1/4\" dia)","label":"1 adet (küçük)","grams":76},{"sourceLabel":"large (2-3/4\" dia)","label":"1 adet (büyük)","grams":120}]},
+    "usda-169097":{"name":"Oranges, raw, all commercial varieties","title":"Portakal","category":"Meyve","portions":[{"sourceLabel":"fruit (2-5/8\" dia)","label":"1 adet (orta)","grams":131},{"sourceLabel":"small (2-3/8\" dia)","label":"1 adet (küçük)","grams":96},{"sourceLabel":"large (3-1/16\" dia)","label":"1 adet (büyük)","grams":184}]},
+    "usda-173944":{"name":"Bananas, raw","title":"Muz","category":"Meyve","portions":[{"sourceLabel":"medium (7\" to 7-7/8\" long)","label":"1 adet (orta)","grams":118},{"sourceLabel":"small (6\" to 6-7/8\" long)","label":"1 adet (küçük)","grams":101},{"sourceLabel":"large (8\" to 8-7/8\" long)","label":"1 adet (büyük)","grams":136}]},
+    "usda-169118":{"name":"Pears, raw","title":"Armut","category":"Meyve","portions":[{"sourceLabel":"medium","label":"1 adet (orta)","grams":178},{"sourceLabel":"small","label":"1 adet (küçük)","grams":148},{"sourceLabel":"large","label":"1 adet (büyük)","grams":230}]},
+    "usda-2709249":{"name":"Peach, raw","title":"Şeftali","category":"Meyve","portions":[{"sourceLabel":"1 fruit","label":"1 adet","grams":150}]},
+    "usda-2709221":{"name":"Apricot, raw","title":"Kayısı","category":"Meyve","portions":[{"sourceLabel":"1 apricot","label":"1 adet","grams":35}]},
+    "usda-169949":{"name":"Plums, raw","title":"Erik","category":"Meyve","portions":[{"sourceLabel":"fruit (2-1/8\" dia)","label":"1 adet","grams":66}]},
+    "usda-2709231":{"name":"Cherries, raw","title":"Kiraz","category":"Meyve","portions":[{"sourceLabel":"1 cherry","label":"1 adet","grams":7}]},
+    "usda-2709237":{"name":"Grapes, raw","title":"Üzüm","category":"Meyve","portions":[{"sourceLabel":"1 grape","label":"1 adet","grams":7}]},
+    "usda-2709283":{"name":"Strawberries, raw","title":"Çilek","category":"Meyve","portions":[{"sourceLabel":"1 fruit","label":"1 adet","grams":18}]},
+    "usda-2709239":{"name":"Kiwi fruit, raw","title":"Kivi","category":"Meyve","portions":[{"sourceLabel":"1 fruit","label":"1 adet","grams":75}]},
+    "usda-2709267":{"name":"Pomegranate, raw","title":"Nar","category":"Meyve","portions":[{"sourceLabel":"1 fruit","label":"1 adet","grams":250}]},
+    "usda-2709270":{"name":"Watermelon, raw","title":"Karpuz","category":"Meyve","portions":[{"sourceLabel":"1 medium wedge/slice","label":"1 dilim (orta)","grams":325},{"sourceLabel":"1 small wedge/slice","label":"1 dilim (küçük)","grams":218},{"sourceLabel":"1 large wedge/slice","label":"1 dilim (büyük)","grams":432}]},
+    "usda-173021":{"name":"Figs, raw","title":"İncir","category":"Meyve","portions":[{"sourceLabel":"medium (2-1/4\" dia)","label":"1 adet (orta)","grams":50},{"sourceLabel":"small (1-1/2\" dia)","label":"1 adet (küçük)","grams":40},{"sourceLabel":"large (2-1/2\" dia)","label":"1 adet (büyük)","grams":64}]},
+    "usda-2709660":{"name":"Carrots, raw","title":"Havuç","category":"Sebze","portions":[{"sourceLabel":"1 regular carrot","label":"1 adet","grams":60},{"sourceLabel":"1 piece/slice","label":"1 dilim","grams":5}]},
+    "usda-2709795":{"name":"Onions, raw","title":"Soğan","category":"Sebze","portions":[{"sourceLabel":"1 whole","label":"1 adet","grams":148},{"sourceLabel":"1 slice","label":"1 dilim","grams":15}]},
+    "usda-170438":{"name":"Potatoes, boiled, cooked in skin, flesh, without salt","title":"Haşlanmış patates (tuzsuz)","category":"Sebze","portions":[{"sourceLabel":"potato (2-1/2\" dia, sphere)","label":"1 adet","grams":136}]},
+    "usda-2709789":{"name":"Lettuce, raw","title":"Marul","category":"Sebze","portions":[{"sourceLabel":"1 leaf","label":"1 yaprak","grams":8}]},
+    "usda-2709614":{"name":"Spinach, raw","title":"Ispanak (çiğ)","category":"Sebze","portions":[{"sourceLabel":"1 leaf","label":"1 yaprak","grams":10}]},
+    "usda-2709643":{"name":"Broccoli, raw","title":"Brokoli (çiğ)","category":"Sebze","portions":[{"sourceLabel":"1 floweret","label":"1 parça","grams":10}]},
+    "usda-2707462":{"name":"Soup, lentil","title":"Mercimek çorbası (genel tarif)","category":"Yemek","portions":[{"sourceLabel":"1 cup","label":"1 küçük kase (yaklaşık kaynak ölçüsü)","grams":255}]},
+    "usda-172421":{"name":"Lentils, mature seeds, cooked, boiled, without salt","title":"Haşlanmış mercimek (tuzsuz)","category":"Yemek","portions":[{"sourceLabel":"cup","label":"1 porsiyon (kaynak ölçüsü)","grams":198},{"sourceLabel":"tbsp","label":"1 yemek kaşığı","grams":12.3}]},
+    "usda-173757":{"name":"Chickpeas (garbanzo beans, bengal gram), mature seeds, cooked, boiled, without salt","title":"Haşlanmış nohut (tuzsuz)","category":"Yemek","portions":[{"sourceLabel":"cup","label":"1 porsiyon (kaynak ölçüsü)","grams":164}]},
+    "usda-173740":{"name":"Beans, kidney, all types, mature seeds, cooked, boiled, without salt","title":"Haşlanmış kırmızı fasulye (tuzsuz)","category":"Yemek","portions":[{"sourceLabel":"cup","label":"1 porsiyon (kaynak ölçüsü)","grams":177},{"sourceLabel":"tbsp","label":"1 yemek kaşığı","grams":11}]},
+    "usda-170287":{"name":"Bulgur, cooked","title":"Pişmiş bulgur","category":"Yemek","portions":[{"sourceLabel":"tbsp","label":"1 yemek kaşığı","grams":8.4},{"sourceLabel":"cup","label":"1 porsiyon (kaynak ölçüsü)","grams":182}]},
+    "usda-2708402":{"name":"Rice, cooked, NFS","title":"Pişmiş pirinç (tarif belirtilmemiş)","category":"Yemek","portions":[{"sourceLabel":"1 cup, cooked","label":"1 porsiyon (kaynak ölçüsü)","grams":158}]},
+    "usda-2708357":{"name":"Pasta, cooked","title":"Pişmiş makarna","category":"Yemek","portions":[{"sourceLabel":"1 cup, cooked","label":"1 porsiyon (kaynak ölçüsü)","grams":140}]},
+    "usda-2709064":{"name":"Grape leaves stuffed with rice","title":"Pirinçli yaprak sarma (genel tarif)","category":"Yemek","portions":[{"sourceLabel":"1 roll","label":"1 adet","grams":56}]},
+    "usda-2709074":{"name":"Stuffed pepper, with rice, meatless","title":"Pirinçli etsiz biber dolması (genel tarif)","category":"Yemek","portions":[{"sourceLabel":"1/2 pepper with filling","label":"Yarım adet","grams":149}]},
+    "usda-171477":{"name":"Chicken, broilers or fryers, breast, meat only, cooked, roasted","title":"Fırında tavuk göğsü (derisiz)","category":"Yemek","portions":[{"sourceLabel":"breast, bone and skin removed","label":"1 parça","grams":86}]},
+    "usda-169141":{"name":"Beans, snap, green, cooked, boiled, drained, without salt","title":"Haşlanmış taze fasulye (tuzsuz)","category":"Yemek","portions":[{"sourceLabel":"cup","label":"1 porsiyon (kaynak ölçüsü)","grams":125}]},
+    "usda-169967":{"name":"Broccoli, cooked, boiled, drained, without salt","title":"Haşlanmış brokoli (tuzsuz)","category":"Yemek","portions":[{"sourceLabel":"cup, chopped","label":"1 porsiyon (kaynak ölçüsü)","grams":78},{"sourceLabel":"spear (about 5\" long)","label":"1 parça","grams":37}]},
+    "usda-171998":{"name":"Fish, salmon, Atlantic, wild, cooked, dry heat","title":"Fırınlanmış somon","category":"Yemek","portions":[{"sourceLabel":"fillet","label":"1 fileto","grams":154}]},
+    "usda-2707402":{"name":"Hummus, plain","title":"Humus (sade)","category":"Yemek","portions":[{"sourceLabel":"1 tablespoon","label":"1 yemek kaşığı","grams":15}]},
+    "usda-2707485":{"name":"Almonds, NFS","title":"Badem (türü belirtilmemiş)","category":"Kuruyemiş","portions":[{"sourceLabel":"1 nut","label":"1 adet","grams":1.2}]},
+    "usda-2707502":{"name":"Hazelnuts","title":"Fındık","category":"Kuruyemiş","portions":[{"sourceLabel":"1 nut","label":"1 adet","grams":1.5}]},
+    "usda-2707531":{"name":"Walnuts, excluding honey roasted","title":"Ceviz (balla kavrulmamış)","category":"Kuruyemiş","portions":[{"sourceLabel":"1 nut","label":"1 adet","grams":2}]},
+    "usda-2707587":{"name":"Tahini","title":"Tahin","category":"Kahvaltılık","portions":[{"sourceLabel":"1 tablespoon","label":"1 yemek kaşığı","grams":15}]},
+    "usda-2710281":{"name":"Honey","title":"Bal","category":"Kahvaltılık","portions":[{"sourceLabel":"1 tablespoon","label":"1 yemek kaşığı","grams":20}]},
+    "usda-2710154":{"name":"Butter, NFS","title":"Tereyağı (türü belirtilmemiş)","category":"Kahvaltılık","portions":[{"sourceLabel":"1 tablespoon","label":"1 yemek kaşığı","grams":14},{"sourceLabel":"1 pat","label":"1 parça","grams":7}]},
+    "usda-171413":{"name":"Oil, olive, salad or cooking","title":"Zeytinyağı","category":"Temel gıda","portions":[{"sourceLabel":"tablespoon","label":"1 yemek kaşığı","grams":13.5},{"sourceLabel":"tsp","label":"1 çay kaşığı","grams":4.5}]},
+    "usda-2708489":{"name":"Oats, raw","title":"Yulaf (çiğ)","category":"Temel gıda","portions":[{"sourceLabel":"1 cup","label":"1 porsiyon (kaynak ölçüsü)","grams":80}]},
+    "usda-2710488":{"name":"Tea, hot, leaf, black","title":"Demlenmiş siyah çay","category":"İçecek","portions":[{"sourceLabel":"1 cup","label":"1 porsiyon (kaynak ölçüsü)","grams":240}]},
+    "usda-2710377":{"name":"Coffee, Turkish","title":"Türk kahvesi (kaynak tarifi)","category":"İçecek","portions":[{"sourceLabel":"1 fl oz","label":"1 kaynak ölçüsü (31 g)","grams":31}]},
+    "usda-2709077":{"name":"Rice pilaf","title":"Pirinç pilavı (genel tarif)","category":"Yemek","portions":[{"sourceLabel":"1 cup","label":"1 porsiyon (kaynak ölçüsü)","grams":206}]},
+    "usda-2708439":{"name":"Bulgur, fat added","title":"Yağlı bulgur pilavı (genel tarif)","category":"Yemek","portions":[{"sourceLabel":"1 cup, cooked","label":"1 porsiyon (kaynak ölçüsü)","grams":140}]},
+    "usda-2708044":{"name":"Baklava","title":"Baklava (genel tarif)","category":"Tatlı","portions":[{"sourceLabel":"1 piece","label":"1 adet","grams":80}]},
+    "usda-2706621":{"name":"Stuffed grape leaves with beef and rice","title":"Kıymalı yaprak sarma (dana etli, genel tarif)","category":"Yemek","portions":[{"sourceLabel":"1 roll","label":"1 adet","grams":21}]},
+    "usda-2709073":{"name":"Stuffed pepper, with rice and meat","title":"Etli biber dolması (genel tarif)","category":"Yemek","portions":[{"sourceLabel":"1/2 pepper with filling","label":"Yarım adet","grams":149}]},
+    "usda-2709757":{"name":"Soup, tomato","title":"Domates çorbası (genel tarif)","category":"Yemek","portions":[{"sourceLabel":"1 cup","label":"1 porsiyon (kaynak ölçüsü)","grams":245}]},
+    "usda-175203":{"name":"Beans, white, mature seeds, cooked, boiled, without salt","title":"Haşlanmış kuru fasulye (beyaz, tuzsuz)","category":"Yemek","portions":[{"sourceLabel":"cup","label":"1 porsiyon (kaynak ölçüsü)","grams":179},{"sourceLabel":"tbsp","label":"1 yemek kaşığı","grams":11.2}]},
+    "usda-170420":{"name":"Peas, green, cooked, boiled, drained, without salt","title":"Haşlanmış bezelye (tuzsuz)","category":"Yemek","portions":[{"sourceLabel":"cup","label":"1 porsiyon (kaynak ölçüsü)","grams":160}]},
+    "usda-2709168":{"name":"Lemon, raw","title":"Limon","category":"Meyve","portions":[{"sourceLabel":"1 fruit","label":"1 adet","grams":65},{"sourceLabel":"1 slice or wedge","label":"1 dilim","grams":8}]},
+    "usda-2709212":{"name":"Raisins","title":"Kuru üzüm","category":"Kuruyemiş","portions":[{"sourceLabel":"1 raisin","label":"1 adet","grams":0.5}]},
+    "usda-2709197":{"name":"Apricot, dried","title":"Kuru kayısı","category":"Kuruyemiş","portions":[{"sourceLabel":"1 slice/chunk","label":"1 parça","grams":8}]},
+    "usda-174665":{"name":"Figs, dried, uncooked","title":"Kuru incir","category":"Kuruyemiş","portions":[{"sourceLabel":"fig","label":"1 adet","grams":8.4}]},
+    "usda-170184":{"name":"Nuts, pistachio nuts, raw","title":"Antep fıstığı (çiğ)","category":"Kuruyemiş","portions":[{"sourceLabel":"kernel","label":"1 adet","grams":0.7}]},
+    "usda-168191":{"name":"Dates, medjool","title":"Medjool hurma","category":"Meyve","portions":[{"sourceLabel":"date, pitted","label":"1 adet","grams":24}]},
+    "usda-172187":{"name":"Egg, whole, cooked, scrambled","title":"Çırpılmış yumurta (genel tarif)","category":"Kahvaltılık","portions":[{"sourceLabel":"large","label":"1 büyük yumurta ölçüsü","grams":61},{"sourceLabel":"tbsp","label":"1 yemek kaşığı","grams":13.7}]},
+    "usda-2707134":{"name":"Soup, chicken","title":"Tavuk çorbası (genel tarif)","category":"Yemek","portions":[{"sourceLabel":"1 cup","label":"1 küçük kase (yaklaşık kaynak ölçüsü)","grams":245}]},
+    "usda-2709149":{"name":"Soup, chicken noodle","title":"Şehriyeli tavuk çorbası (genel tarif)","category":"Yemek","portions":[{"sourceLabel":"1 cup","label":"1 küçük kase (yaklaşık kaynak ölçüsü)","grams":245}]},
+    "usda-2710113":{"name":"Soup, vegetable","title":"Sebze çorbası (genel tarif)","category":"Yemek","portions":[{"sourceLabel":"1 cup","label":"1 küçük kase (yaklaşık kaynak ölçüsü)","grams":245}]},
+    "usda-2707453":{"name":"Soup, bean","title":"Fasulye çorbası (genel tarif)","category":"Yemek","portions":[{"sourceLabel":"1 cup","label":"1 küçük kase (yaklaşık kaynak ölçüsü)","grams":255}]},
+    "usda-2708404":{"name":"Rice, white, cooked, made with oil","title":"Sıvı yağlı pişmiş pirinç","category":"Yemek","portions":[{"sourceLabel":"1 cup, cooked","label":"1 porsiyon (kaynak ölçüsü)","grams":163}]},
+    "usda-2708405":{"name":"Rice, white, cooked, made with butter","title":"Tereyağlı pişmiş pirinç","category":"Yemek","portions":[{"sourceLabel":"1 cup, cooked","label":"1 porsiyon (kaynak ölçüsü)","grams":163}]},
+    "usda-2708408":{"name":"Rice, white, cooked, no added fat","title":"Yağsız pişmiş pirinç","category":"Yemek","portions":[{"sourceLabel":"1 cup, cooked","label":"1 porsiyon (kaynak ölçüsü)","grams":158}]},
+    "usda-2706467":{"name":"Meatballs, NS as to type of meat, with sauce","title":"Soslu köfte (et türü belirtilmemiş)","category":"Yemek","portions":[{"sourceLabel":"1 meatball with sauce","label":"1 adet sosuyla","grams":43}]},
+    "usda-2709929":{"name":"Eggplant, cooked, no added fat","title":"Pişmiş patlıcan (yağsız)","category":"Sebze","portions":[{"sourceLabel":"1 slice","label":"1 dilim","grams":55},{"sourceLabel":"1 cup","label":"1 porsiyon (kaynak ölçüsü)","grams":95}]},
+    "usda-2709930":{"name":"Eggplant, cooked, fat added","title":"Pişmiş patlıcan (yağ eklenmiş)","category":"Sebze","portions":[{"sourceLabel":"1 slice","label":"1 dilim","grams":55},{"sourceLabel":"1 cup","label":"1 porsiyon (kaynak ölçüsü)","grams":100}]},
+    "usda-168463":{"name":"Spinach, cooked, boiled, drained, without salt","title":"Haşlanmış ıspanak (tuzsuz)","category":"Sebze","portions":[{"sourceLabel":"cup","label":"1 porsiyon (kaynak ölçüsü)","grams":180}]},
+    "usda-169261":{"name":"Okra, cooked, boiled, drained, without salt","title":"Haşlanmış bamya (tuzsuz)","category":"Sebze","portions":[{"sourceLabel":"cup slices","label":"1 porsiyon (doğranmış, kaynak ölçüsü)","grams":80}]},
+    "usda-169976":{"name":"Cabbage, cooked, boiled, drained, without salt","title":"Haşlanmış lahana (tuzsuz)","category":"Sebze","portions":[{"sourceLabel":"cup, shredded","label":"1 porsiyon (doğranmış, kaynak ölçüsü)","grams":75}]},
+    "usda-2705685":{"name":"Pudding, rice","title":"Pirinç pudingi (genel tarif)","category":"Tatlı","portions":[{"sourceLabel":"1 snack size container","label":"1 küçük kap","grams":110},{"sourceLabel":"1 cup","label":"1 porsiyon (kaynak ölçüsü)","grams":260}]},
+    "usda-2710541":{"name":"Soft drink, cola","title":"Kola (alkolsüz)","category":"İçecek","portions":[{"sourceLabel":"1 can (12 fl oz)","label":"1 kutu (355 ml)","grams":372},{"sourceLabel":"1 bottle (16.9 fl oz or 500 ml)","label":"1 şişe (500 ml)","grams":524}]},
+  });
+  const localPackageNames=Object.freeze({
+    'off-8690504034506':'Albeni (Ülker)', 'off-8690120070148':'Banada (Torku)',
+    'off-8695077124685':'Mayonez (Bol Bol)', 'off-8690526044873':'Acı baharatlı çubuk kraker (Eti)',
+    'off-8690526064499':'Acı biber ve misket limonlu çubuk kraker (Eti)',
+    'off-8690504028536':'Sütlü çikolatalı gofret (Ülker Dido)', 'off-8695077000873':'Domates salçası (Yurdum)',
+    'off-8695077004369':'Doğal yoğurt (Dost, 3 kg)', 'off-8695077105011':'Doğal yoğurt (Dost, 1,5 kg)',
+    'off-8690526063508':'Sütlü çikolatalı bisküvi (Eti Burçak)', 'off-8690526064741':'Çok tahıllı buğday patlağı (Eti Form)',
+    'off-8690526084671':'Mısır ve pirinç patlağı (Eti Gong)', 'off-8690526028040':'Bitter çikolata (Eti Karam)',
+    'off-8690526095417':'Bitter çikolatalı gofret (Eti Karam)', 'off-8690526039503':'İnce yulaf ezmesi (Eti Lifalif)',
+    'off-86920124':'Kakaolu bisküvi (Eti Puf)', 'off-86926249':'Limonlu lifli kepekli bisküvi (Eti Form)',
+    'off-8699270013418':'Gofrik (Kahve Dünyası)', 'off-8690526004822':'Ballı hardallı patlak (Eti Gong)',
+    'off-8690526095226':'Fındık kremalı gofret (Eti Hoşbeş)', 'off-8681630107011':'Kakaolu fındıklı meyve barı (Züber)',
+    'off-8690787261033':'Kavrulmuş ay çekirdeği (Tadım)', 'off-8690787251010':'Kavrulmuş siyah ay çekirdeği (Tadım)',
+    'off-8695077007018':'Labne (Kerem)', 'off-8692971434407':'Labne peyniri (İçim)', 'off-8690526069500':'Yulaf ezmesi (Eti Lifalif)',
+    'off-8697471724379':'Hindi füme (Namet)', 'off-8681630361017':'Kakaolu fındık kreması (Züber)',
+    'off-8690771130109':'Tuz (Billur Tuz)', 'off-8690766086473':'Fındık kremalı rulo gofret (Ülker)',
+    'off-8690526016573':'Sütlü çikolata kaplı fındık kremalı gofret (Eti)', 'off-8683417000140':'Tadelle',
+    'off-8690585810068':'Kakaolu fındık ezmesi (Abdurrahman Tatlıcı)', 'off-8690526083254':'Tutku bisküvi (Eti)',
+    'off-8681630310015':'%100 fıstık ezmesi (Züber)', 'off-8690766009205':'Peynirli kraker (Ülker Çizi)',
+    'off-8690504121541':'Kakaolu fındık kreması (Ülker Çokokrem)'
+  });
+  function dailyRecord(f){
+    const d=dailyRecords[f?.id];
+    return d&&f.name===d.name&&f.id==='usda-'+f.fdcId&&/^USDA (?:FNDDS|SR Legacy) /.test(f.source||'')&&f.verification==='published_dataset'&&f.basis==='per_100g'?d:null;
+  }
+  const localPackageRecords=Object.freeze({
+    "off-8690504034506":{"name":"Albeni","brand":"Ülker","quantity":"40 G"},
+    "off-8690120070148":{"name":"Banada","brand":"Torku","quantity":"700g"},
+    "off-8695077124685":{"name":"Bol Bol Mayonez (Yağı %39 Azaltılmış Mayonez)","brand":"Bolbol","quantity":"870 g"},
+    "off-8690526044873":{"name":"Crax Patlayan Lezzet Acı Baharatlı Çubuk Kraker","brand":"Eti","quantity":"50 g"},
+    "off-8690526064499":{"name":"Crax Patlayan Lezzet Chili Lime Çubuk Kraker","brand":"Eti","quantity":"50 g"},
+    "off-8690504028536":{"name":"Dido Sütlü Çikolatalı Gofret","brand":"Ülker","quantity":"35 G"},
+    "off-8695077000873":{"name":"Domates Salçası","brand":"Yurdum","quantity":"830 g"},
+    "off-8695077004369":{"name":"Doğal Yoğurt","brand":"Dost","quantity":"3000g"},
+    "off-8695077105011":{"name":"Doğal Yoğurt","brand":"Dost","quantity":"1,5kg"},
+    "off-8690526063508":{"name":"Eti Burçak Sütlü Çikolatalı Bisküvi 114 G","brand":"Eti","quantity":"114 g"},
+    "off-8690526064741":{"name":"Eti Form Çok Tahıllı Buğday Patlağı 41 G","brand":"Eti","quantity":"41 g"},
+    "off-8690526084671":{"name":"Eti Gong Mısır & Pirinç Patlağı 64 G","brand":"ETİ","quantity":"64 g"},
+    "off-8690526028040":{"name":"Eti Karam Bitter","brand":"Eti Karam","quantity":"60 g"},
+    "off-8690526095417":{"name":"Eti Karam Gurme Bitter Çikolatalı Gofret 50 G","brand":"Eti","quantity":"50 g"},
+    "off-8690526039503":{"name":"Eti Lifalif İnce Öğütülmüş Yulaf Ezmesi 350 G","brand":"Eti","quantity":"350 g"},
+    "off-86920124":{"name":"Eti Puf Marshmallowlu Kakaolu Bisküvi 18 G","brand":"Eti","quantity":"18 g"},
+    "off-86926249":{"name":"Form Limon Lifli Kepekli Bisküvi","brand":"Eti","quantity":"50 g"},
+    "off-8699270013418":{"name":"Gofrik","brand":"KAHVE DUNYASI","quantity":"33 g"},
+    "off-8690526004822":{"name":"Gong ballı hardallı","brand":"ETİ","quantity":"34 g"},
+    "off-8690526095226":{"name":"Hoşbeş Fındık Kremalı Gofret","brand":"Eti","quantity":"142 g"},
+    "off-8681630107011":{"name":"Kakaolu & Fındıklı Meyve Bar","brand":"Züber","quantity":"40 g"},
+    "off-8690787261033":{"name":"Kavrulmuş Ay Çekirdeği","brand":"Tadım","quantity":"180 g"},
+    "off-8690787251010":{"name":"Kavrulmuş Siyah Ay Çekirdeği","brand":"Tadım","quantity":"180 g"},
+    "off-8695077007018":{"name":"Labne","brand":"Kerem","quantity":"300g"},
+    "off-8692971434407":{"name":"Labne Peyniri","brand":"İçim","quantity":"400 g"},
+    "off-8690526069500":{"name":"Lifalif Yulaf Ezmesi","brand":"Eti","quantity":"500 g"},
+    "off-8697471724379":{"name":"Namet Hindi Füme 7/24 60 G","brand":"Namet","quantity":"60 g"},
+    "off-8681630361017":{"name":"Nutzilla Kakaolu Fındık Kreması","brand":"Züber","quantity":"315 g"},
+    "off-8690771130109":{"name":"Sel billur tuz","brand":"Billur Tuz","quantity":"500 g"},
+    "off-8690766086473":{"name":"Rulokat Fındıklı Kremalı Rulo Gofret","brand":"Ülker","quantity":"170 g"},
+    "off-8690526016573":{"name":"Sütlü Çikolata Kaplı Fındık Kremalı Gofret","brand":"Eti","quantity":"34 g"},
+    "off-8683417000140":{"name":"Tadelle","brand":"Tadelle","quantity":"30 g."},
+    "off-8690585810068":{"name":"Tadıbu Kakaolu Fındık Ezmesi","brand":"Abdurrahman Tatlıcı","quantity":""},
+    "off-8690526083254":{"name":"tutku bisküvi","brand":"ETİ","quantity":"100 g"},
+    "off-8681630310015":{"name":"Züber %100 Fıstık Ezmesi 315 G","brand":"Züber","quantity":"315 g"},
+    "off-8690766009205":{"name":"Çizi Peynirli Kraker","brand":"Ülker","quantity":"70 g"},
+    "off-8690504121541":{"name":"Çokokrem Kakaolu Fındık Kreması","brand":"Ülker","quantity":"950 gr"},
+  });
+  function packageId(f){return 'off-'+String(f?.barcode||'');}
+  function localPackage(f){const key=packageId(f),d=localPackageRecords[key];return Boolean(d&&f.source==='Open Food Facts'&&(f.id===key||f.id==='user-'+key)&&f.name===d.name&&normalize(f.brand)===normalize(d.brand));}
+  function packagePortions(f){
+    if(!localPackage(f)||root.KaloriFoodQuality?.isQuarantined?.(f))return [];
+    const key=packageId(f),record=localPackageRecords[key];
+    if(f.quantity!==record.quantity)return [];
+    const m=String(record.quantity||'').match(/^\s*(\d+(?:[.,]\d+)?)\s*g(?:r)?\.?\s*$/i);
+    if(!m||!/(?:gofret|bisküvi|kraker|çikolata|patlağı|barı|Albeni|Gofrik|Tadelle)/i.test(localPackageNames[key]))return [];
+    const grams=Number(m[1].replace(',','.'));return grams>0&&grams<=200?[{sourceLabel:'package:'+key,label:'1 paket',grams}]:[];
+  }
+  function dailyFoods(foods){
+    const rows=foods.filter(f=>f&&!root.KaloriFoodQuality?.isQuarantined?.(f)&&(dailyRecord(f)||localPackage(f)||(!String(f.id||'').startsWith('usda-')&&f.source!=='Open Food Facts'&&f.source!=='estimate')));
+    const order=Object.keys(dailyRecords);const rank=f=>dailyRecord(f)?order.indexOf(f.id):localPackage(f)?order.length:order.length+1;
+    return rows.slice().sort((a,b)=>rank(a)-rank(b)||dailyLabel(a).localeCompare(dailyLabel(b),'tr'));
+  }
+  function dailyLabel(f){return dailyRecord(f)?.title||(localPackage(f)?localPackageNames[packageId(f)]:String(f?.id||'').startsWith('usda-')?'Eski kaynak kaydı ('+f.id.slice(5)+')':label(f));}
+  function dailyCategory(f){return dailyRecord(f)?.category||(localPackage(f)?'Paketli market ürünleri':String(f?.id||'').startsWith('usda-')?'Eski kaynak kaydı':f.category||'Kişisel kayıt');}
+  function dailyPortions(f){const d=dailyRecord(f);return d?d.portions.filter(p=>Array.isArray(f.portions)&&f.portions.some(x=>x.label===p.sourceLabel&&x.grams===p.grams)).map(p=>({...p})):packagePortions(f);}
+  function dailyAmount(f,sourceLabel,count){const p=dailyPortions(f).find(x=>x.sourceLabel===sourceLabel);const n=Number(count);if(!p||!Number.isFinite(n)||n<=0||n>1000)return null;const g=Math.round(p.grams*n*100)/100;return g>=0.1&&g<=10000?g:null;}
+  function dailySearch(foods,query,limit=30){
+    const q=foodQuery(query);if(!q)return dailyFoods(foods).slice(0,limit);
+    if(['kahvalti','meyve','sebze','yemek','kuruyemis','tatli','icecek'].includes(q))return dailyFoods(foods).filter(f=>normalize(dailyCategory(f)).startsWith(q)).slice(0,limit);
+    const words=q.split(' ');const rows=dailyFoods(foods).map((food,i)=>{const title=normalize(dailyLabel(food));const full=title+' '+normalize(food.barcode||'');const exact=title===q;const hit=words.every(w=>full.split(' ').some(t=>t===w||(w.length>=3&&t.startsWith(w))));return {food,i,score:exact?0:hit?1:99};});
+    return rows.filter(x=>x.score<99).sort((a,b)=>a.score-b.score||a.i-b.i).slice(0,limit).map(x=>x.food);
+  }
+  function dailyJournalLabel(entry){const id=String(entry?.foodId||'');const r=dailyRecords[id];if(r&&entry.food===r.name&&/^USDA /.test(entry.source||''))return r.title;if(id.startsWith('usda-'))return sourcedTurkishNames[entry.food]||'Eski kaynak kaydı ('+id.slice(5)+')';if(entry.source==='Open Food Facts'){const key=id.replace(/^user-/,'');const p=localPackageRecords[key];return p&&entry.food.startsWith(p.name)?localPackageNames[key]:'Eski paketli ürün kaydı';}return String(entry?.food||'');}
+  const api=Object.freeze({normalize,label,displayLabel,displayJournalEntry,foodQuery,search,dailyFoods,dailyLabel,dailyCategory,dailyPortions,dailyAmount,dailySearch,dailyJournalLabel,isReviewedPackage:localPackage});
   root.KaloriFoodSearch=api;
   if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);

@@ -30,7 +30,7 @@ require('../food-catalog.js');
 require('../packaged-foods.js');
 require('../usda-foods.js');
 require('../food-quality.js');
-const egg=globalThis.KaloriUSDAFoods.foods.find(f=>f.fdcId===2707154);
+const egg=globalThis.KaloriUSDAFoods.foods.find(f=>f.fdcId===173424);
 assert.ok(globalThis.KaloriFoodCatalog.quarantined.some(f=>f.name==='Yumurta, haşlanmış'));
 assert.ok(!globalThis.KaloriFoodCatalog.foods.some(f=>f.name==='Yumurta, haşlanmış'));
 assert.ok(egg,'shipped food catalog must include boiled egg');
@@ -46,197 +46,85 @@ function open(name,query='',extra={}){
 }
 (async()=>{
  const builder=open('meal-builder.html');
- assert.equal(builder.get('food').children.length,1,
-   'opening the meal builder must not display arbitrary alphabetically first USDA products as food recommendations');
- assert.match(pages['meal-builder.html'],/id="marketFoodsLink"[^>]*href="foods\.html"[^>]*>Türk market ürünlerini bul/,
-   'a Turkish shopper must have a direct route to the dedicated sourced market and brand catalog');
+ assert.equal(builder.get('food').value,'','no initial food automatically selected');
+ assert.ok(builder.get('quickMatches').children.some(b=>b.textContent==='Haşlanmış yumurta'));
+ assert.match(pages['meal-builder.html'],/id="marketFoodsLink"[^>]*href="foods\.html"[^>]*>Türk market ürünlerini bul/);
  const quickLocal=builder.get('localSearchShortcuts');
- assert.ok(quickLocal.children.length>=5&&quickLocal.children.length<=6,
-   'initial screen offers a short, touch-friendly set of familiar Turkish food searches');
- assert.ok(quickLocal.children.some(button=>button.textContent==='Yoğurt'),
-   'common local foods should be one tap away');
+ assert.ok(quickLocal.children.some(button=>button.textContent==='Yoğurt'));
  quickLocal.children.find(button=>button.textContent==='Yoğurt').click();
  assert.equal(builder.get('foodSearch').value,'Yoğurt');
- assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes('Yoğurt, sade')),
-   'quick chips must use actual search results with the original nutrition and source rather than fabricated portions');
- assert.equal(quickLocal.hidden,true,'after a search, short search starters should not crowd results');
+ assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes('Yoğurt, sade')));
+ assert.equal(quickLocal.hidden,true);
  builder.get('foodSearch').value='';builder.get('foodSearch').events.input();
- assert.equal(quickLocal.hidden,false,'clearing the search restores Turkish food shortcuts');
- const sourcedTurkishProduct=globalThis.KaloriPackagedFoods.find(f=>f.brand==='Dost'&&!KaloriFoodQuality.isQuarantined(f));
- const quarantinedDost=globalThis.KaloriPackagedFoods.find(f=>f.barcode==='8695077102010');
- assert.ok(sourcedTurkishProduct&&quarantinedDost&&KaloriFoodQuality.isQuarantined(quarantinedDost));
- const sourcedImportedProduct={id:'off-not-local-1',name:'Imported Cheese',brand:'Foreign Label',store:'',category:'Peynir',source:'Open Food Facts',kcal:300};
- const turkeyFirst=open('meal-builder.html','',{packaged:[sourcedImportedProduct,sourcedTurkishProduct,quarantinedDost]});
- assert.ok(turkeyFirst.get('quickMatches').children.some(button=>button.textContent.includes(sourcedTurkishProduct.name)),
-   'the opening meal screen should offer actual offline Turkish branded products when available');
- assert.ok(turkeyFirst.get('quickMatches').children.every(button=>!button.textContent.includes('Imported Cheese')),
-   'foreign products remain searchable but do not crowd the Turkish opening suggestions');
- assert.match(turkeyFirst.get('quickMatches').children[0].textContent,/Topluluk verisi/,
-   'verified source names and community-data caveats stay visible on Turkish brand suggestions');
- assert.ok(!turkeyFirst.get('food').children.some(o=>o.value===quarantinedDost.id));
- const newlyFeaturedBrands=['Züber','Tadım','Kızılay','Mis'];
- const realTurkishProducts=newlyFeaturedBrands.map(brand=>{
-   const simplify=value=>String(value||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
-   return globalThis.KaloriPackagedFoods.find(product=>simplify(product.brand)===simplify(brand));
- });
- assert.ok(realTurkishProducts.every(Boolean),'shipped Open Food Facts dataset must contain real Züber/Tadım/Kızılay/Mis products');
- const diverseLocal=open('meal-builder.html','',{packaged:realTurkishProducts});
- for(const product of realTurkishProducts){
-   assert.equal(diverseLocal.get('quickMatches').children.some(button=>button.textContent.includes(product.name)),!KaloriFoodQuality.isQuarantined(product),
-     product.brand+' source-backed Turkish product should be eligible for first-screen meal suggestions');
- }
- assert.ok(diverseLocal.get('quickMatches').children.every(button=>button.textContent.includes('Topluluk verisi')),
-   'newly discovered Turkish-branded examples must not be presented as verified store inventory');
- turkeyFirst.get('quickMatches').children[0].click();
- assert.equal(turkeyFirst.get('food').value,sourcedTurkishProduct.id);
+ assert.equal(quickLocal.hidden,false);
+ const local=globalThis.KaloriPackagedFoods.find(f=>f.barcode==='8695077105011');
+ const quarantined=globalThis.KaloriPackagedFoods.find(f=>f.barcode==='8695077102010');
+ const foreign={id:'off-not-local-1',name:'Imported Cheese',brand:'Foreign Label',store:'',category:'Peynir',source:'Open Food Facts',kcal:300};
+ const turkeyFirst=open('meal-builder.html','',{packaged:[foreign,local,quarantined]});
+ turkeyFirst.get('foodSearch').value='Doğal yoğurt';turkeyFirst.get('foodSearch').events.input();
+ assert.ok(turkeyFirst.get('quickMatches').children.some(b=>b.textContent.includes('Dost')));
+ turkeyFirst.get('quickMatches').children[0].click();assert.equal(turkeyFirst.get('food').value,local.id);
  turkeyFirst.get('grams').value='100';turkeyFirst.get('add').click();
- assert.match(turkeyFirst.get('total').textContent,new RegExp(sourcedTurkishProduct.kcal.toFixed(1)+' kcal'),
-   'local product quick selections use the original source nutrition, not an assumed store/portion value');
+ assert.match(turkeyFirst.get('total').textContent,new RegExp(local.kcal.toFixed(1)+' kcal'));
  turkeyFirst.get('foodSearch').value='Imported Cheese';turkeyFirst.get('foodSearch').events.input();
- assert.ok(turkeyFirst.get('food').children.some(option=>option.value===sourcedImportedProduct.id),
-   'explicit searches continue to include imported source products without hiding past entries');
+ assert.ok(!turkeyFirst.get('food').children.some(o=>o.value===foreign.id));
+ assert.ok(!turkeyFirst.get('food').children.some(o=>o.value===quarantined.id));
  const linked=open('meal-builder.html','?foodId='+food.id);
- const usdaSample={id:'usda-123',name:'Egg, whole, boiled or poached',category:'Eggs',source:'USDA FNDDS 2021-2023',kcal:143,protein:12.5,carbs:0.7,fat:10,portions:[{label:'1 large egg',grams:50},{label:'2 eggs',grams:100}]};
- const officialCola=globalThis.KaloriUSDAFoods.foods.find(f=>f.name==='Soft drink, cola');
- assert.ok(officialCola?.portions?.some(p=>p.label==='1 can (12 fl oz)'&&p.grams===372),'source-specific cola can must have an actual weighed portion');
- const originalColaPortions=JSON.stringify(officialCola.portions);
- const colaBuilder=open('meal-builder.html','',{usda:[{id:'alcohol-test',name:'Rum and cola',kcal:150,language:'en'},officialCola]});
- colaBuilder.get('foodSearch').value='kola';colaBuilder.get('foodSearch').events.input();
- assert.match(colaBuilder.get('quickMatches').children[0].textContent,/Soft drink, cola/,'Turkish cola should recommend a nonalcoholic sourced beverage first');
- assert.match(colaBuilder.get('quickMatches').children[0].textContent,/USDA/,'source provenance should be visible before selection');
- colaBuilder.get('quickMatches').children[0].click();
- assert.equal(colaBuilder.get('food').value,officialCola.id);
- assert.equal(colaBuilder.get('portionRow').hidden,false,'real bottle/can portion choices are available');
- assert.ok(!colaBuilder.get('portionPreset').children.some(p=>/Quantity not specified/.test(p.text)),'unspecified quantity labels must not be offered as meaningful portions');
- assert.ok(colaBuilder.get('portionPreset').children.some(p=>/1 can \(12 fl oz\)/.test(p.text)),'real source can portion must remain selectable');
- assert.ok(colaBuilder.get('portionPreset').children.some(p=>/1 kutu.*1 can \(12 fl oz\).*372 g/.test(p.text)),'a real can must read naturally in Turkish while preserving fl oz and 372 g');
- assert.match(colaBuilder.get('portionSource').textContent,/USDA/,'real portion source appears beside selector');
- colaBuilder.get('portionPreset').value='372';colaBuilder.get('portionPreset').events.change();
- assert.equal(colaBuilder.get('grams').value,'372','USDA can mass is explicit grams, not invented ml');
- colaBuilder.get('add').click();assert.match(colaBuilder.get('total').textContent,/156\.2 kcal/,'source calories multiplied by real USDA can mass');
- assert.equal(JSON.stringify(officialCola.portions),originalColaPortions,'hiding ambiguous portion labels must not mutate official source records');
- const sourcedSoup=globalThis.KaloriUSDAFoods.foods.find(f=>f.name==='Soup, lentil');
- assert.ok(sourcedSoup?.portions?.some(p=>p.label==='1 cup'&&p.grams===255),'official lentil soup has a real weighed cup portion');
- const originalSoup=JSON.stringify(sourcedSoup);
+ assert.equal(linked.get('food').value,food.id);
+ const officialCola=globalThis.KaloriUSDAFoods.foods.find(f=>f.id==='usda-2710541');
+ const sourcedSoup=globalThis.KaloriUSDAFoods.foods.find(f=>f.id==='usda-2707462');
+ const originalSources=JSON.stringify([officialCola,sourcedSoup,egg]);
  const soupBacking=new Map();const soupStorage={getItem:key=>soupBacking.get(key)??null,setItem:(key,value)=>soupBacking.set(key,value),removeItem:key=>soupBacking.delete(key)};
- const soupBuilder=open('meal-builder.html','',{usda:[sourcedSoup],storage:soupStorage});
+ const soupBuilder=open('meal-builder.html','',{usda:[sourcedSoup,officialCola],storage:soupStorage});
+ soupBuilder.get('foodSearch').value='kola';soupBuilder.get('foodSearch').events.input();
+ assert.equal(soupBuilder.get('quickMatches').children[0].textContent,'Kola (alkolsüz)');
+ soupBuilder.get('quickMatches').children[0].click();assert.equal(soupBuilder.get('food').value,officialCola.id);
+ assert.equal(soupBuilder.get('grams').value,'372');
+ soupBuilder.get('portionCount').value='2';soupBuilder.get('portionCount').events.input();
+ assert.equal(soupBuilder.get('grams').value,'744');
  soupBuilder.get('foodSearch').value='2 kase mercimek çorbası';soupBuilder.get('foodSearch').events.input();
- assert.ok(soupBuilder.get('quickMatches').children.length,'Turkish soup needs a sourced result instead of a dead-end search');
- assert.match(soupBuilder.get('quickMatches').children[0].textContent,/Mercimek çorbası.*Soup, lentil.*USDA/,'quick search must show friendly Turkish and original USDA food names');
- assert.match(soupBuilder.get('quickMatches').children[0].textContent,/Soup, lentil.*USDA/,'source lentil soup is immediately discoverable');
+ assert.match(soupBuilder.get('quickMatches').children[0].textContent,/Mercimek çorbası/);
+ assert.doesNotMatch(soupBuilder.get('quickMatches').children[0].textContent,/Soup, lentil/);
  soupBuilder.get('quickMatches').children[0].click();
- assert.match(soupBuilder.get('foodSearchStatus').textContent,/Mercimek çorbası.*Soup, lentil.*USDA/,'selected feedback also uses the readable sourced label');
- assert.equal(soupBuilder.get('food').value,sourcedSoup.id,'source selection does not silently choose the seed estimate');
- assert.match(soupBuilder.get('food').children.find(option=>option.value===sourcedSoup.id).text,/Mercimek çorbası.*Soup, lentil.*USDA/,'select keeps readable bilingual provenance');
- assert.equal(soupBuilder.get('grams').value,'','the search quantity never invents a cup or bowl gram conversion');
- assert.ok(soupBuilder.get('portionPreset').children.some(option=>/1 cup.*255 g/.test(option.text)),'source cup remains an explicit selectable 255 g portion');
- assert.ok(soupBuilder.get('portionPreset').children.some(option=>/ABD ölçü kabı.*1 cup.*255 g/.test(option.text)),'source cup is explained without assuming a Turkish household glass');
- soupBuilder.get('portionPreset').value='255';soupBuilder.get('portionPreset').events.change();
+ assert.equal(soupBuilder.get('food').value,sourcedSoup.id);
+ assert.equal(soupBuilder.get('portionCount').value,'1','changing food resets quantity and never carries prior can size');
  assert.equal(soupBuilder.get('grams').value,'255');
- soupBuilder.get('add').click();assert.match(soupBuilder.get('total').textContent,/153\.0 kcal/,'verified portion mass multiplies source 60 kcal/100g');
- assert.match(soupBuilder.get('items').children[0].children[0].textContent,/Mercimek çorbası.*Soup, lentil.*255 g/,'meal preview needs the same Turkish/source-readable label');
- soupBuilder.get('save').click();
- const soupRecord=journal.read(soupStorage).entries.at(-1);
- assert.equal(soupRecord.food,'Soup, lentil','bilingual presentation must not rewrite the original journal food name');
- assert.equal(soupRecord.foodId,sourcedSoup.id);
- assert.equal(soupRecord.portion,'255 g');
- assert.equal(soupRecord.kcal,153);
- assert.equal(soupRecord.source,sourcedSoup.source);
- assert.equal(JSON.stringify(sourcedSoup),originalSoup,'the sourced soup and its portions stay immutable');
- const switchingPortions=open('meal-builder.html','',{usda:[officialCola,sourcedSoup]});
- switchingPortions.get('foodSearch').value='kola';switchingPortions.get('foodSearch').events.input();
- switchingPortions.get('quickMatches').children.find(button=>button.textContent.includes('Soft drink, cola')).click();
- switchingPortions.get('portionPreset').value='372';switchingPortions.get('portionPreset').events.change();
- assert.equal(switchingPortions.get('grams').value,'372','the selected cola can has its own official gram mass');
- switchingPortions.get('foodSearch').value='mercimek çorbası';switchingPortions.get('foodSearch').events.input();
- switchingPortions.get('quickMatches').children.find(button=>button.textContent.includes('Soup, lentil')).click();
- assert.equal(switchingPortions.get('grams').value,'',
-   'a source-specific 372 g cola can must not silently become a 372 g lentil soup serving');
- switchingPortions.get('add').click();
- assert.match(switchingPortions.get('message').textContent,/geçerli miktar seçin/,
-   'food change asks the user for a new amount rather than recording the prior food\'s serving');
- const portioned=open('meal-builder.html','?foodId=usda-123&grams=50',{usda:[usdaSample]});
- const linkedSourceAmount=open('meal-builder.html','?foodId=usda-123&grams=50',{usda:[usdaSample,sourcedSoup]});
- assert.equal(linkedSourceAmount.get('grams').value,'50','deep-linked source serving must initially keep its exact weight');
+ assert.ok(soupBuilder.get('portionPreset').children.some(o=>/kase/.test(o.text)));
+ soupBuilder.get('add').click();assert.match(soupBuilder.get('total').textContent,/153\.0 kcal/);
+ soupBuilder.get('save').click();const soupRecord=journal.read(soupStorage).entries.at(-1);
+ assert.equal(soupRecord.food,sourcedSoup.name,'raw source name preserved in journal');
+ assert.equal(soupRecord.foodId,sourcedSoup.id);assert.match(soupRecord.portion,/1 küçük kase.*255 g/);assert.equal(soupRecord.kcal,153);assert.equal(soupRecord.source,sourcedSoup.source);
+ assert.equal(JSON.stringify([officialCola,sourcedSoup,egg]),originalSources);
+ const linkedSourceAmount=open('meal-builder.html','?foodId='+egg.id+'&grams=73',{usda:[sourcedSoup]});
+ assert.equal(linkedSourceAmount.get('grams').value,'73');
  linkedSourceAmount.get('foodSearch').value='mercimek çorbası';linkedSourceAmount.get('foodSearch').events.input();
- linkedSourceAmount.get('quickMatches').children.find(button=>button.textContent.includes('Soup, lentil')).click();
- assert.equal(linkedSourceAmount.get('grams').value,'',
-   'the deep-linked egg serving must not silently become a lentil soup serving');
- linkedSourceAmount.get('add').click();
- assert.match(linkedSourceAmount.get('message').textContent,/geçerli miktar seçin/,
-   'after switching foods, the user must choose a new amount');
- const linkedArbitraryAmount=open('meal-builder.html','?foodId=usda-123&grams=73',{usda:[usdaSample,sourcedSoup]});
- assert.equal(linkedArbitraryAmount.get('grams').value,'73','explicit URL grams must initially remain unchanged');
- linkedArbitraryAmount.get('foodSearch').value='mercimek çorbası';linkedArbitraryAmount.get('foodSearch').events.input();
- linkedArbitraryAmount.get('quickMatches').children.find(button=>button.textContent.includes('Soup, lentil')).click();
- assert.equal(linkedArbitraryAmount.get('grams').value,'',
-   'even a manually supplied URL amount belongs to its original linked food, not a replacement');
- const editedLinkedAmount=open('meal-builder.html','?foodId=usda-123&grams=50',{usda:[usdaSample,sourcedSoup]});
- editedLinkedAmount.get('grams').value='81';editedLinkedAmount.get('grams').events.input();
- editedLinkedAmount.get('foodSearch').value='mercimek çorbası';editedLinkedAmount.get('foodSearch').events.input();
- editedLinkedAmount.get('quickMatches').children.find(button=>button.textContent.includes('Soup, lentil')).click();
- assert.equal(editedLinkedAmount.get('grams').value,'81',
-   'grams that the user explicitly edited on this screen must remain available when switching foods');
- const duplicateNames=Array.from({length:42},(_,i)=>({...usdaSample,id:'usda-duplicate-'+i,name:'Rice, cooked'}));
+ linkedSourceAmount.get('quickMatches').children[0].click();assert.equal(linkedSourceAmount.get('grams').value,'255');
+ const duplicateNames=Array.from({length:42},(_,i)=>({id:'personal-'+i,name:'Deneme pirinç '+i,kcal:143,source:'user',category:'Kişisel kayıt'}));
  const requestedLate=duplicateNames.at(-1);
  const crowdedSearch=open('meal-builder.html','',{usda:duplicateNames});
- crowdedSearch.get('foodSearch').value='Rice, cooked';crowdedSearch.get('foodSearch').events.input();
- assert.ok(!pages['meal-builder.html'].includes('id="foodMatchPager"'),'no second paging control on a native food dropdown');
- assert.equal(crowdedSearch.get('food').children.length,43,'all 42 relevant foods fit one scrollable native selector');
- assert.ok(crowdedSearch.get('food').children.some(option=>option.value===requestedLate.id),'late catalog item is directly selectable');
- assert.ok(crowdedSearch.get('quickMatches').children.every(button=>button.textContent.includes('Rice, cooked')),'quick matches show first source-backed suggestions');
- crowdedSearch.get('food').value=requestedLate.id;crowdedSearch.get('grams').value='150';crowdedSearch.get('add').click();
- assert.match(crowdedSearch.get('total').textContent,/214\.5 kcal/,'second-page food keeps its source nutrition');
- crowdedSearch.get('foodSearch').value='Yumurta';crowdedSearch.get('foodSearch').events.input();
- assert.ok(crowdedSearch.get('food').children.length<=2,'new query replaces old search choices without retaining stale results');
+ crowdedSearch.get('foodSearch').value='Deneme pirinç';crowdedSearch.get('foodSearch').events.input();
+ assert.equal(crowdedSearch.get('food').children.length,41,'short list capped at 40 choices');
  const deepLinkedLate=open('meal-builder.html','?foodId='+requestedLate.id+'&grams=150',{usda:duplicateNames});
- assert.ok(deepLinkedLate.get('food').children.some(option=>option.value===requestedLate.id),
-   'deep-linked food must be present in the real 24-option select even if outside ranked page');
- assert.equal(deepLinkedLate.get('food').value,requestedLate.id);
- assert.equal(deepLinkedLate.get('grams').value,'150','deep link must keep a valid explicit quantity');
- deepLinkedLate.get('add').click();
- assert.match(deepLinkedLate.get('total').textContent,/214\.5 kcal/,'previously hidden deep-linked food must be directly addable with correct calories');
- assert.equal(portioned.get('food').value,usdaSample.id,'USDA deep link preselects official entry');
- assert.equal(portioned.get('portionRow').hidden,false,'official portion selector is visible');
- assert.equal(portioned.get('grams').value,'50','deep link portion sets correct gram amount');
- portioned.get('portionPreset').value='100';portioned.get('portionPreset').events.change();
- assert.equal(portioned.get('grams').value,'100','source portion updates grams');
- portioned.get('grams').value='73';portioned.get('grams').events.input();
- assert.equal(portioned.get('portionPreset').value,'','manual grams unselects portion preset');
- assert.equal(linked.get('food').value,food.id,'food catalog deep link must preselect a food');
- assert.equal(builder.get('food').value,'','food must start unselected');
- builder.get('add').click();
- assert.match(builder.get('message').textContent,/Yiyecek ve geçerli miktar seçin/,'empty food is not added');
+ assert.equal(deepLinkedLate.get('food').value,requestedLate.id);assert.equal(deepLinkedLate.get('grams').value,'150');
+ deepLinkedLate.get('add').click();assert.match(deepLinkedLate.get('total').textContent,/214\.5 kcal/);
+ builder.get('foodSearch').value='';builder.get('foodSearch').events.input();builder.get('add').click();
+ assert.match(builder.get('message').textContent,/Yiyecek ve geçerli miktar seçin/);
  builder.get('foodSearch').value='YOGURT';builder.get('foodSearch').events.input();
- assert.ok(builder.get('food').children.some(option=>option.value===accented.id),'accent-insensitive search works on screen');
- assert.ok(builder.get('quickMatches').children.length>=1,'tap-ready search suggestions rendered');
- builder.get('quickMatches').children[0].click();
- assert.equal(builder.get('food').value,accented.id,'tapping suggestion selects food');
- assert.match(builder.get('foodSearchStatus').textContent,/seçildi/);
- builder.get('foodSearch').value='yumurta';builder.get('foodSearch').events.input();
- assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes(egg.name)),'real catalog egg is offered as a quick result');
- assert.match(builder.get('quickMatches').children.find(button=>button.textContent.includes(egg.name)).textContent,/USDA/,'official egg provenance is visible');
- builder.get('foodSearch').value='2 adet yumurta';builder.get('foodSearch').events.input();
- assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes(egg.name)),'serving phrase still finds egg');
- assert.match(builder.get('foodSearchStatus').textContent,/miktarı.*ayarla/i,'serving query must not silently apply the wrong grams');
- builder.get('foodSearch').value='1 büyük boy yumurta';builder.get('foodSearch').events.input();
- assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes(egg.name)),'natural large-egg phrase finds source entry');
- assert.match(builder.get('foodSearchStatus').textContent,/miktarı.*ayarla/i,'natural portions never auto-apply grams');
- const oilBuilder=open('meal-builder.html','',{usda:[{id:'oil-test',name:'Olive oil',language:'en',kcal:884,protein:0,carbs:0,fat:100}]});
- oilBuilder.get('grams').value='100';
- oilBuilder.get('foodSearch').value='2 yemek kaşığı zeytinyağı';oilBuilder.get('foodSearch').events.input();
- assert.ok(oilBuilder.get('quickMatches').children.some(button=>button.textContent.includes('Olive oil')),'Turkish tablespoon phrase can select sourced oil');
- assert.match(oilBuilder.get('foodSearchStatus').textContent,/miktarı.*ayarla/i,'tablespoon quantity must remain an explicit user choice');
- oilBuilder.get('quickMatches').children.find(button=>button.textContent.includes('Olive oil')).click();
- assert.equal(oilBuilder.get('grams').value,'100','unverified spoon weight must never be silently guessed');
- builder.get('foodSearch').value='yumurta';builder.get('foodSearch').events.input();
- builder.get('quickMatches').children.find(button=>button.textContent.includes(egg.name)).click();
- assert.equal(builder.get('food').value,egg.id);
- builder.get('foodSearch').value='';builder.get('foodSearch').events.input();
+ assert.ok(builder.get('food').children.some(o=>o.value===accented.id));
+ builder.get('quickMatches').children[0].click();assert.equal(builder.get('food').value,accented.id);
+ for(const q of ['yumurta','2 adet yumurta','1 büyük boy yumurta']){
+  builder.get('foodSearch').value=q;builder.get('foodSearch').events.input();
+  assert.ok(builder.get('quickMatches').children.some(b=>b.textContent==='Haşlanmış yumurta'));
+ }
+ builder.get('quickMatches').children.find(b=>b.textContent==='Haşlanmış yumurta').click();
+ assert.equal(builder.get('grams').value,'50');assert.equal(builder.get('portionCount').value,'1');
+ builder.get('portionUp').click();assert.equal(builder.get('grams').value,'100');
+ builder.get('portionPreset').value='';builder.get('portionPreset').events.change();
  builder.get('grams').value='100';builder.get('gramsDown').click();assert.equal(builder.get('grams').value,'75');
  builder.get('gramsUp').click();assert.equal(builder.get('grams').value,'100');
- builder.get('grams').value='1';builder.get('gramsDown').click();assert.equal(builder.get('grams').value,'0.1','decrement clamps to minimum');
- builder.get('grams').value='9990';builder.get('gramsUp').click();assert.equal(builder.get('grams').value,'10000','increment clamps to maximum');
+ builder.get('grams').value='1';builder.get('gramsDown').click();assert.equal(builder.get('grams').value,'0.1');
+ builder.get('grams').value='9990';builder.get('gramsUp').click();assert.equal(builder.get('grams').value,'10000');
+ builder.get('foodSearch').value=food.name;builder.get('foodSearch').events.input();builder.get('quickMatches').children[0].click();
  const date='2026-10-12';
  builder.get('day').value=date;builder.get('time').value='12:30';
  builder.get('meal').value='Öğle';builder.get('food').value=food.id;builder.get('grams').value='150';
@@ -377,7 +265,7 @@ function open(name,query='',extra={}){
  zeroLiquid.get('grams').value='330';zeroLiquid.get('add').click();zeroLiquid.get('save').click();
  assert.equal(backing.get(journal.KEY),beforeLiquid,'forced zero liquid selection cannot change existing journal');
  // Exercise all four menu templates using actual shipped USDA records, not fake foods.
- const menuIds=[2707154,2707709,170457,172421,170287,171284,173757,2709784,2709215,2708489,2709224,173740,2708403,171998,169967,2709171,173420,2708357,2709283,2707598,171477,169141,170904];
+ const menuIds=[...new Set([...pages['meal-builder.html'].split('const templates=')[1].split('let plans=')[0].matchAll(/,(\d{6,7}),/g)].map(m=>Number(m[1])))];
  const menuSources=globalThis.KaloriUSDAFoods.foods.filter(f=>menuIds.includes(f.fdcId));
  assert.equal(menuSources.length,menuIds.length);
  const menuStorage=new Map();

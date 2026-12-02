@@ -35,6 +35,7 @@
     </details>
   </main>
   <script src="food-quality.js"></script>
+  <script src="food-search.js"></script>
   <script>
   (()=>{
     'use strict';
@@ -114,8 +115,9 @@
           notes:'Open Food Facts topluluk etiketi; ambalajla karşılaştırın.'
         };
         if(KaloriFoodQuality.isQuarantined(pending)){pending=null;msg('Bu ürün kaynak doğrulaması bekliyor; katalogda kullanılamaz.');return;}
+        if(!KaloriFoodSearch.isReviewedPackage(pending)){pending=null;msg('Bu barkod için Türkçe katalog eşleştirmesi henüz doğrulanmadı. Yiyecekler bölümünden ambalajdaki bilgilerle kendi yiyeceğini oluşturabilirsin.');return;}
         const panel=document.createElement('div');panel.className='result';
-        const title=document.createElement('h3');title.textContent=pending.name+(pending.brand?' · '+pending.brand:'');
+        const title=document.createElement('h3');title.textContent=KaloriFoodSearch.dailyLabel(pending);
         const details=document.createElement('p');
         details.textContent=energy+' kcal / 100 g · Protein: '+(pending.protein??'bilinmiyor')+' g · Yağ: '+(pending.fat??'bilinmiyor')+' g · Karbonhidrat: '+(pending.carbs??'bilinmiyor')+' g';
         const link=document.createElement('a');link.href=pending.sourceReference;

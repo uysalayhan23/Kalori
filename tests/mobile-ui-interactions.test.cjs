@@ -25,6 +25,7 @@ const makeContext=(foods)=>{
     document:{getElementById:get,createElement:()=>new Element()},
     localStorage:{getItem:key=>memory.get(key)||null,setItem:(key,value)=>memory.set(key,value)},
     KaloriFoodCatalog:{foods},KaloriPackagedFoods:[],KaloriFoodQuality:(require('../food-quality.js'),globalThis.KaloriFoodQuality),
+    KaloriFoodSearch:require('../food-search.js'),
     KaloriFoodNutrition:{format:x=>String(x),describe:()=>'',details:()=>new Element()},
     KaloriJournal:{read:()=>({entries:[],water:{}})},
     Date,Math,JSON,Number,String,Set,Map,URLSearchParams,console,confirm:()=>true,
@@ -36,7 +37,7 @@ const makeContext=(foods)=>{
   return {ctx,get,memory};
 };
 
-const sample=Array.from({length:20},(_,i)=>({id:'seed-'+i,name:'Örnek yiyecek '+String(i).padStart(2,'0'),category:'Örnek',kcal:100+i,source:'estimate'}));
+const sample=Array.from({length:20},(_,i)=>({id:'seed-'+i,name:'Örnek yiyecek '+String(i).padStart(2,'0'),category:'Örnek',kcal:100+i,source:'user'}));
 const foods=makeContext(sample);
 const foodInline=inline('foods.html','kalori_food_library_v1');
 assert.ok(foodInline,'food UI controller is available');
@@ -91,8 +92,8 @@ staleFoods.get('editor').events.submit({preventDefault(){}});
 assert.equal(staleFoods.memory.get('kalori_food_library_v1'),newerFoods,'stale foods UI must not erase another tab\'s new food');
 assert.match(staleFoods.get('status').textContent,/değişti|yenile/);
 
-const egg={id:'seed-egg',name:'Yumurta, haşlanmış',category:'Yumurta',kcal:143,source:'USDA FNDDS 2021-2023',
-  portions:[{label:'1 adet',grams:50}]};
+require('../usda-foods.js');
+const egg=globalThis.KaloriUSDAFoods.foods.find(f=>f.id==='usda-173424');
 const builder=makeContext([egg]);
 const builderInline=inline('meal-builder.html','const base=');
 assert.ok(builderInline,'meal builder controller is available');
@@ -101,13 +102,17 @@ builder.get('food').value=egg.id;builder.get('food').events.change();
 assert.equal(builder.get('portionRow').hidden,false);
 builder.get('portionPreset').value='50';builder.get('portionPreset').events.change();
 assert.equal(builder.get('grams').value,'50');
-builder.get('gramsUp').click();
+builder.get('portionUp').click();
+assert.equal(builder.get('grams').value,'100');
+assert.equal(builder.get('gramFields').hidden,true);
+builder.get('portionPreset').value='';builder.get('portionPreset').events.change();
+builder.get('grams').value='50';builder.get('gramsUp').click();
 assert.equal(builder.get('grams').value,'75');
 assert.equal(builder.get('portionPreset').value,'','manual plus button must clear the old portion choice');
 builder.get('add').click();
 assert.match(builder.get('message').textContent,/öğüne eklendi/,'user receives clear add confirmation');
 const remove=builder.get('items').children[0].children[1];
-assert.match(remove.attributes['aria-label'],/Yumurta, haşlanmış öğünden kaldır/);
+assert.match(remove.attributes['aria-label'],/Haşlanmış yumurta öğünden kaldır/);
 remove.click();
 assert.match(builder.get('message').textContent,/öğünden çıkarıldı/,'removal is announced');
 

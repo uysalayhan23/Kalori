@@ -103,7 +103,7 @@
     if(food&&search&&grams&&preset&&globalThis.KaloriFoodCatalog){
       const marker='kalori_restore_pending_v1';
       const catalog=new Map();
-      for(const f of [...KaloriFoodCatalog.foods,...(globalThis.KaloriFoodQuality?.activePackaged?.(globalThis.KaloriPackagedFoods)||[]),...(globalThis.KaloriUSDAFoods?.foods||[])])if(typeof f?.id==='string'&&typeof f.name==='string')catalog.set(f.id,f);
+      for(const f of (globalThis.KaloriFoodSearch?.dailyFoods?.([...KaloriFoodCatalog.foods,...(globalThis.KaloriFoodQuality?.activePackaged?.(globalThis.KaloriPackagedFoods)||[]),...(globalThis.KaloriUSDAFoods?.foods||[])])||[]))if(typeof f?.id==='string'&&typeof f.name==='string')catalog.set(f.id,f);
       // Respect the builder's custom replacement/deletion rules. Custom-only
       // items remain available through ordinary search, not these shortcuts.
       try{const custom=JSON.parse(localStorage.getItem('kalori_food_library_v1')||'[]');if(!Array.isArray(custom))throw Error('Invalid catalog');for(const c of custom){if(c&&typeof c.name==='string'&&Number.isFinite(c.kcal)){if(c.replaces)catalog.delete(c.replaces);if(c.deleted)catalog.delete(c.deleted);if(c.id)catalog.delete(c.id)}}}catch{catalog.clear()}
@@ -124,11 +124,11 @@
       loadFavorites();
       function choose(id){
         const f=catalog.get(id);if(!f)return;
-        search.value=f.name;search.dispatchEvent(new Event('input',{bubbles:true}));
+        search.value=globalThis.KaloriFoodSearch.dailyLabel(f);search.dispatchEvent(new Event('input',{bubbles:true}));
         if(!Array.from(food.options).some(o=>o.value===id)){food.value='';food.dispatchEvent(new Event('change',{bubbles:true}));status.textContent='Bu yiyecek artık seçilemiyor. Güncel listeden ara.';return}
-        food.value=id;food.dispatchEvent(new Event('change',{bubbles:true}));grams.value='';grams.dispatchEvent(new Event('input',{bubbles:true}));status.textContent='Yiyecek seçildi. Miktarı ayrıca belirle.';grams.focus();
+        food.value=id;food.dispatchEvent(new Event('change',{bubbles:true}));status.textContent='Yiyecek seçildi. Miktarı ayrıca belirle.';const count=document.getElementById('portionCount');if(count&&!document.getElementById('portionCountRow').hidden)count.focus();else grams.focus();
       }
-      function fill(box,values,empty){box.replaceChildren();for(const id of values.filter(x=>catalog.has(x)).slice(0,6)){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=globalThis.KaloriFoodSearch?.displayLabel?.(catalog.get(id))||catalog.get(id).name;b.addEventListener('click',()=>choose(id));box.append(b)}if(!box.childNodes.length){const p=document.createElement('p');p.className='muted';p.textContent=empty;box.append(p)}}
+      function fill(box,values,empty){box.replaceChildren();for(const id of values.filter(x=>catalog.has(x)).slice(0,6)){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=globalThis.KaloriFoodSearch?.dailyLabel?.(catalog.get(id))||catalog.get(id).name;b.addEventListener('click',()=>choose(id));box.append(b)}if(!box.childNodes.length){const p=document.createElement('p');p.className='muted';p.textContent=empty;box.append(p)}}
       function refreshRecent(){let values=[];try{if(localStorage.getItem(marker)===null){const journal=globalThis.KaloriJournal.read(localStorage);values=[...new Set(journal.entries.filter(e=>catalog.has(e.foodId)&&validDay(e.day)).sort((a,b)=>b.day.localeCompare(a.day)||String(b.time||'').localeCompare(String(a.time||''))).map(e=>e.foodId))];if(localStorage.getItem(marker)!==null)values=[]}}catch{}fill(recent,values,'Henüz kullanılabilir kayıt yok.');}
       function refresh(){const id=food.value,active=ids.includes(id);toggle.disabled=!readable||!catalog.has(id);toggle.setAttribute('aria-pressed',String(active));toggle.textContent=active?'★ Favoriden çıkar':'☆ Favoriye ekle';fill(favorites,ids,'Henüz favori yok.');}
       toggle.addEventListener('click',()=>{
@@ -140,7 +140,7 @@
       });
       // Use only actual source-backed options already validated by the builder.
       const portions=document.createElement('div');portions.id='khPortionButtons';portions.className='kh-food-chip-list';preset.after(portions);
-      function refreshPortions(){portions.replaceChildren();if(preset.closest('[hidden]'))return;for(const option of Array.from(preset.options).filter(o=>o.value&&Number.isFinite(Number(o.value))&&Number(o.value)>0&&Number(o.value)<=10000).slice(0,4)){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=option.textContent;b.addEventListener('click',()=>{if(!Array.from(preset.options).includes(option))return;preset.value=option.value;preset.dispatchEvent(new Event('change',{bubbles:true}));});portions.append(b)}}
+      function refreshPortions(){portions.replaceChildren();if(preset.closest('[hidden]')||document.getElementById('portionCountRow'))return;for(const option of Array.from(preset.options).filter(o=>o.value&&Number.isFinite(Number(o.value))&&Number(o.value)>0&&Number(o.value)<=10000).slice(0,4)){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=option.textContent;b.addEventListener('click',()=>{if(!Array.from(preset.options).includes(option))return;preset.value=option.value;preset.dispatchEvent(new Event('change',{bubbles:true}));});portions.append(b)}}
       const update=()=>{refresh();refreshPortions()};food.addEventListener('change',update);search.addEventListener('input',update);
       new MutationObserver(update).observe(food,{childList:true});new MutationObserver(refreshPortions).observe(preset,{childList:true});
       const saved=document.getElementById('viewJournal');if(saved)new MutationObserver(refreshRecent).observe(saved,{attributes:true,attributeFilter:['hidden']});

@@ -321,3 +321,14 @@ section,.card,details.card{border-radius:16px!important;border-color:#dfe6f0!imp
 @media(min-width:381px){.kh-builder-fields .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 
 body>header h1{overflow-wrap:anywhere}
+
+/* Turkish daily-food picker: compact two-column shortcuts and a count-first amount. */
+.kh-quick-matches,.kh-local-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.kh-quick-matches button,.kh-local-shortcuts button{min-width:0;white-space:normal;overflow-wrap:anywhere;min-height:48px}
+#portionCountRow[hidden],#gramFields[hidden]{display:none!important}
+#portionCountRow{margin:10px 0}
+#portionCountRow .kh-portion-control{grid-template-columns:48px minmax(0,1fr) 48px}
+#portionCountRow button{min-height:48px}
+#portionCount{text-align:center}
+#portionSource{overflow-wrap:anywhere}
+@media(max-width:360px){.kh-quick-food{font-size:.83rem;line-height:1.3}}

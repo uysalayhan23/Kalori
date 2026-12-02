@@ -22,7 +22,7 @@ function screen(page,needle,backing,extra={}){
     setItem(key,value){if(extra.failWrite)throw Error('storage blocked');backing.set(key,value);}
   };
   const ctx={document:{getElementById:get,createElement:()=>new El()},localStorage:storage,
-    KaloriFullBackup:require('../full-backup.js'),KaloriFoodQuality:(require('../food-quality.js'),globalThis.KaloriFoodQuality),confirm:()=>extra.confirm!==false,Date,Number,String,Math,Array,Object,JSON,console,
+    KaloriFullBackup:require('../full-backup.js'),KaloriFoodSearch:require('../food-search.js'),KaloriFoodQuality:(require('../food-quality.js'),globalThis.KaloriFoodQuality),confirm:()=>extra.confirm!==false,Date,Number,String,Math,Array,Object,JSON,console,
     fetch:extra.fetch??(()=>Promise.reject(Error('offline'))),
     AbortController:class{constructor(){this.signal={};}abort(){}},
     setTimeout:()=>1,clearTimeout:()=>{},...extra.globals};
@@ -105,11 +105,11 @@ function screen(page,needle,backing,extra={}){
   assert.equal(JSON.parse(backing.get('kalori_profile_v1')).nickname,'Başka sekmenin kaydı','stale profile must not overwrite a newer tab');
   assert.match(staleProfile.get('status').textContent,/değişti|yenile|yeniden aç/);
 
-  const product={status:1,product:{product_name_tr:'Peynir',brands:'Örnek',nutriments:{'energy-kcal_100g':250,proteins_100g:13,fat_100g:20,carbohydrates_100g:2}}};
+  const product={status:1,product:{product_name_tr:'Labne Peyniri',brands:'İçim',nutriments:{'energy-kcal_100g':250,proteins_100g:13,fat_100g:20,carbohydrates_100g:2}}};
   let requests=0;
   const barcode=screen('barcode.html','Open Food Facts',backing,{fetch:async()=>{requests++;return {ok:true,json:async()=>product};}});
   barcode.get('barcode').value='123';await barcode.get('search').click();assert.equal(requests,0,'invalid barcode makes no request');
-  barcode.get('barcode').value='8691234567890';await barcode.get('search').click();
+  barcode.get('barcode').value='8692971434407';await barcode.get('search').click();
   assert.equal(requests,1);
   assert.equal(barcode.get('result').children.length,1,'product preview rendered');
   const add=barcode.get('result').children[0].children.at(-1);
@@ -119,10 +119,10 @@ function screen(page,needle,backing,extra={}){
   assert.equal(add.disabled,true,'no accidental double add');
   // A different personal recipe may share a manufacturer's barcode. Saving
   // the community OFF result must not erase that distinct user-authored food.
-  const personalSameBarcode={id:'my-family-cheese',barcode:'8691234567890',name:'Aile peyniri',kcal:310,notes:'Kendi tarifim'};
+  const personalSameBarcode={id:'my-family-cheese',barcode:'8692971434407',name:'Aile peyniri',kcal:310,notes:'Kendi tarifim'};
   backing.set('kalori_food_library_v1',JSON.stringify([...stored,personalSameBarcode]));
   const repeatedBarcode=screen('barcode.html','Open Food Facts',backing,{fetch:async()=>({ok:true,json:async()=>product})});
-  repeatedBarcode.get('barcode').value='8691234567890';await repeatedBarcode.get('search').click();
+  repeatedBarcode.get('barcode').value='8692971434407';await repeatedBarcode.get('search').click();
   repeatedBarcode.get('result').children[0].children.at(-1).click();
   const afterRescan=JSON.parse(backing.get('kalori_food_library_v1'));
   assert.equal(afterRescan.length,2,'rescanning OFF must not silently delete a separate food with the same barcode');
@@ -133,7 +133,7 @@ function screen(page,needle,backing,extra={}){
   const editedOffRaw=JSON.stringify([editedOffId]);
   backing.set('kalori_food_library_v1',editedOffRaw);
   const manualOverride=screen('barcode.html','Open Food Facts',backing,{fetch:async()=>({ok:true,json:async()=>product})});
-  manualOverride.get('barcode').value='8691234567890';await manualOverride.get('search').click();
+  manualOverride.get('barcode').value='8692971434407';await manualOverride.get('search').click();
   manualOverride.get('result').children[0].children.at(-1).click();
   assert.equal(backing.get('kalori_food_library_v1'),editedOffRaw,
     'an OFF-shaped ID repurposed for a personal recipe must never be overwritten by barcode save');
@@ -146,7 +146,7 @@ function screen(page,needle,backing,extra={}){
     fetch:async()=>({ok:true,json:async()=>product}),
     afterGetItem(key,map){if(key==='kalori_food_library_v1'&&!injected){injected=true;map.set(key,newerLibrary);}}
   });
-  racedBarcode.get('barcode').value='8691234567890';await racedBarcode.get('search').click();
+  racedBarcode.get('barcode').value='8692971434407';await racedBarcode.get('search').click();
   racedBarcode.get('result').children[0].children.at(-1).click();
   assert.equal(backing.get('kalori_food_library_v1'),newerLibrary,
     'a concurrent food write after the first read must never be overwritten by barcode save');
@@ -168,19 +168,20 @@ function screen(page,needle,backing,extra={}){
   assert.equal(zeroWafer.get('result').children.length,0,'zero-calorie biscuit must not be trusted merely because macros are missing');
   const zeroWater=screen('barcode.html','Open Food Facts',backing,{fetch:async()=>({ok:true,json:async()=>({status:1,product:{product_name_tr:'Su',nutriments:{'energy-kcal_100g':0,proteins_100g:0,fat_100g:0,carbohydrates_100g:0}}})})});
   zeroWater.get('barcode').value='8691234567845';await zeroWater.get('search').click();
-  assert.equal(zeroWater.get('result').children.length,1,'valid 0-kcal water must remain discoverable');
+  assert.equal(zeroWater.get('result').children.length,0,'unreviewed bottled water cannot enter curated catalogue; ordinary water remains available separately');
+  assert.match(zeroWater.get('message').textContent,/eşleştirmesi henüz doğrulanmadı/);
   assert.equal(JSON.parse(backing.get('kalori_food_library_v1')).length,1,'preview must not mutate personal records');
 
   const previouslySaved=backing.get('kalori_food_library_v1');
   backing.set('kalori_restore_pending_v1','pending');
   const busyBarcode=screen('barcode.html','Open Food Facts',backing,{fetch:async()=>({ok:true,json:async()=>product})});
-  busyBarcode.get('barcode').value='8691234567890';await busyBarcode.get('search').click();
+  busyBarcode.get('barcode').value='8692971434407';await busyBarcode.get('search').click();
   busyBarcode.get('result').children[0].children.at(-1).click();
   assert.equal(backing.get('kalori_food_library_v1'),previouslySaved,'barcode cannot write during restore');
   backing.delete('kalori_restore_pending_v1');
   backing.set('kalori_food_library_v1','{broken');
   const corruptBarcode=screen('barcode.html','Open Food Facts',backing,{fetch:async()=>({ok:true,json:async()=>product})});
-  corruptBarcode.get('barcode').value='8691234567890';await corruptBarcode.get('search').click();
+  corruptBarcode.get('barcode').value='8692971434407';await corruptBarcode.get('search').click();
   corruptBarcode.get('result').children[0].children.at(-1).click();
   assert.equal(backing.get('kalori_food_library_v1'),'{broken','corrupt custom foods must never be reset by barcode scan');
   backing.set('kalori_food_library_v1',previouslySaved);
@@ -188,7 +189,7 @@ function screen(page,needle,backing,extra={}){
   const fullFoodLibrary=JSON.stringify(Array.from({length:20000},(_,i)=>({id:'user-'+i,name:'Kayıt '+i,kcal:50})));
   backing.set('kalori_food_library_v1',fullFoodLibrary);
   const fullBarcode=screen('barcode.html','Open Food Facts',backing,{fetch:async()=>({ok:true,json:async()=>product})});
-  fullBarcode.get('barcode').value='8691234567890';await fullBarcode.get('search').click();
+  fullBarcode.get('barcode').value='8692971434407';await fullBarcode.get('search').click();
   fullBarcode.get('result').children[0].children.at(-1).click();
   assert.equal(backing.get('kalori_food_library_v1'),fullFoodLibrary,'barcode cannot push the library beyond 20000 records');
   backing.set('kalori_food_library_v1',previouslySaved);

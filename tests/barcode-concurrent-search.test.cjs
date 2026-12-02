@@ -27,17 +27,18 @@ const fetch=url=>new Promise((resolve,reject)=>{
   responders.set(code,{resolve,reject});
 });
 vm.runInNewContext(inline,{document:{getElementById:get,createElement:()=>new Element()},
-  fetch,localStorage,KaloriFoodQuality:(require('../food-quality.js'),globalThis.KaloriFoodQuality),AbortController:class{constructor(){this.signal={};}abort(){}},
+  fetch,localStorage,KaloriFoodSearch:require('../food-search.js'),KaloriFoodQuality:(require('../food-quality.js'),globalThis.KaloriFoodQuality),AbortController:class{constructor(){this.signal={};}abort(){}},
   setTimeout:()=>1,clearTimeout:()=>{},Date,JSON,Math,Number,String,Array,Object,console},{timeout:3000});
 
-const product=(code,name,kcal)=>({ok:true,json:async()=>({status:1,product:{product_name_tr:name,
+const brands={'8690504034506':'Ülker','8690504028536':'Ülker','8690526044873':'Eti'};
+const product=(code,name,kcal)=>({ok:true,json:async()=>({status:1,product:{product_name_tr:name,brands:brands[code]||'',
   nutriments:{'energy-kcal_100g':kcal,proteins_100g:0,fat_100g:0,carbohydrates_100g:0}}})});
 const drain=()=>new Promise(resolve=>setImmediate(resolve));
 
 (async()=>{
   // Synthetic EAN-13 numbers below each have valid GS1 check digits; only
   // the explicitly rejected sample near the bottom intentionally does not.
-  const a='8691234567807',b='8691234567814';
+  const a='8690504034506',b='8690504028536';
   get('barcode').value=a;
   const first=get('search').click();
   assert.ok(responders.has(a));
@@ -46,10 +47,10 @@ const drain=()=>new Promise(resolve=>setImmediate(resolve));
   get('barcode').value=b;
   get('barcode').events.keydown({key:'Enter',preventDefault(){}});
   assert.ok(responders.has(b),'input Enter starts the second request');
-  responders.get(b).resolve(product(b,'Güncel ürün B',150));
+  responders.get(b).resolve(product(b,'Dido Sütlü Çikolatalı Gofret',150));
   await drain();
   assert.equal(get('result').children.length,1,'newer product preview appears');
-  responders.get(a).resolve(product(a,'Eski ürün A',290));
+  responders.get(a).resolve(product(a,'Albeni',290));
   await first;
   await drain();
   assert.equal(get('result').children.length,1,
@@ -59,11 +60,11 @@ const drain=()=>new Promise(resolve=>setImmediate(resolve));
   const saved=JSON.parse(backing.get('kalori_food_library_v1')||'[]');
   assert.equal(saved.length,1);
   assert.equal(saved[0].id,'user-off-'+b,'latest preview must save its own barcode, never stale A');
-  assert.equal(saved[0].name,'Güncel ürün B');
+  assert.equal(saved[0].name,'Dido Sütlü Çikolatalı Gofret');
   assert.equal(saved[0].kcal,150,'source value comes from correct product only');
   // An obsolete failed fetch must not overwrite the current search's loading
   // message or re-enable the button while a newer request is still pending.
-  const c='8691234567821',d='8691234567838';
+  const c='8691234567821',d='8690526044873';
   get('barcode').value=c;
   const third=get('search').click();
   get('barcode').value=d;
@@ -76,7 +77,7 @@ const drain=()=>new Promise(resolve=>setImmediate(resolve));
     'old error must not unlock the button while the newer barcode is loading');
   assert.match(get('message').textContent,/aranıyor/i,
     'old error must not replace the newer request status with a misleading failure');
-  responders.get(d).resolve(product(d,'Yeni ürün D',85));
+  responders.get(d).resolve(product(d,'Crax Patlayan Lezzet Acı Baharatlı Çubuk Kraker',85));
   await drain();
   assert.equal(get('search').disabled,false,'latest lookup returns the button to normal');
   assert.equal(get('result').children.length,1,'latest lookup has only one result');
@@ -132,12 +133,8 @@ const drain=()=>new Promise(resolve=>setImmediate(resolve));
     nutriments:{'energy-kcal_100g':64,proteins_100g:3.2,fat_100g:3.5,carbohydrates_100g:4.5}
   }})});
   await fallbackLookup;
-  assert.equal(get('result').children.length,1,'sourced fallback name should be visible when Turkish name is blank');
-  get('result').children[0].children.at(-1).click();
-  const savedAfterFallback=JSON.parse(backing.get('kalori_food_library_v1'));
-  assert.equal(savedAfterFallback.length,2,'a new sourced barcode must preserve previously saved offline food');
-  const fallbackSaved=savedAfterFallback.find(item=>item.barcode===fallbackCode);
-  assert.equal(fallbackSaved?.name,'Anadolu sütü','source name falls back to nonblank original label');
-  assert.equal(fallbackSaved?.brand,'','a package size alone is not evidence of a food brand');
+  assert.equal(get('result').children.length,0,'unreviewed fallback name cannot enter Turkish catalogue');
+  assert.match(get('message').textContent,/eşleştirmesi henüz doğrulanmadı/);
+  assert.equal(backing.get('kalori_food_library_v1'),JSON.stringify(saved),'unreviewed fallback must not overwrite saved food');
   console.log('PASS: concurrent barcode lookups cannot save an older product under a newer preview.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

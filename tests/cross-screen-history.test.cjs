@@ -59,7 +59,7 @@ page=show(storage);
 const rows=page.get('entries').children;
 assert.equal(rows.length,2);
 assert.equal(rows[0].attributes.role,'listitem','each USDA meal history entry uses screen-reader list semantics');
-assert.match(rows[0].children[0].textContent,/Mercimek çorbası.*Soup, lentil/,'USDA history shows both familiar Turkish and preserved source name');
+assert.match(rows[0].children[0].textContent,/Mercimek çorbası/,'USDA history shows familiar Turkish display name');
 assert.match(rows[0].children[1].textContent,/185 g.*72,6 kcal/,'history shows saved mass and energy without recalculation');
 assert.match(rows[1].children[0].textContent,/Soup, lentil/,'legacy entries without USDA identity remain verbatim');
 assert.doesNotMatch(rows[1].children[0].textContent,/Mercimek/);

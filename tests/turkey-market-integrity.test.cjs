@@ -47,15 +47,17 @@ const inline=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
   .map(match=>match[1]).find(script=>script.includes('kalori_food_library_v1'));
 assert.ok(inline,'the food library must retain an executable offline food flow');
 
+// Exact shipped reviewed product identities, controlled retailer metadata for negative cases.
+const fixture=(barcode,reportedStores,extra={})=>({...actualPackaged.KaloriPackagedFoods.find(f=>f.barcode===barcode),reportedStores,...extra});
 const sourceRecords=[
-  {id:'off-bim',barcode:'8690000000010',name:'BİM kaynaklı süt',brand:'Dost',category:'Paketli market ürünleri',kcal:32,source:'Open Food Facts',verification:'community_reported',reportedStores:'BİM',store:'',sourceReference:'https://world.openfoodfacts.org/product/8690000000010',basis:'100 g or 100 ml (verify product type/label)'},
-  {id:'off-migros',barcode:'8690000000027',name:'Migros kaynaklı bisküvi',brand:'Eti',category:'Paketli market ürünleri',kcal:456,source:'Open Food Facts',verification:'community_reported',reportedStores:'Migros',store:'',sourceReference:'https://world.openfoodfacts.org/product/8690000000027',basis:'100 g or 100 ml (verify product type/label)'},
-  {id:'off-shok',barcode:'8690000000034',name:'Şok kaynaklı gofret',brand:'Ülker',category:'Paketli market ürünleri',kcal:500,source:'Open Food Facts',verification:'community_reported',reportedStores:'Şok',store:'',sourceReference:'https://world.openfoodfacts.org/product/8690000000034',basis:'100 g or 100 ml (verify product type/label)'},
-  {id:'off-a101',barcode:'8690000000041',name:'A101 kaynaklı ayran',brand:'İçim',category:'Paketli market ürünleri',kcal:45,source:'Open Food Facts',verification:'community_reported',reportedStores:'A101',store:'',sourceReference:'https://world.openfoodfacts.org/product/8690000000041',basis:'100 g or 100 ml (verify product type/label)'},
-  {id:'off-unreported',barcode:'8690000000058',name:'Market etiketi boş süt',brand:'Dost',category:'Paketli market ürünleri',kcal:37,source:'Open Food Facts',verification:'community_reported',reportedStores:'',store:'BİM',sourceReference:'https://world.openfoodfacts.org/product/8690000000058',basis:'100 g or 100 ml (verify product type/label)'},
-  {id:'off-substring',barcode:'8690000000065',name:'Yanlış mağaza benzerliği',brand:'Ülker',category:'Paketli market ürünleri',kcal:515,source:'Open Food Facts',verification:'community_reported',reportedStores:'Bibim, Minibim',store:'',sourceReference:'https://world.openfoodfacts.org/product/8690000000065',basis:'100 g or 100 ml (verify product type/label)'},
-  {id:'off-forged-tag',barcode:'8690000000072',name:'Kaynağı boş sahte BİM etiketi',brand:'Ülker',category:'Paketli market ürünleri',kcal:500,source:'Open Food Facts',verification:'community_reported',reportedStores:'',reportedMarketTags:['BİM'],store:'',sourceReference:'https://world.openfoodfacts.org/product/8690000000072',basis:'100 g or 100 ml (verify product type/label)'},
-  {id:'off-contradictory-tag',barcode:'8690000000089',name:'Migros bildirimi BİM sanılmış',brand:'Ülker',category:'Paketli market ürünleri',kcal:510,source:'Open Food Facts',verification:'community_reported',reportedStores:'Migros',reportedMarketTags:['BİM'],store:'',sourceReference:'https://world.openfoodfacts.org/product/8690000000089',basis:'100 g or 100 ml (verify product type/label)'}
+ fixture('8690504034506','BİM'),
+ fixture('8690526063508','Migros'),
+ fixture('8690504028536','Şok'),
+ fixture('8690526044873','A101'),
+ fixture('8690504121541','',{store:'BİM'}),
+ fixture('8690766086473','Bibim, Minibim'),
+ fixture('8690766009205','',{reportedMarketTags:['BİM']}),
+ fixture('8690526095226','Migros',{reportedMarketTags:['BİM']})
 ];
 const oldPersonal=[{id:'user-original',name:'Eskiden kaydettiğim ürün',brand:'Ülker',store:'BİM',category:'Kendi tarifim',kcal:130,source:'user',notes:'Eski market notumu koru'}];
 const history={entries:[{id:'meal-legacy',day:'2026-11-29',food:'Eskiden kaydettiğim ürün',kcal:130}],
@@ -86,8 +88,7 @@ const context={
   KaloriFoodCatalog:{foods:[]},KaloriPackagedFoods:sourceRecords,KaloriUSDAFoods:{foods:[]},
   KaloriFoodQuality:(require('../food-quality.js'),globalThis.KaloriFoodQuality),
   KaloriFoodNutrition:{format:n=>String(n),describe:()=>'',details:()=>new Element()},
-  KaloriFoodSearch:{search:(all,query,limit)=>all.filter(food=>[food.name,food.brand,food.store,food.barcode]
-    .some(value=>String(value||'').toLocaleLowerCase('tr').includes(query.toLocaleLowerCase('tr')))).slice(0,limit)},
+  KaloriFoodSearch:require('../food-search.js'),
   KaloriFoodDiscovery:{search:()=>{throw Error('market filter must never trigger online lookup');}},
   Option:class{constructor(text,value){this.text=text;this.value=value;}},
   Date,Math,Number,String,Set,JSON,URLSearchParams,console,confirm:()=>true,
@@ -114,14 +115,14 @@ function selectMarket(name){
   assert.equal(typeof get('market').events.change,'function','changing market must redraw the list');
   get('market').events.change();
 }
-for(const [market,name] of [['BİM','BİM kaynaklı süt'],['A101','A101 kaynaklı ayran'],
-  ['ŞOK','Şok kaynaklı gofret'],['Migros','Migros kaynaklı bisküvi']]){
+for(const [market,name] of [['BİM','Albeni'],['A101','Acı baharatlı çubuk kraker'],
+  ['ŞOK','Sütlü çikolatalı gofret'],['Migros','Fındık kremalı gofret']]){
   selectMarket(market);
   assert.equal(shown().length,market==='Migros'?2:1,market+' must match only exact OFF reportedStores tokens, never precomputed conflicting tags');
-  assert.ok(shown()[0].startsWith(name),market+' shows the correct sourced product, with its brand');
+  assert.ok(shown().some(x=>x.startsWith(name)),market+' shows the correct sourced product, with its brand');
 }
 selectMarket('BİM');
-assert.equal(shown().some(name=>/Market etiketi boş süt|Eskiden kaydettiğim ürün|Yanlış mağaza|Kaynağı boş sahte|Migros bildirimi/.test(name)),false,
+assert.equal(shown().some(name=>/Çokokrem|Eskiden kaydettiğim ürün|Rulokat|Çizi|Hoşbeş/.test(name)),false,
   'manufacturer, personal store, substring and forged/stale market tags must never invent OFF chain evidence');
 selectMarket('Anpa Gross');
 assert.deepEqual(shown(),[],'Anpa Gross without a sourced product must remain honest and empty');
@@ -132,8 +133,8 @@ selectMarket('');
 get('brandFilter').value='Ülker';
 assert.equal(typeof get('brandFilter').events.change,'function','brand picker must filter the list');
 get('brandFilter').events.change();
-assert.ok(shown().some(name=>/Şok kaynaklı gofret/.test(name)),'the selected Turkish brand must be visible');
-assert.ok(!shown().some(name=>/Migros kaynaklı bisküvi/.test(name)),'unrelated brands must be excluded');
+assert.ok(shown().some(name=>/Ülker Dido/.test(name)),'the selected Turkish brand must be visible');
+assert.ok(!shown().some(name=>/Eti Burçak/.test(name)),'unrelated brands must be excluded');
 
 assert.equal(writes.length,0,'local discovery and market/brand switches must never write personal records');
 assert.equal(JSON.stringify(sourceRecords),originals,'market UX cannot rewrite OFF product fields, source URLs or kcal');

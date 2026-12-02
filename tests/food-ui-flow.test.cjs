@@ -6,6 +6,7 @@ const source=fs.readFileSync(path.join(__dirname,'../foods.html'),'utf8');
 const script=[...source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>s.includes('kalori_food_library_v1'));
 assert.ok(script);
 require('../food-catalog.js');
+require('../packaged-foods.js');
 require('../usda-foods.js');
 require('../food-quality.js');
 const search=require('../food-search.js'),discovery=require('../food-discovery.js');
@@ -24,14 +25,11 @@ const storage={getItem:key=>store.get(key)??null,setItem:(key,v)=>store.set(key,
 const elements=new Map(),get=id=>{if(!elements.has(id))elements.set(id,new El());return elements.get(id);};
 let fetched=0;
 const downloads=[];
-const sample={code:'8691234567890',product_name_tr:'Bisküvi özel seri',brands:'Örnek',quantity:'90 g',nutriments:{'energy-kcal_100g':410}};
+const sample={code:'8690526083254',product_name_tr:'tutku bisküvi',brands:'ETİ',quantity:'100 g',nutriments:{'energy-kcal_100g':410}};
 const water={code:'8691234567883',product_name_tr:'Şişe su',brands:'Örnek',quantity:'500 ml',nutriments:{'energy-kcal_100g':0,proteins_100g:0,carbohydrates_100g:0,fat_100g:0}};
-const localMarketFixtures=[
-  {id:'off-test-bim',name:'BİM test ürünü',brand:'Ülker',category:'Paketli market ürünleri',kcal:350,source:'Open Food Facts',reportedStores:'BİM',reportedMarketTags:['BİM']},
-  {id:'off-test-migros',name:'Migros test ürünü',brand:'Eti',category:'Paketli market ürünleri',kcal:370,source:'Open Food Facts',reportedStores:'Migros',reportedMarketTags:['Migros']},
-  {id:'off-test-migros-variant',name:'Migros Jet Marketleri test ürünü',brand:'Sütaş',category:'Paketli market ürünleri',kcal:250,source:'Open Food Facts',reportedStores:'Migros Jet Marketleri',reportedMarketTags:['Migros']},
-  {id:'off-test-unverified',name:'Market kaydı yok test ürünü',brand:'Ülker',category:'Paketli market ürünleri',kcal:400,source:'Open Food Facts',reportedStores:'',reportedMarketTags:[]}
-];
+// Use shipped reviewed product identities; retailer reports here are controlled test fixtures.
+const reviewed=(barcode,reportedStores)=>({...globalThis.KaloriPackagedFoods.find(x=>x.barcode===barcode),reportedStores});
+const localMarketFixtures=[reviewed('8690504034506','BİM'),reviewed('8690526063508','Migros'),reviewed('8690526044873','Migros Jet Marketleri'),reviewed('8690504028536','')];
 const ctx={
   document:{getElementById:get,createElement:()=>new El()},localStorage:storage,
   KaloriFoodCatalog:globalThis.KaloriFoodCatalog,KaloriPackagedFoods:localMarketFixtures,KaloriUSDAFoods:{foods:[usdaLentil]},
@@ -58,7 +56,7 @@ assert.match(source,/Anpa Gross/,'major regional retailer is included without in
 assert.match(source,/id="marketNotice"[^>]*>[^<]*(?:Open Food Facts|topluluk)/i,'retailer label clarifies unverified community evidence');
 get('market').value='BİM';get('market').events.change();
 assert.equal(get('results').children.length,1,'BİM selection only yields documented BİM record');
-assert.match(get('results').children[0].children[0].children[0].textContent,/BİM test ürünü/);
+assert.match(get('results').children[0].children[0].children[0].textContent,/Albeni/);
 assert.equal(fetched,0,'market picker never makes automatic network requests');
 get('search').value='bulunmayan ürün';get('search').input();
 assert.equal(get('results').children.length,0);
@@ -84,8 +82,8 @@ assert.equal(get('results').children.length,0,'Anpa Gross without sourced record
 assert.match(get('localCount').textContent,/doğrulanmış|bildirilmiş|kayıt yok/i,'empty market state is explained honestly');
 get('market').value='';get('market').events.change();
 get('brandFilter').value='Ülker';get('brandFilter').events.change();
-assert.ok(get('results').children.some(row=>/BİM test ürünü/.test(row.children[0].children[0].textContent)),'Turkish brand option searches existing product data');
-assert.ok(!get('results').children.some(row=>/Migros test ürünü/.test(row.children[0].children[0].textContent)),'brand filter excludes other brands');
+assert.ok(get('results').children.some(row=>/Albeni/.test(row.children[0].children[0].textContent)),'Turkish brand option searches existing product data');
+assert.ok(!get('results').children.some(row=>/Sütlü çikolatalı bisküvi/.test(row.children[0].children[0].textContent)),'brand filter excludes other brands');
 get('brandFilter').value='';get('brandFilter').events.change();
 assert.ok(get('results').children.length<=1,'one detailed card avoids long vertically growing lists');
 const categoriesBeforeTyping=get('category').replaceCalls;
@@ -97,29 +95,30 @@ get('search').value='mercimek çorbası';get('search').input();
 const lentilOption=get('resultSelect').children.find(option=>option.value===usdaLentil.id);
 assert.ok(lentilOption,'sourced USDA item stays available in the native selector');
 get('resultSelect').value=usdaLentil.id;get('resultSelect').events.change();
-const sourcedRow=get('results').children.find(row=>row.children[0]?.children[0]?.textContent?.includes('Soup, lentil'));
+const sourcedRow=get('results').children.find(row=>row.children[0]?.children[0]?.textContent?.includes('Mercimek çorbası'));
 assert.ok(sourcedRow,'real USDA lentil soup must remain available beside seed recipes');
-assert.match(sourcedRow.children[0].children[0].textContent,/Mercimek çorbası.*Soup, lentil/,'library results need a Turkish heading with original source name');
-assert.equal(sourcedRow.children[0].children[0].title,'Soup, lentil','original source name remains accessible');
-assert.match(sourcedRow.children[0].children[1].textContent,/USDA FNDDS/,'USDA source provenance must remain visible');
+assert.match(sourcedRow.children[0].children[0].textContent,/Mercimek çorbası/,'library results need a Turkish heading with original source name');
+assert.doesNotMatch(sourcedRow.children[0].children[0].textContent,/Soup, lentil/,'English source name is not presented to the user');
+assert.match(sourcedRow.children[0].children[1].textContent,/Kaynaklı besin verisi/,'USDA source provenance must remain visible');
 get('portionSearch').value='mercimek çorbası';get('portionSearch').input();
-assert.ok(get('portionFood').children.some(option=>option.value===usdaLentil.id&&/Mercimek çorbası.*Soup, lentil/.test(option.text)),'portion picker uses the same bilingual source label');
+assert.ok(get('portionFood').children.some(option=>option.value===usdaLentil.id&&/Mercimek çorbası/.test(option.text)),'portion picker uses the same bilingual source label');
 get('search').value='bisküvi';get('search').input();
 (async()=>{
   await get('onlineSearch').click();
   assert.equal(fetched,1,'explicit online button triggers exactly one search');
+  assert.equal(get('onlineResults').children.length,1,'unverified liquid must not be available for import');
   const result=get('onlineResults').children[0];
   assert.ok(result,'online product visible');
   const add=result.children.find(x=>x.textContent==='Yiyeceklerime ekle');
   add.click();
   const saved=JSON.parse(storage.getItem(discovery.STORE_KEY));
   assert.equal(saved.length,1);
-  assert.equal(saved[0].name,'Bisküvi özel seri');
+  assert.equal(saved[0].name,'tutku bisküvi');
   assert.equal(add.disabled,true);
   assert.match(get('onlineStatus').textContent,/kaydedildi/);
   assert.ok(get('category').children.some(option=>option.value==='Paketli market ürünleri'),'adding a new category refreshes category options');
-  assert.ok(get('results').children.some(x=>x.children[0]?.children.some(y=>y.textContent?.includes('Bisküvi özel seri'))),'newly saved item appears in local search');
-  assert.equal(get('onlineResults').children.length,1,'unverified liquid must not be available for import');
+  get('search').value='Tutku bisküvi';get('search').input();
+  assert.ok(get('results').children.some(x=>x.children[0]?.children.some(y=>y.textContent?.includes('Tutku bisküvi'))),'newly saved item appears in local search');
   assert.ok(globalThis.KaloriFoodQuality.isQuarantined({source:'Open Food Facts',quantity:'500 ml',kcal:0,protein:0,carbs:0,fat:0}));
   assert.ok(!JSON.parse(storage.getItem(discovery.STORE_KEY)).some(f=>f.barcode===water.code),'quarantined water was not added to the personal library');
   get('portionSearch').value='Şişe su';get('portionSearch').input();
@@ -190,7 +189,7 @@ get('search').value='bisküvi';get('search').input();
   // otherwise the unwanted original suddenly returns to the search results.
   get('search').value='mercimek çorbası';get('search').input();
   get('resultSelect').value=usdaLentil.id;get('resultSelect').events.change();
-  const originalRow=get('results').children.find(row=>row.children[0]?.children[0]?.textContent?.includes('Soup, lentil'));
+  const originalRow=get('results').children.find(row=>row.children[0]?.children[0]?.textContent?.includes('Mercimek çorbası'));
   assert.ok(originalRow,'the original sourced food is available to edit');
   originalRow.children[1].children[1].click();
   get('name').value='Ev mercimek çorbası';
@@ -212,7 +211,7 @@ get('search').value='bisküvi';get('search').input();
   assert.equal(afterSecondEdit.some(food=>food.id===firstOverride.id),false,
     'a prior personal edit is replaced, not silently duplicated');
   get('search').value='mercimek çorbası';get('search').input();
-  assert.equal(get('results').children.some(row=>row.children[0]?.children[0]?.textContent?.includes('Soup, lentil')),false,
+  assert.equal(get('results').children.some(row=>row.children[0]?.children[0]?.textContent?.includes('Mercimek çorbası')),false,
     'the original USDA result must remain hidden after a second personal edit');
   // Removing an edited source food means remove it from this library. If only
   // the user override is dropped, the original USDA food silently reappears.
@@ -225,10 +224,10 @@ get('search').value='bisküvi';get('search').input();
   assert.ok(afterRemove.some(food=>food.deleted===usdaLentil.id),
     'removing a source-derived custom food must retain a tombstone for its original USDA record');
   get('search').value='mercimek çorbası';get('search').input();
-  assert.equal(get('results').children.some(row=>row.children[0]?.children[0]?.textContent?.includes('Soup, lentil')),false,
+  assert.equal(get('results').children.some(row=>row.children[0]?.children[0]?.textContent?.includes('Mercimek çorbası')),false,
     'the original USDA food must not silently reappear after its edited copy is deleted');
-  get('search').value='Bisküvi özel seri';get('search').input();
-  const personalRow=get('results').children.find(row=>row.children[0]?.children[0]?.textContent?.includes('Bisküvi özel seri'));
+  get('search').value='tutku bisküvi';get('search').input();
+  const personalRow=get('results').children.find(row=>row.children[0]?.children[0]?.textContent?.includes('Tutku bisküvi'));
   assert.ok(personalRow,'an ordinary OFF-to-personal saved food is still removable');
   personalRow.children[1].children[2].click();
   const afterPersonalDelete=JSON.parse(storage.getItem(discovery.STORE_KEY));

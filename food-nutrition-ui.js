@@ -48,7 +48,7 @@
         'Sıvı ürünün 100 g / 100 ml temeli doğrulanmadı; enerji ve porsiyon hesabı yapılamaz. Etiketi kontrol et.'):
         'Tüm değerler 100 gram içindir. Porsiyon gramları kaynak veriden alınmıştır.';
       content.append(title);
-      const validPortions=Array.isArray(f.portions)?f.portions.filter(portion=>hasNumber(portion.grams)&&portion.grams>0&&typeof portion.label==='string'&&portion.label.trim()):[];
+      const validPortions=root.KaloriFoodSearch?.dailyPortions?root.KaloriFoodSearch.dailyPortions(f):Array.isArray(f.portions)?f.portions.filter(portion=>hasNumber(portion.grams)&&portion.grams>0&&typeof portion.label==='string'&&portion.label.trim()):[];
       if(validPortions.length){
         const heading=document.createElement('strong');heading.textContent='Kaynakta belirtilen porsiyonlar';content.append(heading);
         const portions=document.createElement('div');portions.className='kh-source-portions';
@@ -57,7 +57,7 @@
           const actionable=!liquid&&!unspecifiedPortion(portion.label)&&portion.grams<=10000;
           const item=document.createElement(actionable?'a':'p');item.className='kh-source-portion'+(actionable?'':' kh-source-portion-readonly');
           if(actionable)item.href='meal-builder.html?foodId='+encodeURIComponent(f.id)+'&grams='+encodeURIComponent(portion.grams);
-          item.textContent=portionLabel(portion,f)+' · '+format(portion.grams)+' g'+
+          item.textContent=(portion.sourceLabel?portion.label:portionLabel(portion,f))+' · '+format(portion.grams)+' g'+
             (actionable&&hasNumber(f.kcal)?' · '+format(f.kcal*portion.grams/100)+' kcal':'')+
             (actionable?'':' · Kaynak kaydı; doğrudan seçilemez');
           (i<6?portions:remaining).append(item);
@@ -73,7 +73,7 @@
           'Bu içecek için kaynakta doğrulanmış porsiyon miktarı bulunmuyor. Miktarı mililitre olarak kaydedebilirsin.':
           'Bu kayıt için doğrulanmış porsiyon ağırlığı yayımlanmamış. Gram girerek hesaplayabilirsin.';content.append(noPortion);
       }
-      if(typeof f.sourceReference==='string'&&/^https:\/\/[a-z0-9.-]+(?:\/|$)/i.test(f.sourceReference)){const link=document.createElement('a');link.href=f.sourceReference;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Kaynak kaydını aç: '+(f.source||'Bilinmiyor');content.append(link)}
+      if(typeof f.sourceReference==='string'&&/^https:\/\/[a-z0-9.-]+(?:\/|$)/i.test(f.sourceReference)){const link=document.createElement('a');link.href=f.sourceReference;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Kaynak kaydını aç';content.append(link)}
       else{const source=document.createElement('p');source.className='muted';source.textContent='Kaynak: '+(f.source||'Kullanıcı kaydı');content.append(source)}
       // A user's personal food/old imported record can contain arbitrary
       // additional fields, including fdcId. Never attach a different USDA
@@ -96,7 +96,7 @@
           if(!hasNumber(value))continue;
           const definition=data.definitions[id]||{};
           const row=document.createElement('tr'),name=document.createElement('th'),amount=document.createElement('td');
-          name.scope='row';name.textContent=known[id]||definition.name||('Besin '+id);
+          name.scope='row';name.textContent=known[id]||('Besin öğesi '+id);
           amount.textContent=format(value)+' '+(definition.unit||'');row.append(name,amount);table.append(row);count++;
         }
         status.textContent=count+' ölçüm · 100 gram ürün için';

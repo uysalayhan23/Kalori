@@ -52,8 +52,8 @@ async function scenario(failWrite=false,initial=null,restoreFile=null,confirmRes
  const row=translated.get('entries').children.find(child=>child.children?.[0]?.children?.[0]?.textContent?.includes('Mercimek'));
  assert.ok(row,'a sourced USDA food is translated for the saved daily journal');
  assert.equal(row.attributes.role,'listitem','each daily food entry is a screen-reader list item');
- assert.match(row.children[0].children[0].textContent,/Mercimek çorbası.*Soup, lentil/);
- assert.match(row.children[1].attributes['aria-label'],/Mercimek çorbası.*Soup, lentil.*kaydını sil/,'accessible delete button identifies the localized food without ambiguity');
+ assert.match(row.children[0].children[0].textContent,/Mercimek çorbası/);
+ assert.match(row.children[1].attributes['aria-label'],/Mercimek çorbası.*kaydını sil/,'accessible delete button identifies the localized food without ambiguity');
  const persistedBeforeRedraw=translated.backing.get(journal.KEY);
  translated.get('day').events.change();
  assert.equal(translated.backing.get(journal.KEY),persistedBeforeRedraw,'repeated daily journal rendering cannot alter any existing stored bytes');
