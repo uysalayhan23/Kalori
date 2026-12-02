@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Kalori · Barkoddan ürün bul</title>
+  <meta name="theme-color" content="#3569e8">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="kalori-ui.css">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Kalori">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+</head>
+<body>
+  <header class="kh-header">
+    <span class="kh-eyebrow">KALORİ · YİYECEKLER</span>
+    <h1>Barkodla bul</h1>
+    <p>Ambalajdaki numarayla yiyeceğini hızlıca bul.</p>
+  </header>
+  <main class="kh-barcode">
+    <section class="card">
+      <h2>Barkod numarası</h2>
+      <label for="barcode">8, 12, 13 veya 14 rakamlı barkod</label>
+      <input id="barcode" inputmode="numeric" pattern="(?:[0-9]{8}|[0-9]{12}|[0-9]{13}|[0-9]{14})" maxlength="14" autocomplete="off" placeholder="Örn. 8691234567890">
+      <button id="search" type="button" class="kh-barcode-search">Ürünü bul</button>
+      <p class="muted">Arama için internet gerekir. Eklediğin ürünleri daha sonra çevrimdışı kullanabilirsin.</p>
+      <p id="message" role="status" aria-live="polite"></p>
+      <div id="result"></div>
+    </section>
+    <details class="card kh-collapsible">
+      <summary>Ürün bilgileri nereden geliyor?</summary>
+      <p class="muted">Open Food Facts, kullanıcı katkılarıyla büyüyen bir veritabanıdır. Kalori ve diğer besin değerlerini ambalajla karşılaştır. Barkod, ürünün mağazada bulunduğu anlamına gelmez. Eksik bilgi otomatik kaydedilmez.</p>
+      <p class="muted">Veri kaynağı: <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener noreferrer">Open Food Facts</a> (ODbL). Eklediğin ürünler yalnızca cihazında saklanır.</p>
+    </details>
+  </main>
+  <script src="food-quality.js"></script>
+  <script src="food-search.js"></script>
+  <script>
+  (()=>{
+    'use strict';
+    const $=id=>document.getElementById(id);
+    const msg=text=>{$('message').textContent=text;};
+    let pending=null,searchGeneration=0;
+    const numeric=(value,max)=>{
+      // JavaScript coerces whitespace and false to zero; neither is a
+      // measured nutrient and neither can establish real zero calories.
+      if(typeof value==='string'){
+        if(!/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim()))return null;
+      }else if(typeof value!=='number')return null;
+      const n=Number(value);
+      return Number.isFinite(n)&&n>=0&&n<=max?n:null;
+    };
+    const validGtin=code=>{
+      if(!/^(?:[0-9]{8}|[0-9]{12}|[0-9]{13}|[0-9]{14})$/.test(code))return false;
+      let sum=0,multiplier=3;
+      for(let i=code.length-2;i>=0;i--,multiplier=4-multiplier)sum+=Number(code[i])*multiplier;
+      return (10-sum%10)%10===Number(code[code.length-1]);
+    };
+    const search=async()=>{
+      const generation=++searchGeneration;
+      const code=$('barcode').value.trim();
+      pending=null;
+      $('result').replaceChildren();
+      if(!validGtin(code)){
+        // This input supersedes an in-flight request even if invalid. Its
+        // obsolete finally handler will not unlock the button for us.
+        $('search').disabled=false;
+        msg('Kontrol basamağı doğru, 8, 12, 13 veya 14 haneli bir barkod gir.');return;
+      }
+      if(KaloriFoodQuality.quarantinedBarcodes.includes(code)){$('search').disabled=false;msg('Bu ürün kaynak doğrulaması bekliyor; katalogda kullanılamaz.');return;}
+      msg('Ürün aranıyor…');
+      $('search').disabled=true;
+      try {
+        const controller=new AbortController();
+        const timeout=setTimeout(()=>controller.abort(),12000);
+        let response;
+        try {
+          response=await fetch('https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(code)+'?fields=code,product_name,product_name_tr,brands,nutriments,quantity,stores',{
+            signal:controller.signal,headers:{Accept:'application/json'}
+          });
+        } finally {clearTimeout(timeout);}
+        if(generation!==searchGeneration)return; // An Enter-triggered newer search superseded this response.
+        if(!response.ok)throw Error('HTTP '+response.status);
+        const payload=await response.json();
+        if(generation!==searchGeneration)return;
+        if(payload.status!==1||!payload.product){msg('Ürün bulunamadı. Barkodu kontrol et.');return;}
+        const product=payload.product,nutrients=product.nutriments||{};
+        const energy=numeric(nutrients['energy-kcal_100g'],900);
+        const name=(typeof product.product_name_tr==='string'&&product.product_name_tr.trim())||
+          (typeof product.product_name==='string'&&product.product_name.trim())||'';
+        if(!name||energy===null){msg('Ürün adı veya 100 g kalori bilgisi eksik. Ürün eklenmedi.');return;}
+        const protein=numeric(nutrients.proteins_100g,100),fat=numeric(nutrients.fat_100g,100),carbs=numeric(nutrients.carbohydrates_100g,100);
+        // Match the regular OFF search safety gate: an apparent zero-kcal
+        // chocolate/biscuit or positive macro nutrients cannot be labelled
+        // calorie-free merely because the community API reported zero.
+        if(energy===0&&(
+          ['gofret','çikolata','bisküvi','cips','kraker','kek','wafer','chocolate','biscuit','chips']
+            .some(word=>name.toLocaleLowerCase('tr').includes(word))||
+          [protein,fat,carbs].some(value=>value!==null&&value>0))){
+          msg('Ürünün 0 kcal bilgisi içerikle tutarsız görünüyor. Ambalajdaki değerleri doğrulamadan eklenmedi.');
+          return;
+        }
+        let brand=typeof product.brands==='string'?product.brands.split(',')[0].trim().slice(0,80):'';
+        // A packet's weight in the community brand field is not a maker.
+        if(/^\d+(?:[.,]\d+)?\s*(?:g|gr|kg|l|ml)\.?$/i.test(brand))brand='';
+        pending={
+          id:'user-off-'+code,barcode:code,name:name.slice(0,120),
+          brand,store:'',
+          reportedStores:String(product.stores||'').slice(0,180),
+          category:'Paketli market ürünleri',kcal:energy,
+          protein,fat,carbs,quantity:String(product.quantity||'').slice(0,80),source:'Open Food Facts',
+          verification:'community_reported',
+          sourceReference:'https://world.openfoodfacts.org/product/'+code,
+          notes:'Open Food Facts topluluk etiketi; ambalajla karşılaştırın.'
+        };
+        if(KaloriFoodQuality.isQuarantined(pending)){pending=null;msg('Bu ürün kaynak doğrulaması bekliyor; katalogda kullanılamaz.');return;}
+        if(!KaloriFoodSearch.isReviewedPackage(pending)){pending=null;msg('Bu barkod için Türkçe katalog eşleştirmesi henüz doğrulanmadı. Yiyecekler bölümünden ambalajdaki bilgilerle kendi yiyeceğini oluşturabilirsin.');return;}
+        const panel=document.createElement('div');panel.className='result';
+        const title=document.createElement('h3');title.textContent=KaloriFoodSearch.dailyLabel(pending);
+        const details=document.createElement('p');
+        details.textContent=energy+' kcal / 100 g · Protein: '+(pending.protein??'bilinmiyor')+' g · Yağ: '+(pending.fat??'bilinmiyor')+' g · Karbonhidrat: '+(pending.carbs??'bilinmiyor')+' g';
+        const link=document.createElement('a');link.href=pending.sourceReference;
+        link.target='_blank';link.rel='noopener noreferrer';link.textContent='Kaynak bilgisini incele';
+        const add=document.createElement('button');add.type='button';
+        add.className='kh-barcode-save';add.textContent='Kontrol ettim, yiyeceklerime ekle';
+        add.addEventListener('click',()=>{
+          // Never save a detached result from an older request, even if a
+          // keyboard Enter started a newer lookup while the button was busy.
+          if(!pending||generation!==searchGeneration)return;
+          let items,raw;
+          try {
+            if(localStorage.getItem('kalori_restore_pending_v1')!==null)throw Error('Geri yükleme bekliyor');
+            raw=localStorage.getItem('kalori_food_library_v1');
+            items=JSON.parse(raw||'[]');
+            if(!Array.isArray(items)||items.length>20000||items.some(item=>!item||typeof item.id!=='string'||typeof item.name!=='string'||!Number.isFinite(item.kcal)))throw Error('Yiyecek kayıtları bozuk');
+          } catch {msg('Önceki yiyecek kayıtları okunamadı veya geri yükleme bekliyor. Kayıtların korunması için yeni ürün eklenmedi.');return;}
+          if(items.some(item=>item.id===pending.id&&item.source!=='Open Food Facts')){
+            msg('Bu ürün kimliğiyle kişisel bir yiyecek zaten kayıtlı. Kişisel değişikliklerin korunması için ürün eklenmedi.');
+            return;
+          }
+          // Refresh only this OFF record; a different user-created food may
+          // legitimately share a barcode and must never be silently deleted.
+          const next=items.filter(item=>item.id!==pending.id);
+          next.push(pending);
+          try {
+            if(localStorage.getItem('kalori_restore_pending_v1')!==null)throw Error('Geri yükleme başladı');
+            if(localStorage.getItem('kalori_food_library_v1')!==raw){
+              msg('Yiyecek kayıtları başka sekmede değişti. Lütfen sayfayı yenileyip yeniden deneyin.');
+              return;
+            }
+            if(next.length>20000)throw Error('Yiyecek kütüphanesi dolu');
+            localStorage.setItem('kalori_food_library_v1',JSON.stringify(next));
+            msg('Kaydedildi. Ürünü yiyeceklerim ve öğün ekleme ekranında bulabilirsin.');
+            add.disabled=true;
+          } catch {msg('Kaydedilemedi. Cihaz depolamasını kontrol et.');}
+        });
+        panel.append(title,details,link,add);$('result').append(panel);
+        msg('Ürün bulundu. Kaydetmeden önce ambalajla karşılaştır.');
+      } catch {if(generation===searchGeneration)msg('Bağlantı kurulamadı veya yanıt alınamadı. Kayıtlı yiyeceklerin etkilenmedi.');}
+      finally {if(generation===searchGeneration)$('search').disabled=false;}
+    };
+    $('search').addEventListener('click',search);
+    $('barcode').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();search();}});
+  })();
+  </script>
+  <script>if('serviceWorker' in navigator && location.protocol!=='file:' && location.hostname!=='appassets.androidplatform.net'){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}))}</script>
+  <script src="kalori-nav.js"></script>
+</body>
+</html>
