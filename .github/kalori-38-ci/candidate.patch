@@ -1,0 +1,1559 @@
+diff --git a/barcode.html b/barcode.html
+index b7ee438..fd5b438 100644
+--- a/barcode.html
++++ b/barcode.html
+@@ -34,6 +34,7 @@
+       <p class="muted">Veri kaynağı: <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener noreferrer">Open Food Facts</a> (ODbL). Eklediğin ürünler yalnızca cihazında saklanır.</p>
+     </details>
+   </main>
++  <script src="food-quality.js"></script>
+   <script>
+   (()=>{
+     'use strict';
+@@ -66,6 +67,7 @@
+         $('search').disabled=false;
+         msg('Kontrol basamağı doğru, 8, 12, 13 veya 14 haneli bir barkod gir.');return;
+       }
++      if(KaloriFoodQuality.quarantinedBarcodes.includes(code)){$('search').disabled=false;msg('Bu ürün kaynak doğrulaması bekliyor; katalogda kullanılamaz.');return;}
+       msg('Ürün aranıyor…');
+       $('search').disabled=true;
+       try {
+@@ -106,11 +108,12 @@
+           brand,store:'',
+           reportedStores:String(product.stores||'').slice(0,180),
+           category:'Paketli market ürünleri',kcal:energy,
+-          protein,fat,carbs,source:'Open Food Facts',
++          protein,fat,carbs,quantity:String(product.quantity||'').slice(0,80),source:'Open Food Facts',
+           verification:'community_reported',
+           sourceReference:'https://world.openfoodfacts.org/product/'+code,
+           notes:'Open Food Facts topluluk etiketi; ambalajla karşılaştırın.'
+         };
++        if(KaloriFoodQuality.isQuarantined(pending)){pending=null;msg('Bu ürün kaynak doğrulaması bekliyor; katalogda kullanılamaz.');return;}
+         const panel=document.createElement('div');panel.className='result';
+         const title=document.createElement('h3');title.textContent=pending.name+(pending.brand?' · '+pending.brand:'');
+         const details=document.createElement('p');
+diff --git a/docs/FOOD_QUARANTINE_QA.md b/docs/FOOD_QUARANTINE_QA.md
+new file mode 100644
+index 0000000..49eef6c
+--- /dev/null
++++ b/docs/FOOD_QUARANTINE_QA.md
+@@ -0,0 +1,14 @@
++# 38. tur – gıda karantinası (aday, RELEASE_BLOCKED)
++Pinned HEAD c725e828b0bb279717e03e031882616ccb582b56. 126 tree entries; full checkout not available. Raw 13504 records: 195 unsourced seed retained in quarantined; 85 OFF retained in raw file (28 blocked, 57 still community, not verified); 13224 USDA unchanged. No official value equivalence claimed. Active built-in count 13281 after HTML hunks applied. No journal, plan or profile data rewritten by quarantine. New generated plan requires complete exact USDA match, otherwise unavailable; existing rows retain ID and grams. No guessed replacements. Historical diary remains raw. Review old history UI labeling and historical partial sums before release. Known OFF barcodes blocked even if later imported without quantity. All 28 IDs enumerated in food-quality.js. Explicitly user-entered values are separate from official data. Barcode/food/meal HTML hunks syntax checked on fetched-source candidate; exact local full replay pending. Unreleased standalone favorite key never auto-imports; explicit guarded deletion offered in Profile. V3 favorites preserved, including quarantined IDs, until explicit profile change.
++
++## Six special records: raw fields and decision
++| GTIN | Raw problem | Decision |
++|---|---|---|
++| 8680908020014 | 212 kcal, C64 P10 F18; dry/cooked basis unclear | quarantine; ADKOTURK https://adkoturk.com.tr/tr/urunler/korili-hazir-noodle (product page search identified, full access failed) |
++| 8691641529016 | 685.714 kcal vs C57.143 P8.571 F31.429 | quarantine, exact label missing |
++| 18921102 | dried fig name, 597 kcal and fat 51.5 | quarantine, product identity not proven |
++| 1500144801659 | quantity 60₺ | quarantine; manufacturer https://www.uludagicecek.com.tr/urunlerimiz/meyve-sulari/uludag-limonata lists 53 kcal and 13 g C per 100 ml, 1L package; exact barcode not confirmed |
++| 5000112664478 | 42 kcal and 35 g carbohydrate, 330 ml package | quarantine; https://www.coca-cola.com/tr/tr/brands/coca-cola per 100 ml; exact barcode not verified |
++| 80176800 | title 750 g, quantity 1000g | quarantine; https://www.nutella.com/tr/tr/products/spread/nutella product page; exact package not verified |
++
++Local recovered blob SHA exact: food-catalog.js 351d2f96f5b56a2fe444c565cbb5a2d17c634766; food-quality.js c0dbcfbbd4f60ba69792560e36420994a8a8dc83. Targeted local Node RED->GREEN, cache v86 PASS, 4 Python, 32 previous Chromium fixture/embedded + 8 quarantine fixture + 4 legacy cleanup fixture. Actual connector JavaScript 6 catalog/plan assertions and 7 v3 assertions. Not full browser app/Node suite/Android. Git DNS128, JDK21 not 17, Gradle and SDK not located. Full source and full release gates open; no push, no Actions, automation untouched. Full patch remote hunks need exact apply check; no claim all passed. Official label matching and remaining 57 OFF / USDA / health audit open. Verify automated test expectations for removed seed examples and menu generation, source licensing; no silent changes to history.
+diff --git a/docs/UX_VE_RESMI_KAYNAK_EK_KAPISI.md b/docs/UX_VE_RESMI_KAYNAK_EK_KAPISI.md
+new file mode 100644
+index 0000000..0791f2d
+--- /dev/null
++++ b/docs/UX_VE_RESMI_KAYNAK_EK_KAPISI.md
+@@ -0,0 +1,45 @@
++# UX ve resmî kaynak ek kabul kapısı — tur 38
++
++Durum: OPEN. Bu belge bir kabul kuralı önerisini kayda geçirir; katalog denetiminin veya Android tesliminin tamamlandığı anlamına gelmez. Tam klon sonrası mevcut yedi devir belgesine bağlanmalıdır.
++
++## Özgün menü ergonomisi
++- Samsung Health yalnız kullanım ergonomisi referansıdır; marka, görseller ve ekran kopyalanmaz.
++- Temel işlemler doğrudan erişilebilir, sağlık kayıtları isteğe bağlı, Türkçe başlıklar kısa ve anlaşılır olmalıdır. Alt gezinme, klavye, ekran okuyucu, 320–430 px ve %200 yazı ölçeği korunur.
++- Hedefli web testi Android WebView, TalkBack, gerçek cihaz veya tam sürüm kabulünün yerine geçmez.
++
++## Resmî kaynak doğrulaması
++- Türkiye Beslenme Rehberi (TÜBER 2022): https://hsgm.saglik.gov.tr/depo/birimler/saglikli-beslenme-ve-hareketli-hayat-db/Dokumanlar/Rehberler/Turkiye_Beslenme_Rehber_TUBER_2022_min.pdf
++- TürKomp: https://turkomp.tarimorman.gov.tr/main ; kullanım şartları: https://turkomp.tarimorman.gov.tr/useofdata . Erişim, ticari kullanım veya yeniden dağıtım izni değildir; lisans doğrulanmadan veri ithal edilmez.
++- Türk Gıda Kodeksi: https://www.tarimorman.gov.tr/Konular/Gida-Ve-Yem-Hizmetleri/Gida-Hizmetleri/Kodeks
++- USDA FoodData Central: https://fdc.nal.usda.gov/data-documentation/ . FDC kimliği, veri türü, sürüm ve birim doğrulanır.
++- OFF topluluk verisi resmî otorite değildir; ürün/GTIN/etiket ve kaynak tarihi ayrı doğrulanır. Market etiketi güncel stok kanıtı değildir.
++- Her kayıt için kaynak, kimlik, tarih/sürüm, 100 g/100 ml/porsiyon, yenilebilir kısım, çiğ/pişmiş ayrımı, karşılaştırma sonucu ve kanıt saklanır. Sonuçlar: doğrulandı, çelişiyor, doğrulanmadı, karşılaştırılamaz. Bilinmeyen değer sıfır sayılmaz. Farklı ürün veya hazırlanışların değer farkı tek başına hata değildir.
++- Kanıtlanmış yanlışlık düzeltilir; giderilemeyen çelişkili veya doğrulanamayan kayıt aktif öneri/katalogdan ayrılır. Ham kaynak ve geçmiş kişisel kayıtlar sessizce silinmez veya değiştirilmez. Değişiklikler izlenebilir olmalıdır.
++- Sağlık ekranları kayıt amaçlıdır; doğrulanmamış tanı, tedavi, otomatik hedef veya gebelik tahmini eklenmez. V3 yedekleme, geçmiş kayıt, geri yükleme ve gizlilik sözleşmeleri korunur.
++
++## Teslim sınırı
++- 85 OFF ve 13224 USDA kaydının tamamı bu turda denetlenmedi. Resmî uyum kapısı OPEN; toplu veri düzeltmesi yapılmadı.
++- Tam kabul, gerçek JDK17/Gradle8.9/SDK, bütün regresyonlar ve kaynak/üretilen/birleştirilen asset eşliği olmadan main teslimi yapılmaz. Actions kullanılmaz.
++
++## 38. tur — Bugün hızlı erişim aday değişikliği
++- Seçilen tarih ve isteğe bağlı öğün türü `meal-builder.html#day=...&meal=...` fragmentiyle taşınır; ağ isteğine kişisel tarih/öğün sorgusu eklenmez. Tarih doğrulanır; tekrar eden veya yabancı parametreler reddedilir. Geçersiz seçili tarihte hızlı öğün bağlantıları devre dışıdır. Öğün ekranı mevcut kayıt işlemini kendiliğinden başlatmaz; tarih alanı görünür yapılır ve mevcut change olayını kullanır.
++- Hızlı kartlar başlangıçta kapalıdır; yalnız `kalori_ui_quick_links_v1` anahtarında dört izinli kart kimliği tutulur. Bozuk tercih verisinin üzerine yazılmaz. V3 sağlık/öğün/yedek verisi değiştirilmez. Bu anahtar kişisel sağlık içeriği veya ölçüm tutmaz. Tam yedek/geri yükleme regresyonu henüz koşulmadı.
++- Cache aday sürümü v83; hedefli cache regresyonu PASS. Eski v82 Takip patch'i dahil birleşik patch hazırlanır. Hedefli Chromium testleri gerçek JS/CSS ve doğrulanmış HTML sözleşmelerinden türetilen fixture üzerinde PASS 8/8; gerçek navigasyon testi ortam politikası ERR_BLOCKED_BY_ADMINISTRATOR nedeniyle BLOCKED. Önceki Takip Chromium embedded 8/8 ve Python 4/4 PASS. Tam depo, gerçek Android asset, JDK17/Gradle8.9/SDK ve fiziksel kabul OPEN/BLOCKED. Gıda verilerine değişiklik yapılmadı, 13309 kayıt tam resmî karşılaştırması OPEN.
++- Bu aday değişiklik main'e gönderilmedi. Tam kaynak eşitlemesi sonrasında testler mevcut test koşucusuna eklenmeli, bütün regresyon ve resmî kaynak kapıları uygulanmalıdır. Mevcut otomasyonun çalışma kuralları korunur.
++
++## 38 — yiyecek kısayolları ve profil
++- Son kullanılanlar, doğrulanmış mevcut katalog kimlikleri ile günlük okumasından türetilir; yeni günlük yazımı yapılmaz. Bekleyen geri yüklemede son kullanılanlar gösterilmez. En çok altı kısayol gösterilir.
++- Favori kimlikleri yalnız `kalori_ui_favorite_foods_v1` yerel UI anahtarında saklanır; v3 altı bölümlü yedeğine dahil edilmez. Bu tercih cihazda kalır; yedek geri yükleme veya cihaz değişiminde taşınma garantisi yoktur. Kişisel veri silme ve yedek politikası tam entegrasyonda ayrıca denetlenmelidir. Bozuk/çakışan ayar veya aktif restore marker durumunda yazma engellenir.
++- Mevcut seçicinin kabul etmediği kimlik seçilmez; özel ürünler normal aramadan kullanılabilir. Kısayol seçiminde miktar temizlenir; kullanıcı yeniden belirler. Hızlı porsiyon düğmeleri yalnız mevcut doğrulanmış seçicideki etiket/değerleri kullanır. Yeni besin/gramaj üretilmez. Favori olmak resmî kaynak doğrulaması değildir.
++- Profil beslenme tercihleri yanındaki kaydet düğmesi mevcut formun doğrulanmış submit yolunu kullanır; yeni kayıt yolu yoktur.
++- Chromium fixture testi 320/360/390/430 px ve %100/%200 yazıda 8/8; önceki Tracking/Home 16/16, Python 4/4, Node cache v84 PASS. Tam uygulama, v3, TalkBack ve Android kabulü henüz yapılmadı; 13.309 gıda kaydının resmî kaynak denetimi OPEN.
++
++## 38. tur — Favorilerin v3 profil bölümüne alınması (aday, teslim edilmedi)
++- `profile.favoriteFoodIds` isteğe bağlı, benzersiz 1–200 karakterli katalog kimlikleri (en fazla 100). V3 altı bölüm değişmez; alanı olmayan eski v3 geçerlidir. V1/v2 geri yükleme profili değiştirmemelidir. V3 profil geri yükleme ve açık profil silme yeni favorileri kapsar. Ayrı, yayınlanmamış aday `kalori_ui_favorite_foods_v1` anahtarı otomatik okunmaz/aktarılmaz; silme sonrası yeniden ortaya çıkmayı önlemek için eski taslak anahtarına dönüş yok. Taslağı kişisel cihazda deneyenler için açık geçiş/temizleme politikası kabul öncesi gereklidir.
++- Profil ve favori yazmaları aynı `readProfileSnapshot` / `writeProfileSnapshot` yordamını kullanır; ham JSON duplicate/precision/underflow, restore marker, stale raw ve yazma sonrası okuma kontrolleri. Bu yerelStorage karşılaştırmaları atomik çok sekme kilidi değildir. Tam Android ve yarış koşulu regresyonları hâlâ zorunludur.
++- Profil kişisel alanı açılır karta taşınır; durum mesajı açık erişilebilir konumda tutulur. Kaydetme ve silme gerçek tam profil ekranı üzerinde henüz test edilmedi.
++- Hedefli gerçek Chromium fixture 8/8 profil favorileri, önceki 24/24 gömülü/fixture ve Python4/4, cache v85 PASS. GitHub API ile alınan gerçek backup/journal/health kaynakları üzerinde JS izolasyonu ile hedefli RED/GREEN doğrulaması; Node tam depo testi henüz koşulmadı. Kaynak hunkları uzak SHA'ya sabit; tam klon ve birleşik patch'in tamamı `git apply --check` bekliyor.
++- Resmî kaynak statik taraması: USDA 13224 (5431 FNDDS 2021–2023, 7793 SR Legacy 2018), FDC referans biçimi 13224/13224, yinelenen ID 0, geçersiz/negatif enerji 0. OFF 85, sourceReference mevcut 85, kalite uyarısı 28, özel barkod uyarısı 6. Ek yerel örnek 195 (tamamı estimate/unverified, kaynak bağlantısı yok). Toplam üç kaynak grubu 13504; bu sayım resmî besin değeri karşılaştırması değildir. 195 yerel örnek ve uyarılı OFF kayıtları kanıtlı inceleme/aktif katalog karantinası gerektirir; bu turda gıda değerleri ve tarihsel veriler değiştirilmedi. TürKomp veri dağıtım izni doğrulanmadan aktarım yok. Resmî uygunluk OPEN, RELEASE BLOCKED.
++
++## 38. tur gıda karantinası (aday)
++195 kaynaksız seed + 28 OFF kalite uyarılı kaydın aktif katalogdan ayrılması; ham kayıtlar, kişisel geçmiş ve v3 korunur. Detay: FOOD_QUARANTINE_QA.md. Yayımlanmamış deneme favori anahtarı için yalnız açık kullanıcı onaylı temizleme. Cache v86; tam kabul olmadan teslim yok.
+diff --git a/food-catalog.js b/food-catalog.js
+index 351d2f9..b471df5 100644
+--- a/food-catalog.js
++++ b/food-catalog.js
+@@ -16,5 +16,6 @@ const samples={
+ 'Türkiye mutfağı · tatlılar':[['Baklava',430],['Sütlaç',135],['Kazandibi',170],['Künefe',340],['Revani',300],['İrmik helvası',340],['Aşure',170],['Lokma',370],['Güllaç',150]],
+ 'İçecekler':[['Su',0],['Çay, şekersiz',1],['Türk kahvesi, şekersiz',5],['Filtre kahve, şekersiz',1],['Portakal suyu',45]]};
+ const foods=Object.entries(samples).flatMap(([category,items])=>items.map(([name,kcal],i)=>({id:'seed-'+category+'-'+i,name,category,kcal,source:'estimate',verification:'unverified',basis:'per_100g_unspecified_recipe',sourceReference:null,protein:null,fat:null,carbs:null}))); 
+-root.KaloriFoodCatalog=Object.freeze({version:1,foods:Object.freeze(foods)});
++// Preserve historical source IDs and raw values; never offer unsourced estimates for new records.
++root.KaloriFoodCatalog=Object.freeze({version:1,foods:Object.freeze([]),quarantined:Object.freeze(foods.map(Object.freeze))});
+ })(globalThis);
+diff --git a/food-quality.js b/food-quality.js
+index c0dbcfb..135099a 100644
+--- a/food-quality.js
++++ b/food-quality.js
+@@ -17,6 +17,12 @@ globalThis.KaloriFoodQuality=Object.freeze({
+     }
+     return specific||"";
+   },
++  // Warnings are review blockers, not proof of a specific corrected value.
++  // Snapshot of all 28 reviewed OFF barcodes at the pinned source. Keep
++  // blocking these IDs even if a later community import drops its quantity.
++  quarantinedBarcodes:Object.freeze(['8690574114528','8692886310711','8691381000486','4000177407608','5000112672039','5000112664478','5000112664881','8695077100092','8695077102010','8691395001059','8680014082111','5000112666076','8680908020014','8690504410911','18921102','8692813005574','8692813005598','8691641529016','80176800','8690574114795','8690574114498','8690525060478','8683130067796','8684458000007','8695077092021','86935241','1500144801659','1500144801765']),
++  isQuarantined(food){return Boolean(food&&(food.source==='estimate'||(food.source==='Open Food Facts'&&(this.quarantinedBarcodes.includes(food.barcode)||this.warning(food)))))},
++  activePackaged(records){return Array.isArray(records)?records.filter(food=>food&&!this.isQuarantined(food)):[]},
+   isLiquid(food){return Boolean(food?.source==="Open Food Facts"&&/(?:^|\s)\d+(?:[.,]\d+)?\s*(?:ml|l|litre|lt)\b/i.test(String(food.quantity||"").trim()))},
+   zeroEnergyLiquid(food){return this.isLiquid(food)&&food.kcal===0&&[food.protein,food.carbs,food.fat].every(v=>v==null||v===0)},
+   blocksGrams(food){return this.isLiquid(food)&&!this.zeroEnergyLiquid(food)}
+diff --git a/foods.html b/foods.html
+index 291fb55..20bb8e9 100644
+--- a/foods.html
++++ b/foods.html
+@@ -5,17 +5,17 @@
+ <section class="kh-own-food"><div><strong>Kendi yiyeceğini ekle</strong><p class="muted">Sık tükettiğin bir yiyeceği kaydet.</p></div><button id="addOwnFood" class="alt" type="button">＋ Ekle</button></section>
+ <section class="kh-library-link"><a href="barcode.html">Barkod ile ürün ara</a><p class="muted">İnternet varsa paketli ürün bilgisi sorgulayabilirsin.</p></section>
+ <details id="editorPanel" class="card kh-collapsible"><summary>Yiyecek ekle veya düzenle</summary><form id="editor"><input id="id" type="hidden"><label for="name">Yiyecek adı</label><input id="name" maxlength="120" required><label for="brand">Marka / üretici (isteğe bağlı)</label><input id="brand" maxlength="80" placeholder="Örn. Osmanoğlu"><label for="store">Satış yeri (isteğe bağlı)</label><input id="store" maxlength="80" placeholder="Örn. BİM"><label for="cat">Kategori</label><input id="cat" maxlength="60" required placeholder="Örn. Ev yemekleri"><label for="kcal">100 gram için enerji (kcal)</label><input type="number" id="kcal" min="0" max="1000" step=".1" required><label for="notes">Not / tarif / veri kaynağı</label><input id="notes" maxlength="220" placeholder="Örn. paket etiketi / tarif özeti"><div class="buttons"><button type="submit">Kaydet</button><button type="button" class="alt" id="reset">Formu temizle</button></div></form><p class="notice" role="status" id="status"></p></details>
+-<details class="card kh-collapsible"><summary>Porsiyon hesabı ve özel kayıtlar</summary><label for="portionSearch">Porsiyon için yiyecek ara</label><input id="portionSearch" placeholder="İsim, marka veya barkod"><label for="portionFood">Yiyecek</label><select id="portionFood"></select><label id="portionAmountLabel" for="grams">Gramaj (g)</label><input id="grams" type="number" min="0.1" max="10000" value="100" step=".1"><p id="calc" aria-live="polite"></p><p class="warn muted">Başlangıç kataloğundaki değerler yaklaşık örneklerdir.</p><h3>Özel yiyecek kayıtları</h3><div class="buttons"><button class="alt" id="export">JSON dışa aktar</button><button class="del" id="restore">Özel kayıtları sıfırla</button></div></details>
+-<details class="card kh-collapsible"><summary>Veri kaynakları hakkında</summary><p class="muted">Çevrimdışı kayıtların 13.224 tanesi <a href="https://fdc.nal.usda.gov/" rel="noopener noreferrer" target="_blank">USDA FoodData Central</a> (FNDDS 2021–2023 ve SR Legacy 2018) verilerinden üretilmiştir; orijinal adları İngilizcedir, veriler kamu malıdır (CC0). Ölçülen alanlar ve gram cinsinden yayımlanmış porsiyonlar gösterilir; yayımlanmayan değerler tahmin edilmez. Türkçe başlangıç kataloğundaki rakamlar yaklaşık örneklerdir. Paketli ürünler için <a href="https://world.openfoodfacts.org/" rel="noopener noreferrer" target="_blank">Open Food Facts</a> topluluk verileri (ODbL) kullanılır; ambalajla karşılaştır. Dünya üzerindeki bütün tarif, marka ve ürünler kapsanamaz.</p></details></main>
++<details class="card kh-collapsible"><summary>Porsiyon hesabı ve özel kayıtlar</summary><label for="portionSearch">Porsiyon için yiyecek ara</label><input id="portionSearch" placeholder="İsim, marka veya barkod"><label for="portionFood">Yiyecek</label><select id="portionFood"></select><label id="portionAmountLabel" for="grams">Gramaj (g)</label><input id="grams" type="number" min="0.1" max="10000" value="100" step=".1"><p id="calc" aria-live="polite"></p><p class="warn muted">Kalite uyarılı ve kaynaksız değerler hesaplamaya alınmaz.</p><h3>Özel yiyecek kayıtları</h3><div class="buttons"><button class="alt" id="export">JSON dışa aktar</button><button class="del" id="restore">Özel kayıtları sıfırla</button></div></details>
++<details class="card kh-collapsible"><summary>Veri kaynakları hakkında</summary><p class="muted">Çevrimdışı kayıtların 13.224 tanesi <a href="https://fdc.nal.usda.gov/" rel="noopener noreferrer" target="_blank">USDA FoodData Central</a> (FNDDS 2021–2023 ve SR Legacy 2018) verilerinden üretilmiştir; orijinal adları İngilizcedir, veriler kamu malıdır (CC0). Ölçülen alanlar ve gram cinsinden yayımlanmış porsiyonlar gösterilir; yayımlanmayan değerler tahmin edilmez. 195 kaynaksız yerel tahmin aktif katalogdan ayrıldı; kalite uyarılı topluluk kayıtları doğrulama bekliyor. Paketli ürünler için <a href="https://world.openfoodfacts.org/" rel="noopener noreferrer" target="_blank">Open Food Facts</a> topluluk verileri (ODbL) kullanılır; ambalajla karşılaştır. Dünya üzerindeki bütün tarif, marka ve ürünler kapsanamaz.</p></details></main>
+ <script src="food-catalog.js"></script><script src="packaged-foods.js"></script><script src="usda-foods.js"></script><script src="food-quality.js"></script><script src="food-search.js"></script><script src="food-nutrition-ui.js"></script><script src="food-discovery.js"></script><script>
+ (()=>{'use strict';const $=x=>document.getElementById(x);const KEY='kalori_food_library_v1';
+-const seed=[...globalThis.KaloriFoodCatalog.foods,...(globalThis.KaloriPackagedFoods||[]),...(globalThis.KaloriUSDAFoods?.foods||[])];
++const seed=[...globalThis.KaloriFoodCatalog.foods,...KaloriFoodQuality.activePackaged(globalThis.KaloriPackagedFoods),...(globalThis.KaloriUSDAFoods?.foods||[])];
+ let custom=[],foodUnreadable=false,libraryRaw=null;try{libraryRaw=localStorage.getItem(KEY);const arr=JSON.parse(libraryRaw||'[]');if(!Array.isArray(arr)||arr.length>20000||arr.some(x=>!x||typeof x.name!=='string'||!Number.isFinite(x.kcal)||x.kcal<0||x.kcal>1000))throw Error('Kayıt bozuk');custom=arr}catch{foodUnreadable=true}
+ const label=f=>f.name+([f.brand,f.store].filter(Boolean).length?' ('+[f.brand,f.store].filter(Boolean).join(', ')+')':'');
+ const displayLabel=f=>globalThis.KaloriFoodSearch?.displayLabel?.(f)||label(f);
+ let catalogCache=null,categoriesDirty=true;
+ const invalidateCatalog=()=>{catalogCache=null;categoriesDirty=true};
+-const all=()=>{if(catalogCache)return catalogCache;const excluded=new Set();for(const c of custom){if(c.replaces)excluded.add(c.replaces);if(c.deleted)excluded.add(c.deleted)}catalogCache=[...seed.filter(s=>!excluded.has(s.id)),...custom.filter(c=>!c.deleted)];return catalogCache};
++const all=()=>{if(catalogCache)return catalogCache;const excluded=new Set();for(const c of custom){if(c.replaces)excluded.add(c.replaces);if(c.deleted)excluded.add(c.deleted)}catalogCache=[...seed.filter(s=>!excluded.has(s.id)),...custom.filter(c=>!c.deleted&&!KaloriFoodQuality.isQuarantined(c))];return catalogCache};
+ const persist=next=>{if(foodUnreadable){$('status').textContent='Önceki yiyecek kayıtları okunamadı. Veri kaybını önlemek için kaydetme durduruldu.';return false}try{if(localStorage.getItem('kalori_restore_pending_v1')!==null)throw Error('Geri yükleme bekliyor');if(localStorage.getItem(KEY)!==libraryRaw){$('status').textContent='Yiyeceklerin başka sekmede değişti. Kayıtları korumak için sayfayı yeniden aç.';return false}if(next.length>20000)throw Error('Yiyecek kütüphanesi dolu');const saved=JSON.stringify(next);localStorage.setItem(KEY,saved);/* A concurrent v3 restore or another food-library writer can intervene during setItem. Never acknowledge that raced write or roll back another tab's data. */if(localStorage.getItem('kalori_restore_pending_v1')!==null)throw Error('Geri yükleme bekliyor');if(localStorage.getItem(KEY)!==saved){$('status').textContent='Yiyeceklerin başka sekmede değişti. Kaydın kesinleşmedi; düzenlemeyi koruyup sayfayı yeniden aç.';return false}libraryRaw=saved;custom=next;invalidateCatalog();$('status').textContent='Kaydedildi.';return true}catch{$('status').textContent='Depolama dolu veya geri yükleme bekliyor. Önceki kayıtlar korunuyor.';return false}};
+ const searchKey=value=>String(value??'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
+ // These are brand names, never evidence that any particular market sells a product.
+@@ -79,7 +79,7 @@ $('onlineSearch').addEventListener('click',async()=>{
+   $('onlineStatus').textContent='Open Food Facts üzerinde aranıyor…';$('onlineResults').replaceChildren();
+   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+   try{
+-    const found=await KaloriFoodDiscovery.search(q,fetch,controller.signal);
++    const found=KaloriFoodQuality.activePackaged(await KaloriFoodDiscovery.search(q,fetch,controller.signal));
+     if($('search').value.trim()!==q)return;
+     $('onlineStatus').textContent=found.length?found.length+' paketli ürün bulundu. Kaydetmeden önce ambalajla karşılaştır.':'Uygun besin bilgisi olan ürün bulunamadı. Kendi yiyeceğini ekleyebilirsin.';
+     for(const product of found.slice(0,10)){
+@@ -89,7 +89,7 @@ $('onlineSearch').addEventListener('click',async()=>{
+       const summary=document.createElement('p');summary.textContent=product.kcal+(liquid?(blocked?' kcal / 100 g veya 100 ml (birim belirsiz)':' kcal / 100 g veya 100 ml (0 kcal)'):' kcal / 100 g')+' · Topluluk verisi'+(product.quantity?' · '+product.quantity:'');
+       const add=document.createElement('button');add.type='button';add.className='secondary';add.textContent='Yiyeceklerime ekle';
+       add.addEventListener('click',()=>{
+-        try{if(localStorage.getItem(KEY)!==libraryRaw)throw Error('Başka sekmede değişti');custom=KaloriFoodDiscovery.save(localStorage,product);libraryRaw=localStorage.getItem(KEY);foodUnreadable=false;invalidateCatalog();render();add.disabled=true;add.textContent='Kaydedildi';
++        try{if(KaloriFoodQuality.isQuarantined(product))throw Error('Ürün karantinada');if(localStorage.getItem(KEY)!==libraryRaw)throw Error('Başka sekmede değişti');custom=KaloriFoodDiscovery.save(localStorage,product);libraryRaw=localStorage.getItem(KEY);foodUnreadable=false;invalidateCatalog();render();add.disabled=true;add.textContent='Kaydedildi';
+           const toMeal=document.createElement('a');toMeal.href='meal-builder.html?foodId='+encodeURIComponent(product.id);toMeal.textContent='Öğüne ekle →';item.append(toMeal);
+           $('onlineStatus').textContent=product.name+' kaydedildi. Öğününe ekleyebilirsin.';
+         }catch{$('onlineStatus').textContent='Ürün kaydedilemedi. Cihazdaki eski yiyecek kayıtları korunuyor.';}
+diff --git a/full-backup.js b/full-backup.js
+index 3d2c34b..282ffed 100644
+--- a/full-backup.js
++++ b/full-backup.js
+@@ -151,12 +151,14 @@
+     /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(v.trim()));
+   const quantity=(v,min,max)=>v===undefined||v===''||(decimalQuantity(v)&&
+     Number.isFinite(Number(v))&&Number(v)>=min&&Number(v)<=max);
++  const validFavoriteFoodIds=value=>Array.isArray(value)&&value.length<=100&&new Set(value).size===value.length&&value.every(id=>typeof id==='string'&&id.length>0&&id.length<=200);
+   function validProfile(value){
+     if(!record(value)||!Array.isArray(value.measurements)||value.measurements.length>365||
+       !boundedString(value.nickname,40)||!boundedString(value.avoid,250)||
+       (value.mode!==undefined&&!['all','tr'].includes(value.mode))||
+       (value.diet!==undefined&&!['mixed','vegetarian','vegan'].includes(value.diet))||
+-      !quantity(value.height,40,250)||!quantity(value.weight,2,400))return false;
++      !quantity(value.height,40,250)||!quantity(value.weight,2,400)||
++      (value.favoriteFoodIds!==undefined&&!validFavoriteFoodIds(value.favoriteFoodIds)))return false;
+     return value.measurements.every(m=>record(m)&&day(m.date)&&
+       quantity(m.height,40,250)&&quantity(m.weight,2,400));
+   }
+@@ -238,6 +240,24 @@
+     if(!validator(value))throw Error('Stored '+name+' data is invalid; existing records protected');
+     return value;
+   }
++  function readProfileSnapshot(storage){
++    if(storage.getItem(TRANSACTION_KEY)!==null)throw Error('Restore pending');
++    const raw=storage.getItem(KEYS.profile);
++    const value=readPersonal({getItem:()=>raw},'profile',()=>({nickname:'',mode:'all',diet:'mixed',avoid:'',height:'',weight:'',measurements:[]}),validProfile);
++    if(storage.getItem(KEYS.profile)!==raw||storage.getItem(TRANSACTION_KEY)!==null)throw Error('Profile changed');
++    return {raw,value};
++  }
++  function writeProfileSnapshot(storage,expectedRaw,value){
++    const current=readProfileSnapshot(storage);
++    if(current.raw!==expectedRaw||!validProfile(value)||!finiteNestedNumbers(value))throw Error('Invalid or stale profile');
++    const next=JSON.stringify(value);
++    if(storage.getItem(KEYS.profile)!==expectedRaw||storage.getItem(TRANSACTION_KEY)!==null)throw Error('Profile changed');
++    try{storage.setItem(KEYS.profile,next)}catch(error){
++      if(storage.getItem(TRANSACTION_KEY)!==null||storage.getItem(KEYS.profile)!==next)throw error;
++    }
++    if(storage.getItem(TRANSACTION_KEY)!==null||storage.getItem(KEYS.profile)!==next||storage.getItem(TRANSACTION_KEY)!==null)throw Error('Profile write uncertain');
++    return next;
++  }
+   function readHealthForBackup(storage,type){
+     // Health rows may contain historical nested source annotations that are
+     // intentionally preserved outside the strict BP/period core fields.
+@@ -630,7 +650,7 @@
+       throw Error('Concurrent restore started during restore completion');
+     return {kind,journal:data.journal,restoredKeys:keys.slice()};
+   }
+-  const api=Object.freeze({FORMAT,VERSION,KEYS,TRANSACTION_KEY,validBundle,validProfile,validFoods,validPlans,identify,snapshot,capture,restore,recoverPending});
++  const api=Object.freeze({FORMAT,VERSION,KEYS,TRANSACTION_KEY,validBundle,validProfile,validFoods,validPlans,identify,snapshot,capture,restore,recoverPending,readProfileSnapshot,writeProfileSnapshot});
+   root.KaloriFullBackup=api;
+   if(typeof module==='object'&&module.exports)module.exports=api;
+ })(globalThis);
+diff --git a/kalori-nav.js b/kalori-nav.js
+index d3b2967..cfaa7b2 100644
+--- a/kalori-nav.js
++++ b/kalori-nav.js
+@@ -34,4 +34,147 @@
+     nav.appendChild(a);
+   }
+   document.body.appendChild(nav);
++  // Navigation context belongs to the URL fragment, never the network/cache key.
++  // It is not a journal write. The builder still requires explicit Save.
++  const mealNames=['Kahvaltı','Öğle','Akşam','Ara öğün','Atıştırmalık'];
++  function validDay(value){
++    if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||value.slice(0,4)<'0100')return false;
++    const date=new Date(value+'T12:00:00Z');
++    return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;
++  }
++  const dayInput=(home||meal)?document.getElementById('day'):null;
++  if(meal&&dayInput){
++    const params=new URLSearchParams((location.hash||'').slice(1));
++    const selected=params.get('day'),kind=params.get('meal');
++    if(validDay(selected)&&params.getAll('day').length===1&&params.getAll('meal').length<=1&&
++       [...params.keys()].every(k=>k==='day'||k==='meal')&&(kind===null||mealNames.includes(kind))){
++      const selector=document.getElementById('meal');
++      if(kind===null||selector&&Array.from(selector.options).some(o=>o.value===kind)){
++        dayInput.value=selected;
++        if(kind!==null)selector.value=kind;
++        const details=dayInput.closest('details');if(details)details.open=true;
++        dayInput.dispatchEvent(new Event('change',{bubbles:true}));
++      }
++    }
++  }
++  if(home&&dayInput){
++    const primary=document.querySelector('#today .kh-primary-action');
++    if(!primary)return;
++    const quick=document.createElement('div');quick.id='khQuickMeals';quick.className='kh-quick-meals';
++    const heading=document.createElement('h3');heading.textContent='Hızlı öğün ekle';quick.append(heading);
++    const links=document.createElement('div');links.className='kh-quick-grid';quick.append(links);
++    const mealLinks=mealNames.map(name=>{const a=document.createElement('a');a.textContent=name;links.append(a);return a});
++    const normal=primary.querySelector('a[href="meal-builder.html"]');
++    const navMeal=nav.querySelector('a[href="meal-builder.html"]');
++    const dateStatus=document.createElement('p');dateStatus.className='muted';dateStatus.setAttribute('role','status');quick.append(dateStatus);
++    function sync(){
++      const value=dayInput.value,valid=validDay(value);
++      const assign=(a,name)=>{if(!a)return;if(!valid){a.removeAttribute('href');a.setAttribute('aria-disabled','true');return}const query=new URLSearchParams({day:value});if(name)query.set('meal',name);a.href='meal-builder.html#'+query.toString();a.removeAttribute('aria-disabled')};
++      mealLinks.forEach((a,i)=>assign(a,mealNames[i]));
++      assign(normal);assign(navMeal);
++      dateStatus.textContent=valid?'':'Öğün eklemek için geçerli bir tarih seç.';dateStatus.hidden=valid;
++    }
++    // Date arrow buttons change .value programmatically; delegated click runs
++    // after their own handlers. Change covers the date picker; pageshow covers back.
++    dayInput.addEventListener('change',sync);dayInput.addEventListener('input',sync);
++    document.getElementById('today').addEventListener('click',sync);
++    globalThis.addEventListener?.('pageshow',sync);sync();
++    primary.after(quick);
++    const choices=[['water','Su takibi','index.html#waterCard'],['history','Öğün geçmişim','history.html'],['bp','Tansiyon takibi','blood-pressure.html'],['period','Adet takvimi','period-tracker.html']];
++    const key='kalori_ui_quick_links_v1';let selected=new Set();let preferenceReadable=true;
++    try{const raw=localStorage.getItem(key);if(raw!==null){const value=JSON.parse(raw);if(!Array.isArray(value)||!value.every(x=>choices.some(c=>c[0]===x)))throw Error('Invalid UI preferences');selected=new Set(value)}}catch{preferenceReadable=false}
++    const shortcuts=document.createElement('div');shortcuts.id='khQuickLinks';shortcuts.className='kh-quick-grid';
++    const settings=document.createElement('details');settings.id='khQuickSettings';settings.className='kh-inline-details';
++    const summary=document.createElement('summary');summary.textContent='Hızlı erişim kartlarını düzenle';settings.append(summary);
++    const status=document.createElement('p');status.className='muted';status.setAttribute('role','status');
++    function renderLinks(){shortcuts.replaceChildren();for(const [id,label,href] of choices){if(!selected.has(id))continue;const a=document.createElement('a');a.href=href;a.textContent=label;shortcuts.append(a)}}
++    for(const [id,label] of choices){
++      const row=document.createElement('label');row.className='kh-quick-option';const input=document.createElement('input');input.type='checkbox';input.checked=selected.has(id);row.append(input,document.createTextNode(label));settings.append(row);
++      input.addEventListener('change',()=>{if(input.checked)selected.add(id);else selected.delete(id);renderLinks();
++        try{if(!preferenceReadable)throw Error('Unreadable preferences');localStorage.setItem(key,JSON.stringify([...selected]));status.textContent='Kart tercihleri kaydedildi.'}catch{status.textContent='Kart seçimi yalnız bu ekranda geçerli; eski tercihler korunuyor.'}
++      });
++    }
++    settings.append(status);quick.after(shortcuts,settings);renderLinks();
++  }
++
++  // Shortcuts only select an existing catalog option; they never add or save a meal.
++  if(meal){
++    const food=document.getElementById('food'),search=document.getElementById('foodSearch'),grams=document.getElementById('grams'),preset=document.getElementById('portionPreset');
++    if(food&&search&&grams&&preset&&globalThis.KaloriFoodCatalog){
++      const marker='kalori_restore_pending_v1';
++      const catalog=new Map();
++      for(const f of [...KaloriFoodCatalog.foods,...(globalThis.KaloriFoodQuality?.activePackaged?.(globalThis.KaloriPackagedFoods)||[]),...(globalThis.KaloriUSDAFoods?.foods||[])])if(typeof f?.id==='string'&&typeof f.name==='string')catalog.set(f.id,f);
++      // Respect the builder's custom replacement/deletion rules. Custom-only
++      // items remain available through ordinary search, not these shortcuts.
++      try{const custom=JSON.parse(localStorage.getItem('kalori_food_library_v1')||'[]');if(!Array.isArray(custom))throw Error('Invalid catalog');for(const c of custom){if(c&&typeof c.name==='string'&&Number.isFinite(c.kcal)){if(c.replaces)catalog.delete(c.replaces);if(c.deleted)catalog.delete(c.deleted);if(c.id)catalog.delete(c.id)}}}catch{catalog.clear()}
++      const panel=document.createElement('div');panel.id='khFoodShortcuts';panel.className='kh-food-shortcuts';
++      const status=document.createElement('p');status.className='muted';status.setAttribute('role','status');
++      const recent=document.createElement('div');recent.id='khRecentFoods';recent.className='kh-food-chip-list';
++      const favorites=document.createElement('div');favorites.id='khFavoriteFoods';favorites.className='kh-food-chip-list';
++      const toggle=document.createElement('button');toggle.id='khFavoriteToggle';toggle.type='button';toggle.className='secondary';
++      const title=(text)=>{const h=document.createElement('h3');h.textContent=text;return h};
++      panel.append(title('Son kullanılanlar'),recent,title('Favoriler'),favorites,toggle,status);search.parentElement.after(panel);
++      let storedRaw=null,profileValue=null,ids=[],readable=false;
++      // The released app has no legacy standalone favorite key. Never auto-import
++      // an unreleased draft key after a profile restore or erase.
++      function loadFavorites(){
++        try{const snapshot=globalThis.KaloriFullBackup.readProfileSnapshot(localStorage);storedRaw=snapshot.raw;profileValue=snapshot.value;ids=profileValue.favoriteFoodIds||[];readable=true;}
++        catch{storedRaw=null;profileValue=null;ids=[];readable=false;}
++      }
++      loadFavorites();
++      function choose(id){
++        const f=catalog.get(id);if(!f)return;
++        search.value=f.name;search.dispatchEvent(new Event('input',{bubbles:true}));
++        if(!Array.from(food.options).some(o=>o.value===id)){food.value='';food.dispatchEvent(new Event('change',{bubbles:true}));status.textContent='Bu yiyecek artık seçilemiyor. Güncel listeden ara.';return}
++        food.value=id;food.dispatchEvent(new Event('change',{bubbles:true}));grams.value='';grams.dispatchEvent(new Event('input',{bubbles:true}));status.textContent='Yiyecek seçildi. Miktarı ayrıca belirle.';grams.focus();
++      }
++      function fill(box,values,empty){box.replaceChildren();for(const id of values.filter(x=>catalog.has(x)).slice(0,6)){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=globalThis.KaloriFoodSearch?.displayLabel?.(catalog.get(id))||catalog.get(id).name;b.addEventListener('click',()=>choose(id));box.append(b)}if(!box.childNodes.length){const p=document.createElement('p');p.className='muted';p.textContent=empty;box.append(p)}}
++      function refreshRecent(){let values=[];try{if(localStorage.getItem(marker)===null){const journal=globalThis.KaloriJournal.read(localStorage);values=[...new Set(journal.entries.filter(e=>catalog.has(e.foodId)&&validDay(e.day)).sort((a,b)=>b.day.localeCompare(a.day)||String(b.time||'').localeCompare(String(a.time||''))).map(e=>e.foodId))];if(localStorage.getItem(marker)!==null)values=[]}}catch{}fill(recent,values,'Henüz kullanılabilir kayıt yok.');}
++      function refresh(){const id=food.value,active=ids.includes(id);toggle.disabled=!readable||!catalog.has(id);toggle.setAttribute('aria-pressed',String(active));toggle.textContent=active?'★ Favoriden çıkar':'☆ Favoriye ekle';fill(favorites,ids,'Henüz favori yok.');}
++      toggle.addEventListener('click',()=>{
++        const id=food.value;if(!readable||!catalog.has(id))return;
++        const next=ids.includes(id)?ids.filter(x=>x!==id):[id,...ids];
++        if(next.length>100){status.textContent='En fazla 100 favori saklanabilir.';return}
++        try{const value={...profileValue,favoriteFoodIds:next};storedRaw=globalThis.KaloriFullBackup.writeProfileSnapshot(localStorage,storedRaw,value);profileValue=value;ids=next;refresh();status.textContent='Favoriler güncellendi.'}
++        catch{loadFavorites();refresh();status.textContent='Favoriler kaydedilemedi veya başka sekmede değişti; güncel kayıtları kontrol et.';}
++      });
++      // Use only actual source-backed options already validated by the builder.
++      const portions=document.createElement('div');portions.id='khPortionButtons';portions.className='kh-food-chip-list';preset.after(portions);
++      function refreshPortions(){portions.replaceChildren();if(preset.closest('[hidden]'))return;for(const option of Array.from(preset.options).filter(o=>o.value&&Number.isFinite(Number(o.value))&&Number(o.value)>0&&Number(o.value)<=10000).slice(0,4)){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=option.textContent;b.addEventListener('click',()=>{if(!Array.from(preset.options).includes(option))return;preset.value=option.value;preset.dispatchEvent(new Event('change',{bubbles:true}));});portions.append(b)}}
++      const update=()=>{refresh();refreshPortions()};food.addEventListener('change',update);search.addEventListener('input',update);
++      new MutationObserver(update).observe(food,{childList:true});new MutationObserver(refreshPortions).observe(preset,{childList:true});
++      const saved=document.getElementById('viewJournal');if(saved)new MutationObserver(refreshRecent).observe(saved,{attributes:true,attributeFilter:['hidden']});
++      const refreshPrivate=()=>{loadFavorites();refreshRecent();refresh()};
++      globalThis.addEventListener?.('pageshow',refreshPrivate);globalThis.addEventListener?.('storage',refreshPrivate);refreshRecent();update();
++    }
++  }
++  // The standalone favorite key existed only in unreleased UX drafts. Never
++  // resurrect it on profile restore/erase. Offer explicit deletion of its raw
++  // data without touching the six v3 sections or silently migrating anything.
++  if(profile){
++    const legacyKey='kalori_ui_favorite_foods_v1',restoreKey='kalori_restore_pending_v1';
++    try{
++      const raw=localStorage.getItem(legacyKey),main=document.querySelector('.kh-profile');
++      if(raw!==null&&main){
++        const section=document.createElement('details');section.className='card kh-collapsible';
++        const summary=document.createElement('summary');summary.textContent='Eski deneme favorileri';
++        const note=document.createElement('p');note.textContent='Yayımlanmamış eski sürümün favorileri otomatik aktarılmaz veya kullanılmaz. Bu ayrı deneme kaydını istersen silebilirsin.';
++        const button=document.createElement('button');button.type='button';button.className='danger';button.textContent='Eski deneme favorilerini sil';
++        const status=document.createElement('p');status.setAttribute('role','status');
++        button.addEventListener('click',()=>{
++          if(!confirm('Yalnızca eski deneme favorileri silinsin mi? Güncel profil favorilerin korunur.'))return;
++          try{
++            if(localStorage.getItem(restoreKey)!==null||localStorage.getItem(legacyKey)!==raw)throw Error('stale');
++            localStorage.removeItem(legacyKey);
++            if(localStorage.getItem(restoreKey)!==null||localStorage.getItem(legacyKey)!==null)throw Error('uncertain');
++            button.disabled=true;status.textContent='Eski deneme favorileri silindi.';
++          }catch{status.textContent='Silme durumu doğrulanamadı; sayfayı yeniden açıp kayıtları kontrol et.';}
++        });section.append(summary,note,button,status);main.append(section);
++      }
++    }catch{/* Storage denied: do not mutate or claim deletion. */}
++  }
++  // Keep the existing validated profile submit handler; provide its action
++  // beside the diet fields rather than requiring a scroll back to the top.
++  if(profile){const form=document.getElementById('form'),avoid=document.getElementById('avoid'),details=avoid?.closest('details');if(form&&details){const b=document.createElement('button');b.type='submit';b.className='kh-profile-save';b.textContent='Beslenme tercihlerini kaydet';details.append(b)}}
++
+ })();
+diff --git a/kalori-ui.css b/kalori-ui.css
+index ef9d8e8..b2de208 100644
+--- a/kalori-ui.css
++++ b/kalori-ui.css
+@@ -290,3 +290,19 @@ section,.card,details.card{border-radius:16px!important;border-color:#dfe6f0!imp
+ .kh-period-history li{padding:10px 8px;border-bottom:1px solid #e6eaf2;color:#283b57;font-variant-numeric:tabular-nums}
+ .kh-period-history li:last-child{border-bottom:0}
+ @media(max-width:430px){.kh-health-trend{overflow:hidden}.kh-health-trend svg{max-height:165px}.kh-foods-search #results .item{min-width:0}}
++
++/* Compact opt-in home shortcuts. No medical values or automatic targets. */
++.kh-quick-meals{margin-top:16px}.kh-quick-meals h3{font-size:1rem;margin:0 0 8px}
++.kh-quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
++.kh-quick-grid:empty{display:none}
++.kh-quick-grid a{display:flex;align-items:center;justify-content:center;min-height:48px;min-width:0;padding:8px;border-radius:14px;background:#edf2fd;color:#254eae;text-decoration:none;font-weight:700;text-align:center;overflow-wrap:anywhere;font-size:.9rem}
++.kh-quick-option{display:flex;align-items:center;gap:10px;min-height:48px;margin:4px 0;overflow-wrap:anywhere}
++.kh-quick-option input{width:24px!important;min-width:24px;min-height:24px!important;height:24px;flex:none;accent-color:#285feb}
++
++.kh-quick-grid a[aria-disabled="true"],.kh-primary-action a[aria-disabled="true"],.kh-tabbar a[aria-disabled="true"]{opacity:.55;cursor:default}
++
++/* Compact catalog shortcuts and source portion controls. */
++.kh-food-shortcuts{min-width:0;margin:12px 0;padding:12px;background:#f6f8ff;border-radius:16px}
++.kh-food-shortcuts h3{font-size:1rem;margin:8px 0}
++.kh-food-chip-list{display:flex;flex-wrap:wrap;gap:8px;min-width:0;margin:6px 0}
++.kh-food-chip-list button,.kh-food-shortcuts>button{min-width:0;max-width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere;text-align:left}
+diff --git a/meal-builder.html b/meal-builder.html
+index 6279a73..9e5d425 100644
+--- a/meal-builder.html
++++ b/meal-builder.html
+@@ -15,9 +15,9 @@
+ <section class="kh-builder-current"><h2>Öğünüm</h2><div id="items"></div><p id="total" role="status"></p><div class="buttons"><button id="save">Öğünü kaydet</button><button id="clear" class="secondary">Temizle</button></div><p id="message" role="status" aria-live="polite"></p><a id="viewJournal" class="kh-journal-link" href="index.html" hidden>Günlüğümde gör →</a></section>
+ <details class="card kh-collapsible"><summary>İsteğe bağlı menü fikirleri</summary><p id="preferencesNote" class="muted"></p><p class="muted">Bunlar çeşitlilik için örnek fikirlerdir; kalori hedefi veya otomatik kısıtlama oluşturmaz.</p><div id="menu" class="notice"></div><p id="planStatus" class="muted" role="status"></p><div class="buttons"><button id="refresh" class="secondary">Başka menü öner</button></div></details>
+ </main><script src="food-catalog.js"></script><script src="packaged-foods.js"></script><script src="usda-foods.js"></script><script src="food-quality.js"></script><script src="food-search.js"></script><script src="food-nutrition-ui.js"></script><script src="journal-data.js"></script><script>(()=>{'use strict';
+-const base=[...globalThis.KaloriFoodCatalog.foods,...(globalThis.KaloriPackagedFoods||[]),...(globalThis.KaloriUSDAFoods?.foods||[])];
++const base=[...globalThis.KaloriFoodCatalog.foods,...KaloriFoodQuality.activePackaged(globalThis.KaloriPackagedFoods),...(globalThis.KaloriUSDAFoods?.foods||[])];
+ let custom=[];try{const arr=JSON.parse(localStorage.getItem('kalori_food_library_v1')||'[]');if(Array.isArray(arr))custom=arr.filter(f=>f&&typeof f.name==='string'&&Number.isFinite(f.kcal))}catch{}
+-const foodLabel=f=>f.name+([f.brand,f.store].filter(Boolean).length?' ('+[f.brand,f.store].filter(Boolean).join(', ')+')':'');const exclusions=new Set();for(const c of custom){if(c.replaces)exclusions.add(c.replaces);if(c.deleted)exclusions.add(c.deleted)}const foods=[...base.filter(f=>!exclusions.has(f.id)),...custom.filter(f=>!f.deleted)].sort((a,b)=>a.name.localeCompare(b.name,'tr'));const $=id=>document.getElementById(id);let items=[];const portionNutrient=(item,key)=>typeof item[key]==='number'&&Number.isFinite(item[key])?Number((item[key]*item.grams/100).toFixed(2)):null;const nutrientTotal=(arr,key)=>{const entries=arr.map(x=>portionNutrient(x,key));return entries.length&&entries.every(x=>x!==null)?entries.reduce((a,b)=>a+b,0):null};
++const foodLabel=f=>f.name+([f.brand,f.store].filter(Boolean).length?' ('+[f.brand,f.store].filter(Boolean).join(', ')+')':'');const exclusions=new Set();for(const c of custom){if(c.replaces)exclusions.add(c.replaces);if(c.deleted)exclusions.add(c.deleted)}const foods=[...base.filter(f=>!exclusions.has(f.id)),...custom.filter(f=>!f.deleted&&!KaloriFoodQuality.isQuarantined(f))].sort((a,b)=>a.name.localeCompare(b.name,'tr'));const $=id=>document.getElementById(id);let items=[];const portionNutrient=(item,key)=>typeof item[key]==='number'&&Number.isFinite(item[key])?Number((item[key]*item.grams/100).toFixed(2)):null;const nutrientTotal=(arr,key)=>{const entries=arr.map(x=>portionNutrient(x,key));return entries.length&&entries.every(x=>x!==null)?entries.reduce((a,b)=>a+b,0):null};
+ const energyLabel=f=>KaloriFoodQuality.blocksGrams(f)?'Kalori temeli belirsiz':KaloriFoodQuality.isLiquid?.(f)?'0 kcal · sıvı':Number.isFinite(f.kcal)?f.kcal+' kcal/100 g':'Enerji bilinmiyor';
+ const sourceTag=f=>String(f.source||'').startsWith('USDA ')?'USDA':f.source==='Open Food Facts'?'Topluluk verisi':f.source==='estimate'?'Yaklaşık veri':f.source==='user'?'Kişisel':'Kaynak belirtilmedi';
+ const foodDisplay=f=>globalThis.KaloriFoodSearch?.displayLabel?.(f)||foodLabel(f);
+@@ -131,22 +131,24 @@ const validStoredPlans=value=>{
+    ['Kahvaltı','Öğle','Akşam','Ara öğün','Atıştırmalık'].includes(line.meal)&&typeof line.id==='string'&&
+    !!line.id&&line.id.length<=200&&Number.isFinite(line.grams)&&line.grams>0&&line.grams<=10000));
+ };
++// Only exact IDs from the shipped USDA dataset; these are individual foods,
++// not inferred Turkish composite recipes. Portions are example grams, not targets.
+ const templates=[
+-[['Kahvaltı','Yumurta, haşlanmış',60],['Kahvaltı','Tam buğday ekmeği',60],['Kahvaltı','Domates',100],['Öğle','Mercimek çorbası',250],['Öğle','Bulgur pilavı',150],['Öğle','Yoğurt, sade',150],['Akşam','Nohut yemeği',200],['Akşam','Salatalık',120],['Ara öğün','Elma',150]],
+-[['Kahvaltı','Yoğurt, sade',200],['Kahvaltı','Yulaf ezmesi, kuru',50],['Kahvaltı','Muz',100],['Öğle','Kuru fasulye yemeği',200],['Öğle','Pirinç pilavı',150],['Akşam','Somon, pişmiş',140],['Akşam','Brokoli',180],['Ara öğün','Portakal',150]],
+-[['Kahvaltı','Beyaz peynir',50],['Kahvaltı','Tam buğday ekmeği',70],['Kahvaltı','Salatalık',100],['Öğle','Makarna, pişmiş',200],['Öğle','Yoğurt, sade',150],['Akşam','Mercimek köftesi',180],['Akşam','Domates çorbası',220],['Ara öğün','Çilek',150]],
+-[['Kahvaltı','Menemen',180],['Kahvaltı','Beyaz ekmek',60],['Öğle','Nohut, pişmiş',170],['Öğle','Bulgur, pişmiş',160],['Akşam','Tavuk göğsü, pişmiş',160],['Akşam','Zeytinyağlı taze fasulye',200],['Ara öğün','Kefir, sade',200]]
++[['Kahvaltı',2707154,60],['Kahvaltı',2707709,60],['Kahvaltı',170457,100],['Öğle',172421,180],['Öğle',170287,150],['Öğle',171284,150],['Akşam',173757,200],['Akşam',2709784,120],['Ara öğün',2709215,150]],
++[['Kahvaltı',171284,200],['Kahvaltı',2708489,50],['Kahvaltı',2709224,100],['Öğle',173740,200],['Öğle',2708403,150],['Akşam',171998,140],['Akşam',169967,180],['Ara öğün',2709171,150]],
++[['Kahvaltı',173420,50],['Kahvaltı',2707709,70],['Kahvaltı',2709784,100],['Öğle',2708357,200],['Öğle',171284,150],['Akşam',172421,180],['Akşam',170457,120],['Ara öğün',2709283,150]],
++[['Kahvaltı',2707154,120],['Kahvaltı',2707598,60],['Öğle',173757,170],['Öğle',170287,160],['Akşam',171477,160],['Akşam',169141,200],['Ara öğün',170904,200]]
+ ];
+ let plans={},plansUnreadable=false,plansRaw=null;try{plansRaw=localStorage.getItem(PLAN_KEY);const p=JSON.parse(plansRaw||'{}');if(validStoredPlans(p))plans=p;else plansUnreadable=true}catch{plansUnreadable=true}
+ const order=['Kahvaltı','Öğle','Akşam','Ara öğün','Atıştırmalık'];
+ const energy=x=>x.kcal*x.grams/100;
+-function createPlan(version){const day=$('day').value;const seed=[...day].reduce((n,c)=>n+c.charCodeAt(0),0);return {version,lines:templates[(seed+version)%templates.length].map(([meal,name,grams])=>{const f=foods.find(v=>v.name===name);return f?{meal,id:f.id,grams}:null}).filter(Boolean)}}
++function createPlan(version){const day=$('day').value;const seed=[...day].reduce((n,c)=>n+c.charCodeAt(0),0);const lines=templates[(seed+version)%templates.length].map(([meal,fdcId,grams])=>{const f=(globalThis.KaloriUSDAFoods?.foods||[]).find(v=>v.fdcId===fdcId&&v.id==='usda-'+fdcId&&foods.includes(v)&&String(v.source||'').startsWith('USDA ')&&v.verification==='published_dataset'&&v.basis==='per_100g'&&!KaloriFoodQuality.isQuarantined(v)&&!KaloriFoodQuality.blocksGrams(v)&&Number.isFinite(v.kcal)&&v.kcal>=0);return f?{meal,id:f.id,grams}:null});return {version,lines:lines.every(Boolean)?lines:[]}}
+ function getPlan(){const day=$('day').value;if(!plans[day]||!Array.isArray(plans[day].lines))plans[day]=createPlan(0);return plans[day]}
+ function persistPlan(){if(plansUnreadable){$('planStatus').textContent='Önceki menü planları okunamadı; veri kaybını önlemek için kayıt durduruldu.';return false}if(!validPlanDay($('day').value)||!validStoredPlans(plans)){$('planStatus').textContent='Menü kaydetmek için geçerli bir tarih seç. Önceki planlar korunuyor.';return false}try{if(localStorage.getItem('kalori_restore_pending_v1')!==null)throw Error('Geri yükleme bekliyor');if(localStorage.getItem(PLAN_KEY)!==plansRaw){$('planStatus').textContent='Menü planları başka sekmede değişti. Kayıtları korumak için sayfayı yeniden aç.';return false}const next=JSON.stringify(plans);localStorage.setItem(PLAN_KEY,next);if(localStorage.getItem('kalori_restore_pending_v1')!==null){$('planStatus').textContent='Geri yüklemeyle çakıştı; menü kaydının durumu belirsiz. Önce kayıtlarını kontrol edip sayfayı yeniden aç.';return false}if(localStorage.getItem(PLAN_KEY)!==next){$('planStatus').textContent='Menü planları kayıt sırasında başka sekmede değişti. Son durumu kontrol edip sayfayı yeniden aç.';return false}plansRaw=next;$('planStatus').textContent='Bu tarihin menüsü kaydedildi.';return true}catch{$('planStatus').textContent='Menü kaydedilemedi veya geri yükleme bekliyor. Önceki planlar korunuyor.';return false}}
+-function menu(){const box=$('menu');box.replaceChildren();if(plansUnreadable){$('planStatus').textContent='Önceki menü planları okunamadı; kayıtlar korunuyor.';const note=document.createElement('p');note.className='muted';note.textContent='Eski menü planları okunamadığı için yeni öneri gösterilmiyor.';box.append(note);return}if(!validPlanDay($('day').value)){$('planStatus').textContent='Menü göstermek için geçerli bir tarih seç.';const note=document.createElement('p');note.className='muted';note.textContent='Bir tarih seçtiğinde menü fikirlerini görebilirsin.';box.append(note);return}const plan=getPlan();let total=0,missingCount=0;
++function menu(){const box=$('menu');box.replaceChildren();if(plansUnreadable){$('planStatus').textContent='Önceki menü planları okunamadı; kayıtlar korunuyor.';const note=document.createElement('p');note.className='muted';note.textContent='Eski menü planları okunamadığı için yeni öneri gösterilmiyor.';box.append(note);return}if(!validPlanDay($('day').value)){$('planStatus').textContent='Menü göstermek için geçerli bir tarih seç.';const note=document.createElement('p');note.className='muted';note.textContent='Bir tarih seçtiğinde menü fikirlerini görebilirsin.';box.append(note);return}const plan=getPlan();if(!plan.lines.length){const note=document.createElement('p');note.className='muted';note.textContent='Kaynaklı menü eşleştirmesi henüz hazır değil; yeni tahmin üretilmedi.';box.append(note);return}let total=0,missingCount=0;
+ for(const meal of order){const lines=plan.lines.map((line,i)=>({...line,i})).filter(line=>line.meal===meal);if(!lines.length)continue;
+ const heading=document.createElement('h3');heading.textContent=meal;box.append(heading);let subtotal=0,missingInMeal=0;
+-for(const line of lines){const original=foods.find(x=>x.id===line.id);if(!original){missingCount++;missingInMeal++;const warning=document.createElement('p');warning.className='muted';warning.textContent='Kaydedilmiş yiyecek artık bulunamıyor ('+line.id+'). Plan satırı ve gramajı korunuyor; Yiyecekler ekranını kontrol et.';box.append(warning);continue}if(KaloriFoodQuality.blocksGrams(original)){missingCount++;missingInMeal++;const note=document.createElement('p');note.className='muted';note.textContent='Bu öneride gram hesabı kullanılamıyor: '+KaloriFoodQuality.warning(original);box.append(note);continue}const quality=KaloriFoodQuality.warning(original);if(quality){const note=document.createElement('p');note.className='muted';note.textContent='Veri kalitesi uyarısı: '+quality;box.append(note)}const risks=riskFor(original);if(risks.length){const warning=document.createElement('p');warning.className='muted';warning.style.color='#8b3b28';warning.textContent='İçerik kontrolü gerekli: '+original.name+' ('+risks.join(', ')+'). Ürünü veya tarifi değiştirmeden önce etiketi kontrol edin.';box.append(warning)}
++for(const line of lines){const original=foods.find(x=>x.id===line.id);if(!original){missingCount++;missingInMeal++;const warning=document.createElement('p');warning.className='muted';const archived=[...(KaloriFoodCatalog.quarantined||[]),...(globalThis.KaloriPackagedFoods||[])].find(f=>f.id===line.id);warning.textContent='Kaydedilmiş yiyecek aktif katalogda bulunamıyor: '+(archived?.name||line.id)+' · '+line.grams+' g. Plan satırı korunuyor; enerji bilinmiyor.';box.append(warning);continue}if(KaloriFoodQuality.blocksGrams(original)){missingCount++;missingInMeal++;const note=document.createElement('p');note.className='muted';note.textContent='Bu öneride gram hesabı kullanılamıyor: '+KaloriFoodQuality.warning(original);box.append(note);continue}const quality=KaloriFoodQuality.warning(original);if(quality){const note=document.createElement('p');note.className='muted';note.textContent='Veri kalitesi uyarısı: '+quality;box.append(note)}const risks=riskFor(original);if(risks.length){const warning=document.createElement('p');warning.className='muted';warning.style.color='#8b3b28';warning.textContent='İçerik kontrolü gerekli: '+original.name+' ('+risks.join(', ')+'). Ürünü veya tarifi değiştirmeden önce etiketi kontrol edin.';box.append(warning)}
+ const row=document.createElement('div');row.className='grid';row.style.marginBottom='10px';
+ const group=document.createElement('div');const label=document.createElement('label');label.textContent='Yiyecek değiştir';const select=document.createElement('select');select.setAttribute('aria-label',meal+' yiyeceğini değiştir');const choices=foods.filter(x=>x.id===line.id||x.category===original.category).slice(0,120);if(!choices.some(x=>x.id===line.id))choices.unshift(original);select.replaceChildren(...choices.map(x=>new Option(foodLabel(x),x.id)));select.value=line.id;
+ const amountGroup=document.createElement('div');const amountLabel=document.createElement('label');amountLabel.textContent='Gram';const amount=document.createElement('input');amount.type='number';amount.min='0.1';amount.max='10000';amount.step='0.1';amount.value=line.grams;amount.setAttribute('aria-label',meal+' yiyeceğinin gramajı');
+@@ -157,6 +159,6 @@ total+=subtotal;const sum=document.createElement('p');sum.className='muted';sum.
+ const grand=document.createElement('strong');grand.textContent=missingCount?'Menüde '+missingCount+' yiyeceğin enerjisi hesaplanamıyor; tam toplam bilinmiyor. Bilinen yiyecekler: '+total.toFixed(1)+' kcal (yaklaşık)':'Menüdeki yiyeceklerin toplamı: '+total.toFixed(1)+' kcal (yaklaşık)';box.append(grand);
+ const note=document.createElement('p');note.className='muted';note.textContent='Bu sayı hedef veya sınır değildir. Veriler örnek/özelleştirilmiş katalogdan alınır, doğrulanmış besin analizi değildir.';box.append(note)}
+ $('day').addEventListener('change',()=>{$('planStatus').textContent='';menu()});
+-$('refresh').addEventListener('click',()=>{if(plansUnreadable){$('planStatus').textContent='Önceki menü planları okunamadı; kayıtlar korunuyor.';return}const day=$('day').value;if(!validPlanDay(day)){$('planStatus').textContent='Menü yenilemek için geçerli bir tarih seç.';return}const previous=getPlan();plans[day]=createPlan(previous.version+1);if(!persistPlan())plans[day]=previous;menu()});
++$('refresh').addEventListener('click',()=>{if(plansUnreadable){$('planStatus').textContent='Önceki menü planları okunamadı; kayıtlar korunuyor.';return}const day=$('day').value;if(!validPlanDay(day)){$('planStatus').textContent='Menü yenilemek için geçerli bir tarih seç.';return}const previous=getPlan(),next=createPlan(previous.version+1);if(!next.lines.length){$('planStatus').textContent='Kaynaklı yeni menü bulunamadı. Mevcut plan korunuyor.';return}plans[day]=next;if(!persistPlan())plans[day]=previous;menu()});
+ menu();render()})();
+-</script><script>if('serviceWorker' in navigator && location.protocol!=='file:' && location.hostname!=='appassets.androidplatform.net'){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}))}</script><script src="kalori-nav.js"></script></body></html>
++</script><script>if('serviceWorker' in navigator && location.protocol!=='file:' && location.hostname!=='appassets.androidplatform.net'){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}))}</script><script src="health-records.js"></script><script src="full-backup.js"></script><script src="kalori-nav.js"></script></body></html>
+diff --git a/profile.html b/profile.html
+index 4342be3..da3df9a 100644
+--- a/profile.html
++++ b/profile.html
+@@ -21,8 +21,9 @@
+   </header>
+   <main class="kh-profile">
+     <form id="form">
+-      <section class="card">
+-        <h2>Bana nasıl seslenelim?</h2>
++      <p id="status" role="status" aria-live="polite"></p>
++      <details class="card kh-collapsible">
++        <summary>Kişisel bilgilerim</summary>
+         <p class="muted">İsmin isteğe bağlı. Buradaki bilgiler cihazında saklanır.</p>
+         <label for="nickname">Adım veya takma adım</label>
+         <input id="nickname" maxlength="40" autocomplete="nickname" placeholder="Örneğin Ayhan">
+@@ -32,8 +33,7 @@
+           <option value="tr">Türk mutfağına öncelik ver</option>
+         </select>
+         <button type="submit" class="kh-profile-save">Değişiklikleri kaydet</button>
+-        <p id="status" role="status" aria-live="polite"></p>
+-      </section>
++      </details>
+ 
+       <details class="card kh-collapsible">
+         <summary>Beslenme tercihlerim</summary>
+@@ -69,11 +69,12 @@
+       <div id="history"></div>
+       <details class="kh-danger-zone">
+         <summary>Profil verilerini sil</summary>
+-        <p class="muted">Yalnızca profil bilgilerin ve ölçümler silinir. Öğün günlüğün etkilenmez.</p>
+-        <button id="erase" type="button" class="danger">Profili ve ölçümleri sil</button>
++        <p class="muted">Profil bilgilerin, ölçümlerin ve favori yiyeceklerin silinir. Öğün günlüğün etkilenmez.</p>
++        <button id="erase" type="button" class="danger">Profil verilerini ve favorileri sil</button>
+       </details>
+     </details>
+   </main>
++  <script src="journal-data.js"></script><script src="health-records.js"></script><script src="full-backup.js"></script>
+   <script>
+   (()=>{
+     'use strict';
+@@ -82,13 +83,9 @@
+     const initial=()=>({nickname:'',mode:'all',diet:'mixed',avoid:'',height:'',weight:'',measurements:[]});
+     let db=initial(),profileUnreadable=false,storedRaw=null;
+     try {
+-      const raw=localStorage.getItem(KEY);
+-      storedRaw=raw;
+-      if(raw!==null){
+-        const stored=JSON.parse(raw);
+-        if(!stored||typeof stored!=='object'||Array.isArray(stored)||!Array.isArray(stored.measurements)||stored.measurements.length>365)throw Error('Profil okunamadı');
+-        db={...db,...stored};
+-      }
++      const snapshot=KaloriFullBackup.readProfileSnapshot(localStorage);
++      storedRaw=snapshot.raw;
++      db={...db,...snapshot.value};
+     } catch {profileUnreadable=true}
+     const today=()=>{
+       const d=new Date();
+@@ -106,14 +103,11 @@
+     function save(){
+       if(profileUnreadable){$('status').textContent='Önceki profil okunamadı. Veri kaybını önlemek için kayıt durduruldu.';return false;}
+       try {
+-        if(localStorage.getItem('kalori_restore_pending_v1')!==null)throw Error('Geri yükleme bekliyor');
+-        if(localStorage.getItem(KEY)!==storedRaw){$('status').textContent='Profil başka sekmede değişti. Kayıtları korumak için sayfayı yeniden aç.';return false;}
+-        const next=JSON.stringify(db);
+-        localStorage.setItem(KEY,next);storedRaw=next;
++        storedRaw=KaloriFullBackup.writeProfileSnapshot(localStorage,storedRaw,db);
+         $('status').textContent='Değişikliklerin cihazına kaydedildi.';
+         return true;
+       } catch {
+-        $('status').textContent='Kaydedilemedi. Cihaz depolamasını kontrol et.';
++        $('status').textContent='Profil kaydı yapılamadı veya durumu belirsiz. Verilerini kontrol edip sayfayı yeniden aç.';
+         return false;
+       }
+     }
+@@ -172,7 +166,7 @@
+       if(save())render();else db=previous;
+     });
+     $('erase').addEventListener('click',()=>{
+-      if(!confirm('Profil bilgilerin ve ölçümlerin silinsin mi?'))return;
++      if(!confirm('Profil bilgilerin, ölçümlerin ve favori yiyeceklerin silinsin mi?'))return;
+       const previous=db;db=initial();
+       if(save()){fill();bmi();render();}else db=previous;
+     });
+diff --git a/service-worker.js b/service-worker.js
+index f022fb1..39cb36e 100644
+--- a/service-worker.js
++++ b/service-worker.js
+@@ -1,5 +1,5 @@
+ /* Offline app shell only: never cache API responses or private diary data. */
+-const VERSION="kalori-static-v81";
++const VERSION="kalori-static-v86";
+ const SHELL=["./","./index.html","./foods.html","./meal-builder.html","./profile.html","./barcode.html","./history.html","./tracking.html","./blood-pressure.html","./period-tracker.html","./health-records.js","./health-ui.js","./food-search.js","./food-discovery.js","./food-catalog.js","./packaged-foods.js","./usda-foods.js","./usda-nutrients.json","./food-nutrition-ui.js","./food-quality.js","./journal-data.js","./full-backup.js","./kalori-ui.css","./kalori-nav.js","./apple-touch-icon.png","./icon-192.png","./icon-512.png","./manifest.webmanifest"];
+ function trustedShellMime(url,response){
+   // A 200 login/error document can be served at the exact same URL as a JS,
+diff --git a/tests/barcode-concurrent-search.test.cjs b/tests/barcode-concurrent-search.test.cjs
+index 8ec6ff0..1ab61a3 100644
+--- a/tests/barcode-concurrent-search.test.cjs
++++ b/tests/barcode-concurrent-search.test.cjs
+@@ -27,7 +27,7 @@ const fetch=url=>new Promise((resolve,reject)=>{
+   responders.set(code,{resolve,reject});
+ });
+ vm.runInNewContext(inline,{document:{getElementById:get,createElement:()=>new Element()},
+-  fetch,localStorage,AbortController:class{constructor(){this.signal={};}abort(){}},
++  fetch,localStorage,KaloriFoodQuality:(require('../food-quality.js'),globalThis.KaloriFoodQuality),AbortController:class{constructor(){this.signal={};}abort(){}},
+   setTimeout:()=>1,clearTimeout:()=>{},Date,JSON,Math,Number,String,Array,Object,console},{timeout:3000});
+ 
+ const product=(code,name,kcal)=>({ok:true,json:async()=>({status:1,product:{product_name_tr:name,
+diff --git a/tests/catalog.test.cjs b/tests/catalog.test.cjs
+index fee7ef1..a9489e9 100644
+--- a/tests/catalog.test.cjs
++++ b/tests/catalog.test.cjs
+@@ -3,8 +3,9 @@ const assert=require('node:assert/strict');
+ const fs=require('node:fs');const vm=require('node:vm');
+ const ctx={};ctx.globalThis=ctx;
+ vm.runInNewContext(fs.readFileSync('food-catalog.js','utf8'),ctx);
+-const foods=ctx.KaloriFoodCatalog.foods;
+-assert.equal(foods.length,195,'initial catalog count must not change silently');
++assert.equal(ctx.KaloriFoodCatalog.foods.length,0,'unverified seed records must be inactive');
++const foods=ctx.KaloriFoodCatalog.quarantined;
++assert.equal(foods.length,195,'all 195 historical seed records must be retained in quarantine');
+ assert.equal(new Set(foods.map(x=>x.id)).size,foods.length,'ids must be unique');
+ assert.equal(new Set(foods.map(x=>x.name.toLocaleLowerCase('tr'))).size,foods.length,'names must be unique');
+ for(const f of foods){
+@@ -15,4 +16,4 @@ for(const f of foods){
+  for(const m of ['protein','fat','carbs'])assert.equal(f[m],null,'missing macros must be unknown');
+ }
+ const gram=150,per100=83;assert.equal(per100*gram/100,124.5,'gram-based scaling');
+-console.log('PASS: '+foods.length+' catalog records, unique ids/names, provenance guard and gram scaling.');
++console.log('PASS: '+foods.length+' quarantined historical catalog records, unique ids/names, provenance guard and gram scaling.');
+diff --git a/tests/food-quarantine.test.cjs b/tests/food-quarantine.test.cjs
+new file mode 100644
+index 0000000..69171ea
+--- /dev/null
++++ b/tests/food-quarantine.test.cjs
+@@ -0,0 +1,10 @@
++const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');const path=require('node:path');
++const root=path.resolve(__dirname,'..');const ctx=vm.createContext({});const read=p=>fs.readFileSync(path.join(root,p),'utf8');
++for(const file of ['food-catalog.js','food-quality.js'])vm.runInContext(read(file),ctx,{filename:file});
++const catalog=ctx.KaloriFoodCatalog, quality=ctx.KaloriFoodQuality;
++assert.equal(catalog.foods.length,0,'unverified seed records must not be active');assert.equal(catalog.quarantined.length,195);
++assert.equal(new Set(catalog.quarantined.map(f=>f.id)).size,195);assert.ok(catalog.quarantined.every(f=>f.source==='estimate'&&f.verification==='unverified'&&f.sourceReference===null&&Number.isFinite(f.kcal)));
++const fixtures=[{id:'special',source:'Open Food Facts',barcode:'8680908020014',quantity:'75 g',kcal:212},{id:'liquid',source:'Open Food Facts',barcode:'123',quantity:'250 ml',kcal:0},{id:'plain',source:'Open Food Facts',barcode:'124',quantity:'50 g',kcal:100},{id:'personal',source:'user',barcode:'8680908020014',kcal:100}];
++const snapshot=JSON.stringify(fixtures);assert.deepEqual(Array.from(quality.activePackaged(fixtures),f=>f.id),['plain','personal']);assert.equal(JSON.stringify(fixtures),snapshot,'raw inputs preserved');
++assert.equal(quality.activePackaged(null).length,0);assert.equal(quality.isQuarantined(fixtures[0]),true);assert.equal(quality.isQuarantined(fixtures[1]),true);assert.equal(quality.isQuarantined(fixtures[3]),false);
++console.log('PASS seed195 retained inactive; OFF warning quarantine, raw unchanged, explicit user records preserved');
+diff --git a/tests/food-search.test.cjs b/tests/food-search.test.cjs
+index a7d665e..70a63e2 100644
+--- a/tests/food-search.test.cjs
++++ b/tests/food-search.test.cjs
+@@ -826,12 +826,14 @@ for(const [query,id,name,kcal] of [
+   assert.ok(api.displayLabel(result).includes(name),`preserve original English title for ${query}`);
+ }
+ // Turkish mantı is not automatically equivalent to USDA generic dumplings.
+-// Its old approximate Turkish recipe remains searchable as an estimate.
++// Its old approximate Turkish recipe is retained only in quarantine.
+ assert.deepEqual(api.search(official,'mantı',3),[],
+   'the word mantı must not fuzzily turn into an unrelated branded beverage');
+ require('../food-catalog.js');
+-assert.equal(api.search([...globalThis.KaloriFoodCatalog.foods,...official],'mantı',1)[0]?.name,'Mantı, yoğurtlu',
+-  'old Turkish approximate recipe remains accessible without USDA misattribution');
++assert.deepEqual(api.search([...globalThis.KaloriFoodCatalog.foods,...official],'mantı',1),[],
++  'unverified recipe is not an active search result');
++assert.equal(api.search(globalThis.KaloriFoodCatalog.quarantined,'mantı',1)[0]?.name,'Mantı, yoğurtlu',
++  'original recipe remains in quarantine without USDA misattribution');
+ for(const [query,id] of [
+   ['chicken feet','usda-2706085'],['peppers hot raw','usda-2709798']
+ ])assert.equal(api.search(official,query,1)[0]?.id,id,
+@@ -1018,8 +1020,10 @@ for(const query of ['pide','kısır'])
+   assert.equal(api.search(official,query,1).length,0,'do not turn a Turkish dish into American pie or corn by typo correction: '+query);
+ require('../food-catalog.js');
+ const combined=[...globalThis.KaloriFoodCatalog.foods,...official];
+-assert.equal(api.search(combined,'pide',1)[0]?.name,'Pide, kıymalı','safe local approximate recipe stays searchable when no identical USDA source exists');
+-assert.equal(api.search(combined,'kısır',1)[0]?.name,'Kısır','safe local approximate recipe stays searchable without an invented USDA match');
++for(const [query,name] of [['pide','Pide, kıymalı'],['kısır','Kısır']]){
++  assert.deepEqual(api.search(combined,query,1),[], 'unverified recipe is excluded from active search: '+query);
++  assert.equal(api.search(globalThis.KaloriFoodCatalog.quarantined,query,1)[0]?.name,name,'original recipe retained in quarantine: '+query);
++}
+ const lentil=official.find(f=>f.name==='Soup, lentil');
+ const beforeDisplay=JSON.stringify(lentil);
+ assert.match(api.displayLabel(lentil),/^Mercimek çorbası.*Soup, lentil/,'friendly Turkish label retains the original USDA name');
+diff --git a/tests/food-ui-flow.test.cjs b/tests/food-ui-flow.test.cjs
+index be348fc..5ca1b7c 100644
+--- a/tests/food-ui-flow.test.cjs
++++ b/tests/food-ui-flow.test.cjs
+@@ -119,13 +119,11 @@ get('search').value='bisküvi';get('search').input();
+   assert.match(get('onlineStatus').textContent,/kaydedildi/);
+   assert.ok(get('category').children.some(option=>option.value==='Paketli market ürünleri'),'adding a new category refreshes category options');
+   assert.ok(get('results').children.some(x=>x.children[0]?.children.some(y=>y.textContent?.includes('Bisküvi özel seri'))),'newly saved item appears in local search');
+-  const waterResult=get('onlineResults').children[1];
+-  waterResult.children.find(x=>x.textContent==='Yiyeceklerime ekle').click();
++  assert.equal(get('onlineResults').children.length,1,'unverified liquid must not be available for import');
++  assert.ok(globalThis.KaloriFoodQuality.isQuarantined({source:'Open Food Facts',quantity:'500 ml',kcal:0,protein:0,carbs:0,fat:0}));
++  assert.ok(!JSON.parse(storage.getItem(discovery.STORE_KEY)).some(f=>f.barcode===water.code),'quarantined water was not added to the personal library');
+   get('portionSearch').value='Şişe su';get('portionSearch').input();
+-  get('portionFood').value='user-off-8691234567883';get('portionFood').events.change();
+-  get('grams').value='330';get('grams').input();
+-  assert.equal(get('portionAmountLabel').textContent,'Miktar (ml)');
+-  assert.match(get('calc').textContent,/330 ml.*0,0 kcal/,'source zero drink is computed without guessing 100g or 100ml basis');
++  assert.ok(!get('portionFood').children.some(option=>option.value==='user-off-8691234567883'),'quarantined water is unavailable in portion calculator');
+   // Export must never silently omit food another tab saved after this screen
+   // opened. An apparently successful stale JSON export can later overwrite
+   // the newer personal library during restore.
+diff --git a/tests/meal-builder-cross-screen.test.cjs b/tests/meal-builder-cross-screen.test.cjs
+index 8a903c4..836442d 100644
+--- a/tests/meal-builder-cross-screen.test.cjs
++++ b/tests/meal-builder-cross-screen.test.cjs
+@@ -29,12 +29,15 @@ const accented={id:'accent-test',name:'Yoğurt, sade',kcal:60,protein:4,carbs:5,
+ require('../food-catalog.js');
+ require('../packaged-foods.js');
+ require('../usda-foods.js');
+-const egg=globalThis.KaloriFoodCatalog.foods.find(f=>f.name==='Yumurta, haşlanmış');
++require('../food-quality.js');
++const egg=globalThis.KaloriUSDAFoods.foods.find(f=>f.fdcId===2707154);
++assert.ok(globalThis.KaloriFoodCatalog.quarantined.some(f=>f.name==='Yumurta, haşlanmış'));
++assert.ok(!globalThis.KaloriFoodCatalog.foods.some(f=>f.name==='Yumurta, haşlanmış'));
+ assert.ok(egg,'shipped food catalog must include boiled egg');
+ function open(name,query='',extra={}){
+  const map=new Map(),get=id=>{if(!map.has(id))map.set(id,new Element());return map.get(id)};
+  const doc={getElementById:get,createElement:()=>new Element()};
+- const ctx={document:doc,localStorage:extra.storage||storage,KaloriJournal:journal,KaloriHealthRecords:health,KaloriFullBackup:backupModule,KaloriFoodSearch:foodSearch,KaloriFoodNutrition:nutrition,KaloriFoodCatalog:{foods:[food,accented,egg]},KaloriPackagedFoods:extra.packaged||[],KaloriUSDAFoods:{foods:extra.usda||[]},KaloriFoodQuality:extra.quality||{warning:()=>null,blocksGrams:()=>false},
++ const ctx={document:doc,localStorage:extra.storage||storage,KaloriJournal:journal,KaloriHealthRecords:health,KaloriFullBackup:backupModule,KaloriFoodSearch:foodSearch,KaloriFoodNutrition:nutrition,KaloriFoodCatalog:{foods:[food,accented,egg],quarantined:globalThis.KaloriFoodCatalog.quarantined},KaloriPackagedFoods:extra.packaged||[],KaloriUSDAFoods:{foods:extra.usda||[]},KaloriFoodQuality:globalThis.KaloriFoodQuality,
+   Date,Math,Number,String,Map,Set,URLSearchParams,location:{search:query},Option:class{constructor(text,value){this.text=text;this.value=value}},
+   confirm:()=>true,crypto:{randomUUID:()=> 'home-generated'},setTimeout:()=>{},console};
+  ctx.globalThis=ctx;
+@@ -59,15 +62,18 @@ function open(name,query='',extra={}){
+  assert.equal(quickLocal.hidden,true,'after a search, short search starters should not crowd results');
+  builder.get('foodSearch').value='';builder.get('foodSearch').events.input();
+  assert.equal(quickLocal.hidden,false,'clearing the search restores Turkish food shortcuts');
+- const sourcedTurkishProduct={id:'off-turkish-local-1',name:'Dost Tam Yağlı Süt',brand:'Dost',store:'',category:'Süt ürünleri',source:'Open Food Facts',kcal:59.2,barcode:'8695077102010'};
++ const sourcedTurkishProduct=globalThis.KaloriPackagedFoods.find(f=>f.brand==='Dost'&&!KaloriFoodQuality.isQuarantined(f));
++ const quarantinedDost=globalThis.KaloriPackagedFoods.find(f=>f.barcode==='8695077102010');
++ assert.ok(sourcedTurkishProduct&&quarantinedDost&&KaloriFoodQuality.isQuarantined(quarantinedDost));
+  const sourcedImportedProduct={id:'off-not-local-1',name:'Imported Cheese',brand:'Foreign Label',store:'',category:'Peynir',source:'Open Food Facts',kcal:300};
+- const turkeyFirst=open('meal-builder.html','',{packaged:[sourcedImportedProduct,sourcedTurkishProduct]});
+- assert.ok(turkeyFirst.get('quickMatches').children.some(button=>button.textContent.includes('Dost Tam Yağlı Süt')),
++ const turkeyFirst=open('meal-builder.html','',{packaged:[sourcedImportedProduct,sourcedTurkishProduct,quarantinedDost]});
++ assert.ok(turkeyFirst.get('quickMatches').children.some(button=>button.textContent.includes(sourcedTurkishProduct.name)),
+    'the opening meal screen should offer actual offline Turkish branded products when available');
+  assert.ok(turkeyFirst.get('quickMatches').children.every(button=>!button.textContent.includes('Imported Cheese')),
+    'foreign products remain searchable but do not crowd the Turkish opening suggestions');
+  assert.match(turkeyFirst.get('quickMatches').children[0].textContent,/Topluluk verisi/,
+    'verified source names and community-data caveats stay visible on Turkish brand suggestions');
++ assert.ok(!turkeyFirst.get('food').children.some(o=>o.value===quarantinedDost.id));
+  const newlyFeaturedBrands=['Züber','Tadım','Kızılay','Mis'];
+  const realTurkishProducts=newlyFeaturedBrands.map(brand=>{
+    const simplify=value=>String(value||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
+@@ -76,7 +82,7 @@ function open(name,query='',extra={}){
+  assert.ok(realTurkishProducts.every(Boolean),'shipped Open Food Facts dataset must contain real Züber/Tadım/Kızılay/Mis products');
+  const diverseLocal=open('meal-builder.html','',{packaged:realTurkishProducts});
+  for(const product of realTurkishProducts){
+-   assert.ok(diverseLocal.get('quickMatches').children.some(button=>button.textContent.includes(product.name)),
++   assert.equal(diverseLocal.get('quickMatches').children.some(button=>button.textContent.includes(product.name)),!KaloriFoodQuality.isQuarantined(product),
+      product.brand+' source-backed Turkish product should be eligible for first-screen meal suggestions');
+  }
+  assert.ok(diverseLocal.get('quickMatches').children.every(button=>button.textContent.includes('Topluluk verisi')),
+@@ -84,7 +90,7 @@ function open(name,query='',extra={}){
+  turkeyFirst.get('quickMatches').children[0].click();
+  assert.equal(turkeyFirst.get('food').value,sourcedTurkishProduct.id);
+  turkeyFirst.get('grams').value='100';turkeyFirst.get('add').click();
+- assert.match(turkeyFirst.get('total').textContent,/59\.2 kcal/,
++ assert.match(turkeyFirst.get('total').textContent,new RegExp(sourcedTurkishProduct.kcal.toFixed(1)+' kcal'),
+    'local product quick selections use the original source nutrition, not an assumed store/portion value');
+  turkeyFirst.get('foodSearch').value='Imported Cheese';turkeyFirst.get('foodSearch').events.input();
+  assert.ok(turkeyFirst.get('food').children.some(option=>option.value===sourcedImportedProduct.id),
+@@ -208,13 +214,13 @@ function open(name,query='',extra={}){
+  assert.equal(builder.get('food').value,accented.id,'tapping suggestion selects food');
+  assert.match(builder.get('foodSearchStatus').textContent,/seçildi/);
+  builder.get('foodSearch').value='yumurta';builder.get('foodSearch').events.input();
+- assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes('Yumurta, haşlanmış')),'real catalog egg is offered as a quick result');
+- assert.match(builder.get('quickMatches').children.find(button=>button.textContent.includes('Yumurta, haşlanmış')).textContent,/Yaklaşık/,'unverified seed nutrition cannot masquerade as source verified');
++ assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes(egg.name)),'real catalog egg is offered as a quick result');
++ assert.match(builder.get('quickMatches').children.find(button=>button.textContent.includes(egg.name)).textContent,/USDA/,'official egg provenance is visible');
+  builder.get('foodSearch').value='2 adet yumurta';builder.get('foodSearch').events.input();
+- assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes('Yumurta, haşlanmış')),'serving phrase still finds egg');
++ assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes(egg.name)),'serving phrase still finds egg');
+  assert.match(builder.get('foodSearchStatus').textContent,/miktarı.*ayarla/i,'serving query must not silently apply the wrong grams');
+  builder.get('foodSearch').value='1 büyük boy yumurta';builder.get('foodSearch').events.input();
+- assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes('Yumurta, haşlanmış')),'natural large-egg phrase finds source entry');
++ assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes(egg.name)),'natural large-egg phrase finds source entry');
+  assert.match(builder.get('foodSearchStatus').textContent,/miktarı.*ayarla/i,'natural portions never auto-apply grams');
+  const oilBuilder=open('meal-builder.html','',{usda:[{id:'oil-test',name:'Olive oil',language:'en',kcal:884,protein:0,carbs:0,fat:100}]});
+  oilBuilder.get('grams').value='100';
+@@ -224,7 +230,7 @@ function open(name,query='',extra={}){
+  oilBuilder.get('quickMatches').children.find(button=>button.textContent.includes('Olive oil')).click();
+  assert.equal(oilBuilder.get('grams').value,'100','unverified spoon weight must never be silently guessed');
+  builder.get('foodSearch').value='yumurta';builder.get('foodSearch').events.input();
+- builder.get('quickMatches').children.find(button=>button.textContent.includes('Yumurta, haşlanmış')).click();
++ builder.get('quickMatches').children.find(button=>button.textContent.includes(egg.name)).click();
+  assert.equal(builder.get('food').value,egg.id);
+  builder.get('foodSearch').value='';builder.get('foodSearch').events.input();
+  builder.get('grams').value='100';builder.get('gramsDown').click();assert.equal(builder.get('grams').value,'75');
+@@ -353,42 +359,50 @@ function open(name,query='',extra={}){
+  const beverage={id:'liquid-test',name:'Meyve suyu, şişe',kcal:45,quantity:'500 ml',source:'Open Food Facts',category:'İçecekler',portions:[{label:'1 bottle',grams:500}]};
+  const liquid=open('meal-builder.html','',{packaged:[beverage],quality:globalThis.KaloriFoodQuality});
+  liquid.get('foodSearch').value='Meyve suyu';liquid.get('foodSearch').events.input();
+- assert.match(liquid.get('quickMatches').children[0].textContent,/temeli belirsiz/i,'liquid matching cannot advertise an unverified 100g energy basis');
+- assert.ok(!liquid.get('food').children.some(option=>/45 kcal\/100g/.test(option.text)),'select option must not promise unverified liquid calories');
++ assert.ok(KaloriFoodQuality.blocksGrams(beverage));
++ assert.ok(!liquid.get('food').children.some(o=>o.value===beverage.id));
++ assert.equal(liquid.get('quickMatches').children.length,0);
++ const beforeLiquid=backing.get(journal.KEY);
+  liquid.get('food').value=beverage.id;liquid.get('food').events.change();
+- assert.match(liquid.get('amountLabel').textContent,/ml/);
+- assert.equal(liquid.get('portionRow').hidden,true,'OFF liquid gram portions must not be offered as if they were milliliters');
+- liquid.get('grams').value='250';liquid.get('add').click();
+- assert.match(liquid.get('total').textContent,/Enerji bilgisi bilinmiyor/);
+- liquid.get('day').value=date;liquid.get('time').value='15:00';liquid.get('save').click();
+- const savedLiquid=journal.read(storage).entries.at(-1);
+- assert.equal(savedLiquid.portion,'250 ml');
+- assert.equal(savedLiquid.kcal,null,'unknown 100ml basis must not be treated as 100g kcal');
++ assert.equal(liquid.get('portionRow').hidden,true);
++ liquid.get('grams').value='250';liquid.get('add').click();liquid.get('save').click();
++ assert.equal(backing.get(journal.KEY),beforeLiquid,'quarantined liquid cannot be added even via forced selection');
+  const zeroDrink={id:'zero-liquid',name:'Şişe su',kcal:0,protein:0,carbs:0,fat:0,quantity:'500 ml',source:'Open Food Facts',portions:[{label:'1 bottle',grams:500}]};
+- const zeroLiquid=open('meal-builder.html','',{packaged:[zeroDrink],quality:globalThis.KaloriFoodQuality});
++ assert.ok(KaloriFoodQuality.zeroEnergyLiquid(zeroDrink));
++ const zeroLiquid=open('meal-builder.html','',{packaged:[zeroDrink]});
+  zeroLiquid.get('foodSearch').value='Şişe su';zeroLiquid.get('foodSearch').events.input();
+- assert.match(zeroLiquid.get('quickMatches').children[0].textContent,/0 kcal/,'verified zero-energy liquids show safe energy value');
+- assert.ok(!/kcal\/100g/.test(zeroLiquid.get('quickMatches').children[0].textContent),'liquids should not claim an unverified grams basis');
++ assert.equal(zeroLiquid.get('quickMatches').children.length,0,'zero energy does not waive community source quarantine');
+  zeroLiquid.get('food').value=zeroDrink.id;zeroLiquid.get('food').events.change();
+- assert.match(zeroLiquid.get('amountLabel').textContent,/ml/);
+- assert.equal(zeroLiquid.get('portionRow').hidden,true,'safe zero-kcal liquids still may not convert source gram portions into ml');
+- zeroLiquid.get('grams').value='330';zeroLiquid.get('add').click();
+- assert.match(zeroLiquid.get('total').textContent,/0\.0 kcal/,'safe zero-energy drink is not erased as unknown');
+- zeroLiquid.get('day').value=date;zeroLiquid.get('time').value='15:30';zeroLiquid.get('save').click();
+- const savedZero=journal.read(storage).entries.at(-1);
+- assert.equal(savedZero.portion,'330 ml');assert.equal(savedZero.kcal,0,'0 kcal remains 0 for a liquid with consistent zero macros');
++ assert.equal(zeroLiquid.get('portionRow').hidden,true);
++ zeroLiquid.get('grams').value='330';zeroLiquid.get('add').click();zeroLiquid.get('save').click();
++ assert.equal(backing.get(journal.KEY),beforeLiquid,'forced zero liquid selection cannot change existing journal');
++ // Exercise all four menu templates using actual shipped USDA records, not fake foods.
++ const menuIds=[2707154,2707709,170457,172421,170287,171284,173757,2709784,2709215,2708489,2709224,173740,2708403,171998,169967,2709171,173420,2708357,2709283,2707598,171477,169141,170904];
++ const menuSources=globalThis.KaloriUSDAFoods.foods.filter(f=>menuIds.includes(f.fdcId));
++ assert.equal(menuSources.length,menuIds.length);
++ const menuStorage=new Map();
++ const menuStore={getItem:k=>menuStorage.get(k)??null,setItem:(k,v)=>menuStorage.set(k,v),removeItem:k=>menuStorage.delete(k)};
++ const sourcedMenu=open('meal-builder.html','',{usda:menuSources,storage:menuStore});
++ for(let i=0;i<4;i++){
++  sourcedMenu.get('refresh').click();
++  const saved=JSON.parse(menuStorage.get('kalori_daily_plans_v1')||'{}')[sourcedMenu.get('day').value];
++  assert.ok(saved?.lines.length>=7,'each source-backed template must generate a complete menu');
++  assert.ok(saved.lines.every(line=>menuSources.some(f=>f.id===line.id&&f.verification==='published_dataset')),'new menus use original source IDs only');
++  assert.equal(saved.version,i+1);
++ }
++ const openPlan=(extra={})=>open('meal-builder.html','',{usda:menuSources,...extra});
+  backing.set('kalori_daily_plans_v1','{broken');
+- const damagedPlans=open('meal-builder.html');damagedPlans.get('refresh').click();
++ const damagedPlans=openPlan();damagedPlans.get('refresh').click();
+  assert.equal(backing.get('kalori_daily_plans_v1'),'{broken','broken plan data must not be erased by refresh');
+  assert.match(damagedPlans.get('planStatus').textContent,/okunamadı/);
+  const validPlans=JSON.stringify({'2026-11-29':{version:0,lines:[]}});
+  backing.set('kalori_daily_plans_v1',validPlans);
+  backing.set('kalori_restore_pending_v1','pending');
+- const busyPlans=open('meal-builder.html');busyPlans.get('refresh').click();
++ const busyPlans=openPlan();busyPlans.get('refresh').click();
+  assert.equal(backing.get('kalori_daily_plans_v1'),validPlans,'plan writes blocked during combined restore');
+  backing.delete('kalori_restore_pending_v1');
+  backing.set('kalori_daily_plans_v1',validPlans);
+- const stalePlans=open('meal-builder.html');
++ const stalePlans=openPlan();
+  const latestPlans=JSON.stringify({'2026-11-29':{version:1,lines:[{meal:'Öğle',id:'food-test',grams:180}]}});
+  backing.set('kalori_daily_plans_v1',latestPlans);
+  stalePlans.get('refresh').click();
+@@ -396,7 +410,7 @@ function open(name,query='',extra={}){
+  assert.match(stalePlans.get('planStatus').textContent,/değişti|yenile/);
+  // Clearing the optional date field is allowed on Android. It must never
+  // create a blank-key daily plan that invalidates every future v3 backup.
+- const emptyDatePlan=open('meal-builder.html');
++ const emptyDatePlan=openPlan();
+  emptyDatePlan.get('day').value='';
+  emptyDatePlan.get('day').events.change();
+  emptyDatePlan.get('refresh').click();
+@@ -406,7 +420,7 @@ function open(name,query='',extra={}){
+   'clearing the date should explain why a new menu cannot be saved');
+  assert.ok(backupModule.validPlans(JSON.parse(backing.get('kalori_daily_plans_v1'))),
+   'clearing the date must not break v3 backup compatibility');
+- const impossibleDatePlan=open('meal-builder.html');
++ const impossibleDatePlan=openPlan();
+  impossibleDatePlan.get('day').value='2026-02-30';
+  impossibleDatePlan.get('day').events.change();
+  impossibleDatePlan.get('refresh').click();
+@@ -414,7 +428,7 @@ function open(name,query='',extra={}){
+   'an impossible calendar date must not persist a v3-invalid daily plan');
+  const previouslyPoisoned=JSON.stringify({'':{version:0,lines:[]}});
+  backing.set('kalori_daily_plans_v1',previouslyPoisoned);
+- const poisonedPlans=open('meal-builder.html');
++ const poisonedPlans=openPlan();
+  assert.match(poisonedPlans.get('menu').children[0].textContent,/önceki|eski|okunamadı/i,
+   'invalid stored plans must not render a fabricated replacement plan as if it were saved');
+  poisonedPlans.get('refresh').click();
+@@ -427,7 +441,7 @@ function open(name,query='',extra={}){
+  // silently render as a complete 0-kcal menu.
+  const orphanPlan=JSON.stringify({[date]:{version:3,lines:[{meal:'Öğle',id:'user-deleted-food',grams:180}]}});
+  backing.set('kalori_daily_plans_v1',orphanPlan);
+- const missingMenuFood=open('meal-builder.html');
++ const missingMenuFood=openPlan();
+  missingMenuFood.get('day').value=date;missingMenuFood.get('day').events.change();
+  assert.ok(missingMenuFood.get('menu').children.some(row=>/bulunamıyor|erişilemiyor|eksik/i.test(row.textContent)),
+   'a removed personal food in a saved plan must have a visible source-missing warning');
+@@ -503,7 +517,7 @@ function open(name,query='',extra={}){
+   },
+   removeItem:key=>planRestoreBacking.delete(key)
+  };
+- const crossingPlan=open('meal-builder.html','',{storage:planRestoreStorage});
++ const crossingPlan=openPlan({storage:planRestoreStorage});
+  crossingPlan.get('day').value=date;crossingPlan.get('day').events.change();
+  crossingPlan.get('refresh').click();
+  assert.match(crossingPlan.get('planStatus').textContent,/geri yükleme|yeniden|tekrar/i,
+@@ -551,7 +565,7 @@ function open(name,query='',extra={}){
+   },
+   removeItem:key=>postPlanBacking.delete(key)
+  };
+- const overwrittenPlan=open('meal-builder.html','',{storage:postPlanStorage});
++ const overwrittenPlan=openPlan({storage:postPlanStorage});
+  overwrittenPlan.get('day').value=date;overwrittenPlan.get('day').events.change();
+  overwrittenPlan.get('refresh').click();
+  assert.equal(postPlanBacking.get('kalori_daily_plans_v1'),postPlanExternal,
+diff --git a/tests/mobile-ui-interactions.test.cjs b/tests/mobile-ui-interactions.test.cjs
+index 02686e8..10c4b19 100644
+--- a/tests/mobile-ui-interactions.test.cjs
++++ b/tests/mobile-ui-interactions.test.cjs
+@@ -24,7 +24,7 @@ const makeContext=(foods)=>{
+   const ctx={
+     document:{getElementById:get,createElement:()=>new Element()},
+     localStorage:{getItem:key=>memory.get(key)||null,setItem:(key,value)=>memory.set(key,value)},
+-    KaloriFoodCatalog:{foods},KaloriPackagedFoods:[],KaloriFoodQuality:{warning:()=>'',blocksGrams:()=>false},
++    KaloriFoodCatalog:{foods},KaloriPackagedFoods:[],KaloriFoodQuality:(require('../food-quality.js'),globalThis.KaloriFoodQuality),
+     KaloriFoodNutrition:{format:x=>String(x),describe:()=>'',details:()=>new Element()},
+     KaloriJournal:{read:()=>({entries:[],water:{}})},
+     Date,Math,JSON,Number,String,Set,Map,URLSearchParams,console,confirm:()=>true,
+diff --git a/tests/navigation.test.cjs b/tests/navigation.test.cjs
+index 202b202..4b7a3ce 100644
+--- a/tests/navigation.test.cjs
++++ b/tests/navigation.test.cjs
+@@ -16,7 +16,7 @@ for(const name of ['index.html','meal-builder.html','foods.html','barcode.html',
+   assert.match(fs.readFileSync(path.join(root,name),'utf8'),/<script src="kalori-nav\.js"><\/script>/,name+' missing shared navigation');
+   const links=[];
+   const body={appendChild(el){this.navigation=el;}};
+-  const doc={body,querySelector(){return null;},createElement(tag){
++  const doc={body,getElementById(){return null;},querySelector(){return null;},createElement(tag){
+     const el={tag,attributes:{},children:[],setAttribute(k,v){this.attributes[k]=v;},appendChild(c){this.children.push(c);}};
+     if(tag==='a')links.push(el);
+     return el;
+diff --git a/tests/profile-and-barcode.test.cjs b/tests/profile-and-barcode.test.cjs
+index 784e0d0..9b0ef78 100644
+--- a/tests/profile-and-barcode.test.cjs
++++ b/tests/profile-and-barcode.test.cjs
+@@ -2,6 +2,8 @@ const assert=require('node:assert/strict');
+ const fs=require('node:fs');
+ const path=require('node:path');
+ const vm=require('node:vm');
++require('../journal-data.js');
++require('../health-records.js');
+ const root=path.resolve(__dirname,'..');
+ const script=(page,needle)=>[...fs.readFileSync(path.join(root,page),'utf8').matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
+   .map(m=>m[1]).find(source=>source.includes(needle));
+@@ -20,7 +22,7 @@ function screen(page,needle,backing,extra={}){
+     setItem(key,value){if(extra.failWrite)throw Error('storage blocked');backing.set(key,value);}
+   };
+   const ctx={document:{getElementById:get,createElement:()=>new El()},localStorage:storage,
+-    confirm:()=>extra.confirm!==false,Date,Number,String,Math,Array,Object,JSON,console,
++    KaloriFullBackup:require('../full-backup.js'),KaloriFoodQuality:(require('../food-quality.js'),globalThis.KaloriFoodQuality),confirm:()=>extra.confirm!==false,Date,Number,String,Math,Array,Object,JSON,console,
+     fetch:extra.fetch??(()=>Promise.reject(Error('offline'))),
+     AbortController:class{constructor(){this.signal={};}abort(){}},
+     setTimeout:()=>1,clearTimeout:()=>{},...extra.globals};
+@@ -66,7 +68,7 @@ function screen(page,needle,backing,extra={}){
+   const blocked=screen('profile.html','kalori_profile_v1',backing,{failWrite:true});
+   blocked.get('nickname').value='Silmeyin';blocked.get('form').submit();
+   assert.equal(JSON.parse(backing.get('kalori_profile_v1')).nickname,'Korunacak','storage failure preserves persisted profile');
+-  assert.match(blocked.get('status').textContent,/Kaydedilemedi/);
++  assert.match(blocked.get('status').textContent,/kaydı yapılamadı|Kaydedilemedi/i);
+ 
+   // A failed measurement write must not leak into the next successful profile
+   // save: only measurements actually committed to storage may be persisted.
+@@ -75,7 +77,7 @@ function screen(page,needle,backing,extra={}){
+   transient.get('height').value='173';transient.get('weight').value='70';
+   transient.get('measureDate').value='2026-11-28';
+   transient.get('add').click();
+-  assert.match(transient.get('status').textContent,/Kaydedilemedi/,'first measurement must fail visibly');
++  assert.match(transient.get('status').textContent,/kaydı yapılamadı|Kaydedilemedi/i,'first measurement must fail visibly');
+   assert.equal(JSON.parse(backing.get('kalori_profile_v1')).measurements.length,0,
+     'failed first measurement is not in storage');
+   transientGate.failWrite=false;
+@@ -101,7 +103,7 @@ function screen(page,needle,backing,extra={}){
+   backing.set('kalori_profile_v1',JSON.stringify(newerProfile));
+   staleProfile.get('nickname').value='Eski sekmenin kaydı';staleProfile.get('form').submit();
+   assert.equal(JSON.parse(backing.get('kalori_profile_v1')).nickname,'Başka sekmenin kaydı','stale profile must not overwrite a newer tab');
+-  assert.match(staleProfile.get('status').textContent,/değişti|yenile/);
++  assert.match(staleProfile.get('status').textContent,/değişti|yenile|yeniden aç/);
+ 
+   const product={status:1,product:{product_name_tr:'Peynir',brands:'Örnek',nutriments:{'energy-kcal_100g':250,proteins_100g:13,fat_100g:20,carbohydrates_100g:2}}};
+   let requests=0;
+diff --git a/tests/profile-favorite-backup.test.cjs b/tests/profile-favorite-backup.test.cjs
+new file mode 100644
+index 0000000..8cf4182
+--- /dev/null
++++ b/tests/profile-favorite-backup.test.cjs
+@@ -0,0 +1,17 @@
++'use strict';
++const assert=require('node:assert/strict');
++require('../journal-data.js');require('../health-records.js');const api=require('../full-backup.js');
++const key=api.KEYS.profile,marker=api.TRANSACTION_KEY;
++function storage(initial={}){const map=new Map(Object.entries(initial));return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)}}
++const initial={measurements:[],nickname:'test',legacy:{note:'keep'}},raw=JSON.stringify(initial);
++assert.equal(api.validProfile(initial),true);
++for(const v of [null,[''],['x','x'],Array.from({length:101},(_,i)=>String(i)),[1],['a'.repeat(201)]])assert.equal(api.validProfile({...initial,favoriteFoodIds:v}),false);
++const s=storage({[key]:raw});const snap=api.readProfileSnapshot(s);api.writeProfileSnapshot(s,snap.raw,{...snap.value,favoriteFoodIds:['egg']});
++const b=api.capture(s);assert.equal(b.version,3);assert.equal(b.profile.legacy.note,'keep');const t=storage();api.restore(t,b);assert.deepEqual(api.readProfileSnapshot(t).value.favoriteFoodIds,['egg']);
++const r=api.readProfileSnapshot(t);api.writeProfileSnapshot(t,r.raw,{measurements:[]});assert.equal(api.capture(t).profile.favoriteFoodIds,undefined);assert.throws(()=>api.writeProfileSnapshot(t,r.raw,r.value));
++api.restore(s,b.journal);assert.deepEqual(api.capture(s).profile.favoriteFoodIds,['egg']);
++const v2={format:'kalori_backup_v2',version:2,exportedAt:b.exportedAt,journal:b.journal,bp:b.bp,period:b.period};api.restore(s,v2);assert.deepEqual(api.capture(s).profile.favoriteFoodIds,['egg']);
++const stale=storage({[key]:raw});stale.setItem(key,JSON.stringify({...initial,nickname:'new'}));assert.throws(()=>api.writeProfileSnapshot(stale,raw,initial));stale.setItem(marker,'pending');assert.throws(()=>api.readProfileSnapshot(stale));stale.removeItem(marker);
++for(const bad of ['{"measurements":[],"favoriteFoodIds":[],"favoriteFoodIds":["egg"]}','{"measurements":[],"x":9007199254740993}']){stale.setItem(key,bad);assert.throws(()=>api.readProfileSnapshot(stale));assert.equal(stale.getItem(key),bad)}
++const disk=storage({[key]:raw});const set=disk.setItem;disk.setItem=(k,v)=>{set(k,v);throw Error('disk')};assert.equal(api.writeProfileSnapshot(disk,raw,{...initial,favoriteFoodIds:['egg']}),disk.getItem(key));
++console.log('PASS profile favorites v3 capture/restore/erase, old versions, stale/pending/invalid raw, write-then-throw');
+diff --git a/tests/service-worker.test.cjs b/tests/service-worker.test.cjs
+index 1ed540f..e87adb6 100644
+--- a/tests/service-worker.test.cjs
++++ b/tests/service-worker.test.cjs
+@@ -3,7 +3,7 @@ const fs=require('node:fs');
+ const vm=require('node:vm');
+ const path=require('node:path');
+ const source=fs.readFileSync(path.join(__dirname,'..','service-worker.js'),'utf8');
+-assert.match(source,/kalori-static-v81/,'the changed web application must refresh its offline shell');
++assert.match(source,/const VERSION="kalori-static-v86";/,'the changed web application must refresh its offline shell');
+ const handlers={};
+ const cache=new Map();
+ const deleted=[];
+@@ -14,8 +14,8 @@ const cacheAPI={
+   const expected=new URL(u,'https://example.test/app/').href;
+   cache.set(expected,{ok:true,status:poisonPartialInstall&&u==='./index.html'?206:200,url:poisonInstall&&u==='./index.html'?'https://unrelated.test/sign-in':expected,source:'precache',headers:{get:name=>name==='vary'?(poisonVaryInstall&&u==='./index.html'?'Accept-Language, Cookie':null):name==='cache-control'?(poisonPrivateInstall&&u==='./index.html'?'private, no-store':poisonNoCacheInstall&&u==='./index.html'?'no-cache, max-age=0':'public, max-age=600'):poisonScriptMime&&u==='./journal-data.js'||poisonMediaMime&&u==='./manifest.webmanifest'?'text/html':androidManifestMime&&u==='./manifest.webmanifest'?'text/plain':mimeFor(u)},clone(){return this}});
+  }},put:async(req,res)=>{cache.set(req.url,res)},match:async req=>cache.get(typeof req==='string'?req:req.url)}},
+- keys:async()=>['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','kalori-static-v52','kalori-static-v53','kalori-static-v54','kalori-static-v55','kalori-static-v56','kalori-static-v57','kalori-static-v58','kalori-static-v59','kalori-static-v60','kalori-static-v61','kalori-static-v62','kalori-static-v63','kalori-static-v64','kalori-static-v65','kalori-static-v66','kalori-static-v67','kalori-static-v68','kalori-static-v69','kalori-static-v70','kalori-static-v71','kalori-static-v72','kalori-static-v73','kalori-static-v74','kalori-static-v75','kalori-static-v76','kalori-static-v77','kalori-static-v78','kalori-static-v79','kalori-static-v80','kalori-static-v00059','kalori-static-v54-private','other-app-cache'],
+- delete:async key=>{deleted.push(key);if(key==='kalori-static-v81')cache.clear();return true;},
++ keys:async()=>['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','kalori-static-v52','kalori-static-v53','kalori-static-v54','kalori-static-v55','kalori-static-v56','kalori-static-v57','kalori-static-v58','kalori-static-v59','kalori-static-v60','kalori-static-v61','kalori-static-v62','kalori-static-v63','kalori-static-v64','kalori-static-v65','kalori-static-v66','kalori-static-v67','kalori-static-v68','kalori-static-v69','kalori-static-v70','kalori-static-v71','kalori-static-v72','kalori-static-v73','kalori-static-v74','kalori-static-v75','kalori-static-v76','kalori-static-v77','kalori-static-v78','kalori-static-v79','kalori-static-v80','kalori-static-v81','kalori-static-v82','kalori-static-v83','kalori-static-v84','kalori-static-v85','kalori-static-v86','kalori-static-v00059','kalori-static-v54-private','other-app-cache'],
++ delete:async key=>{deleted.push(key);if(key==='kalori-static-v86')cache.clear();return true;},
+  match:async req=>foreignCacheSpoof||cache.get(typeof req==='string'?req:req.url)
+ };
+ let online=true;
+@@ -107,13 +107,15 @@ handlers.install(install);
+  const activate={waitUntil(p){this.promise=p}};
+  handlers.activate(activate);
+  await activate.promise;
+- assert.ok(!deleted.includes('kalori-static-v81'),
++ assert.ok(!deleted.includes('kalori-static-v86'),
++   'activation must preserve its current verified offline shell');
++ assert.ok(!deleted.includes('kalori-static-v86'),
+    'an older worker activating late must never delete the newer verified offline shell');
+  assert.ok(!deleted.includes('kalori-static-v54-private'),
+    'cleanup must not delete unrelated caches with an overlapping prefix');
+  assert.ok(!deleted.includes('kalori-static-v00059'),
+    'non-canonical zero-padded cache names are not verified Kalori versions and must not be deleted');
+- assert.deepEqual(deleted,['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','kalori-static-v52','kalori-static-v53','kalori-static-v54','kalori-static-v55','kalori-static-v56','kalori-static-v57','kalori-static-v58','kalori-static-v59','kalori-static-v60','kalori-static-v61','kalori-static-v62','kalori-static-v63','kalori-static-v64','kalori-static-v65','kalori-static-v66','kalori-static-v67','kalori-static-v68','kalori-static-v69','kalori-static-v70','kalori-static-v71','kalori-static-v72','kalori-static-v73','kalori-static-v74','kalori-static-v75','kalori-static-v76','kalori-static-v77','kalori-static-v78','kalori-static-v79','kalori-static-v80'],'activation must remove only older Kalori shells, not other caches');
++ assert.deepEqual(deleted,['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','kalori-static-v52','kalori-static-v53','kalori-static-v54','kalori-static-v55','kalori-static-v56','kalori-static-v57','kalori-static-v58','kalori-static-v59','kalori-static-v60','kalori-static-v61','kalori-static-v62','kalori-static-v63','kalori-static-v64','kalori-static-v65','kalori-static-v66','kalori-static-v67','kalori-static-v68','kalori-static-v69','kalori-static-v70','kalori-static-v71','kalori-static-v72','kalori-static-v73','kalori-static-v74','kalori-static-v75','kalori-static-v76','kalori-static-v77','kalori-static-v78','kalori-static-v79','kalori-static-v80','kalori-static-v81','kalori-static-v82','kalori-static-v83','kalori-static-v84','kalori-static-v85'],'activation must remove only older Kalori shells, not other caches');
+  const route='https://example.test/app/index.html';
+  let promise;let updates=[];
+  handlers.fetch({request:{method:'GET',url:route},waitUntil(p){updates.push(p)},respondWith(p){promise=p}});
+diff --git a/tests/test_node_discovery.py b/tests/test_node_discovery.py
+new file mode 100644
+index 0000000..8f780f2
+--- /dev/null
++++ b/tests/test_node_discovery.py
+@@ -0,0 +1,48 @@
++import ast
++import unittest
++import tempfile
++from pathlib import Path
++ROOT = Path(__file__).resolve().parents[1]
++
++class NodeDiscoveryTests(unittest.TestCase):
++    def setUp(self):
++        tree = ast.parse((ROOT / 'tools/verify_pre_apk.py').read_text())
++        funcs = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'node_checks']
++        self.assertEqual(len(funcs), 1, 'runner needs deterministic discovery')
++        ns = {'Path': Path}
++        exec(compile(ast.Module(body=funcs, type_ignores=[]), '<node_checks>', 'exec'), ns)
++        self.discover = ns['node_checks']
++        self.tree = tree
++
++    def test_all_node_tests_are_discovered_and_syntax_checks_preserved(self):
++        checks = self.discover(ROOT)
++        expected = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT/'tests').rglob('*.test.cjs'))
++        self.assertEqual([p for p in checks if p.endswith('.test.cjs')], expected)
++        self.assertIn('tests/food-quarantine.test.cjs', checks)
++        self.assertIn('tests/profile-favorite-backup.test.cjs', checks)
++        self.assertEqual(sorted(p for p in checks if not p.endswith('.test.cjs')), sorted(p.name for p in ROOT.glob('*.js')))
++        self.assertEqual(len(checks), len(set(checks)))
++
++    def test_runner_uses_discovery(self):
++        loops = [n for n in ast.walk(self.tree) if isinstance(n, ast.For)
++                 and ast.unparse(n.iter) == 'node_checks(ROOT)']
++        self.assertEqual(len(loops), 1)
++        self.assertIn("subprocess.run(cmd, cwd=ROOT)", ast.unparse(loops[0]))
++        self.assertIn("['node', '--check', file]", ast.unparse(loops[0]))
++        self.assertIn("['node', file]", ast.unparse(loops[0]))
++
++    def test_future_nested_tests_and_empty_family_fail_closed(self):
++        with tempfile.TemporaryDirectory() as d:
++            root = Path(d)
++            (root/'tests'/'nested').mkdir(parents=True)
++            (root/'z.js').write_text('')
++            (root/'a.js').write_text('')
++            with self.assertRaisesRegex(RuntimeError, 'Missing Node'):
++                self.discover(root)
++            (root/'tests'/'nested'/'b.test.cjs').write_text('')
++            (root/'tests'/'a.test.cjs').write_text('')
++            (root/'tests'/'helper.cjs').write_text('')
++            self.assertEqual(self.discover(root), ['a.js','z.js','tests/a.test.cjs','tests/nested/b.test.cjs'])
++            (root/'a.js').unlink(); (root/'z.js').unlink()
++            with self.assertRaisesRegex(RuntimeError, 'Missing Node'):
++                self.discover(root)
+diff --git a/tests/test_pre_apk_release_gate.py b/tests/test_pre_apk_release_gate.py
+index e1116ff..1db1001 100644
+--- a/tests/test_pre_apk_release_gate.py
++++ b/tests/test_pre_apk_release_gate.py
+@@ -24,6 +24,8 @@ class ReleaseToolGateTests(unittest.TestCase):
+         self.assertNotEqual(result.returncode, 0,
+             "--release must fail when Node.js and Java cannot run; stdout:\n"+result.stdout[-1000:])
+         self.assertIn("Missing required release tool", result.stdout+result.stderr)
++        self.assertNotIn("test_import_integration", result.stdout+result.stderr,
++            "missing runtime must fail before the full recursive test run")
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/tests/test_tracking_menu.py b/tests/test_tracking_menu.py
+new file mode 100644
+index 0000000..305bcdd
+--- /dev/null
++++ b/tests/test_tracking_menu.py
+@@ -0,0 +1,68 @@
++"""Release-discovered contracts for the read-only Kalori tracking menu."""
++from html.parser import HTMLParser
++from pathlib import Path
++import unittest
++
++ROOT = Path(__file__).resolve().parents[1]
++
++
++class MenuParser(HTMLParser):
++    def __init__(self):
++        super().__init__()
++        self.groups = []
++        self.links = []
++        self.heading_ids = []
++        self.details = []
++        self.scripts = []
++
++    def handle_starttag(self, tag, attrs):
++        a = dict(attrs)
++        if a.get('role') == 'group' and 'kh-track-group' in a.get('class', '').split():
++            self.groups.append(a.get('aria-labelledby'))
++        if tag == 'h2' and a.get('id'):
++            self.heading_ids.append(a['id'])
++        if tag == 'a' and 'kh-track-tile' in a.get('class', '').split():
++            self.links.append(a.get('href'))
++        if tag == 'details':
++            self.details.append(a)
++        if tag == 'script':
++            self.scripts.append(a.get('src'))
++
++
++class TrackingMenuTest(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.source = (ROOT / 'tracking.html').read_text(encoding='utf-8')
++        cls.menu = MenuParser()
++        cls.menu.feed(cls.source)
++
++    def test_nutrition_before_optional_health(self):
++        self.assertEqual(self.menu.groups, ['trackingNutrition', 'trackingHealth'])
++        self.assertTrue(set(self.menu.groups).issubset(self.menu.heading_ids))
++        self.assertEqual(self.menu.links, [
++            'history.html', 'index.html#waterCard', 'blood-pressure.html', 'period-tracker.html'
++        ])
++
++    def test_privacy_warning_stays_available(self):
++        self.assertTrue(any(a.get('id') == 'trackingPrivacy' and 'open' not in a
++                            for a in self.menu.details))
++        for phrase in ('Sağlık verileri sunucuya gönderilmez.',
++                       'kayıtları silebilir', 'PDF dosyalarını güvenli sakla.'):
++            self.assertIn(phrase, self.source)
++
++    def test_no_new_storage_network_or_health_logic(self):
++        self.assertEqual(self.menu.scripts, ['kalori-nav.js', None])
++        for forbidden in ('localStorage', 'sessionStorage', 'fetch(', 'XMLHttpRequest',
++                          'KaloriHealth', 'KaloriJournal', 'https://'):
++            self.assertNotIn(forbidden, self.source)
++
++    def test_accessible_direct_links_no_external_targets(self):
++        self.assertEqual(len(set(self.menu.links)), len(self.menu.links))
++        for href in self.menu.links:
++            self.assertRegex(href, r'^[a-z-]+\.html(?:#[a-zA-Z]+)?$')
++        self.assertIn('lang="tr"', self.source)
++        self.assertIn('viewport-fit=cover', self.source)
++
++
++if __name__ == '__main__':
++    unittest.main(verbosity=2)
+diff --git a/tests/turkey-market-integrity.test.cjs b/tests/turkey-market-integrity.test.cjs
+index 87e4a38..55ad892 100644
+--- a/tests/turkey-market-integrity.test.cjs
++++ b/tests/turkey-market-integrity.test.cjs
+@@ -84,7 +84,7 @@ const elements=new Map(),get=id=>{if(!elements.has(id))elements.set(id,new Eleme
+ const context={
+   document:{getElementById:get,createElement:()=>new Element()},localStorage:storage,
+   KaloriFoodCatalog:{foods:[]},KaloriPackagedFoods:sourceRecords,KaloriUSDAFoods:{foods:[]},
+-  KaloriFoodQuality:{blocksGrams:()=>false,isLiquid:()=>false,warning:()=>null},
++  KaloriFoodQuality:(require('../food-quality.js'),globalThis.KaloriFoodQuality),
+   KaloriFoodNutrition:{format:n=>String(n),describe:()=>'',details:()=>new Element()},
+   KaloriFoodSearch:{search:(all,query,limit)=>all.filter(food=>[food.name,food.brand,food.store,food.barcode]
+     .some(value=>String(value||'').toLocaleLowerCase('tr').includes(query.toLocaleLowerCase('tr')))).slice(0,limit)},
+diff --git a/tests/ui-simplicity.test.cjs b/tests/ui-simplicity.test.cjs
+index 46e6b1d..a57634a 100644
+--- a/tests/ui-simplicity.test.cjs
++++ b/tests/ui-simplicity.test.cjs
+@@ -40,7 +40,7 @@ assert.match(history,/Son 7 günün enerji bilgisi/);
+ const profile=read('profile.html');
+ assert.match(profile,/<summary>Beslenme tercihlerim<\/summary>/);
+ assert.match(profile,/<summary>İsteğe bağlı ölçümlerim<\/summary>/);
+-assert.match(profile,/if\(!confirm\('Profil bilgilerin ve ölçümlerin silinsin mi\?'\)\)return/);
++assert.match(profile,/if\(!confirm\('Profil bilgilerin, ölçümlerin ve favori yiyeceklerin silinsin mi\?'\)\)return/);
+ const barcode=read('barcode.html');
+ assert.match(barcode,/id="search"[^>]*>Ürünü bul<\/button>/);
+ assert.match(barcode,/<summary>Ürün bilgileri nereden geliyor\?<\/summary>/);
+diff --git a/tools/verify_food_shortcuts_browser.py b/tools/verify_food_shortcuts_browser.py
+new file mode 100644
+index 0000000..c26327e
+--- /dev/null
++++ b/tools/verify_food_shortcuts_browser.py
+@@ -0,0 +1,29 @@
++"""Targeted Chromium fixture, not full-app / Android acceptance."""
++from pathlib import Path
++from playwright.sync_api import sync_playwright
++ROOT=Path(__file__).resolve().parents[1]
++NAV=(ROOT/'kalori-nav.js').read_text(); CSS=(ROOT/'kalori-ui.css').read_text()
++BODY='''<main><section class="kh-builder-selection"><div><label for="foodSearch">Yiyecek ara</label><input id="foodSearch"><select id="food"><option value="">Seç</option><option value="egg">Yumurta</option></select></div><div id="portionRow"><select id="portionPreset"><option value="">Kendim</option><option value="50">1 adet · 50 g</option></select><p id="portionSource">Kaynak</p></div><input id="grams" value="100"><input id="day" type="date" value="2026-12-02"><select id="meal"><option>Kahvaltı</option></select><button id="save">Kaydet</button><a id="viewJournal" hidden>Günlük</a></section></main>'''
++SETUP='''([code,raw,marker])=>{window.writes=[];window.selected=[];const state=new Map([['kalori_profile_v1',raw===null?null:(raw==='broken'?raw:JSON.stringify({measurements:[],favoriteFoodIds:JSON.parse(raw)}))],['kalori_restore_pending_v1',marker]]); const localStorage={getItem:k=>state.get(k)??null,setItem:(k,v)=>{window.writes.push([k,v]);state.set(k,v)}};const location={pathname:'/meal-builder.html',hash:''};window.KaloriFullBackup={readProfileSnapshot(s){if(s.getItem('kalori_restore_pending_v1')!==null)throw Error('pending');const raw=s.getItem('kalori_profile_v1');return {raw,value:raw===null?{measurements:[]}:JSON.parse(raw)}},writeProfileSnapshot(s,raw,value){if(s.getItem('kalori_restore_pending_v1')!==null||s.getItem('kalori_profile_v1')!==raw)throw Error('stale');const next=JSON.stringify(value);s.setItem('kalori_profile_v1',next);return next}};window.KaloriFoodCatalog={foods:[{id:'egg',name:'Yumurta'},{id:'milk',name:'Süt'},{id:'missing',name:'Eski'}]};window.KaloriJournal={read:()=>({entries:[{foodId:'milk',day:'2026-12-01',time:'09:00'},{foodId:'egg',day:'2026-12-02',time:'08:00'},{foodId:'unknown',day:'2026-12-02',time:'09:00'}]})};const food=document.querySelector('#food'),search=document.querySelector('#foodSearch'),preset=document.querySelector('#portionPreset');search.addEventListener('input',()=>{food.replaceChildren(new Option('Seç',''));for(const f of KaloriFoodCatalog.foods.filter(f=>f.id!=='missing'&&f.name===search.value))food.append(new Option(f.name,f.id));});food.addEventListener('change',()=>window.selected.push(food.value));preset.addEventListener('change',()=>{document.querySelector('#grams').value=preset.value});eval(code)}'''
++def load(page,raw=None,marker=None):
++    page.set_content('<meta name="viewport" content="width=device-width,initial-scale=1"><style>'+CSS+'</style>'+BODY);page.evaluate(SETUP,[NAV,raw,marker])
++with sync_playwright() as p:
++ b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
++ for width in (320,360,390,430):
++  for scale in (100,200):
++   page=b.new_page(viewport={'width':width,'height':740},is_mobile=True,has_touch=True)
++   load(page);page.evaluate('(s)=>document.documentElement.style.fontSize=s+"%"',scale)
++   assert page.locator('#khFoodShortcuts').count()==1,'missing food shortcuts'
++   assert page.locator('#khRecentFoods button').all_text_contents()==['Yumurta','Süt']
++   page.locator('#khRecentFoods button').nth(1).click();assert page.locator('#food').input_value()=='milk';assert page.locator('#grams').input_value()==''
++   page.locator('#khFavoriteToggle').click();assert page.locator('#khFavoriteFoods button').all_text_contents()==['Süt'];assert page.evaluate('writes')==[['kalori_profile_v1','{"measurements":[],"favoriteFoodIds":["milk"]}']]
++   page.locator('#khPortionButtons button').first.click();assert page.locator('#grams').input_value()=='50'
++   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),'overflow'
++   for btn in page.locator('#khFoodShortcuts button, #khPortionButtons button').all():
++    box=btn.bounding_box();assert box and box['height']>=44,box
++   load(page,'["egg","missing"]');assert page.locator('#khFavoriteFoods button').all_text_contents()==['Yumurta','Eski'];page.locator('#khFavoriteFoods button').nth(1).click();assert page.locator('#food').input_value()=='';assert page.evaluate('writes')==[]
++   load(page,'broken');page.locator('#food').select_option('egg');assert page.locator('#khFavoriteToggle').is_disabled();assert page.evaluate('writes')==[]
++   load(page,None,'pending');assert page.locator('#khRecentFoods button').count()==0;page.locator('#food').select_option('egg');assert page.locator('#khFavoriteToggle').is_disabled();assert page.evaluate('writes')==[]
++   page.set_content('<meta name="viewport" content="width=device-width,initial-scale=1"><style>'+CSS+'</style><main><form id="form"><details open><summary>Beslenme tercihlerim</summary><input id="avoid"></details></form></main>');page.evaluate('code=>{const location={pathname:"/profile.html",hash:""};window.submits=0;document.querySelector("#form").addEventListener("submit",e=>{e.preventDefault();window.submits++});eval(code)}',NAV);page.get_by_role('button',name='Beslenme tercihlerini kaydet').click();assert page.evaluate('submits')==1
++   print(f'PASS fixture {width}px {scale}%: recent/favorite/portion/restore/layout',flush=True);page.close()
++ b.close()
+diff --git a/tools/verify_home_browser.py b/tools/verify_home_browser.py
+new file mode 100644
+index 0000000..66a2aec
+--- /dev/null
++++ b/tools/verify_home_browser.py
+@@ -0,0 +1,42 @@
++"""Chromium targeted fixture: real nav/CSS, minimal recovered DOM contract, not full app."""
++from pathlib import Path
++from playwright.sync_api import sync_playwright
++ROOT=Path(__file__).resolve().parents[1]
++NAV=(ROOT/'kalori-nav.js').read_text(); CSS=(ROOT/'kalori-ui.css').read_text()
++HOME='''<main class="kh-home"><section id="today" class="card"><input id="day" type="date" value="2024-02-29"><div class="kh-primary-action"><a href="meal-builder.html">＋ Öğün ekle</a><a href="barcode.html">Barkod ara</a></div></section><section id="waterCard" class="card">Su</section></main>'''
++BUILDER='''<main><select id="meal"><option>Kahvaltı</option><option>Öğle</option><option>Akşam</option><option>Ara öğün</option><option>Atıştırmalık</option></select><details><summary>Tarih ve saati değiştir</summary><input id="day" type="date" value="2026-12-02"></details></main>'''
++def load(page, path, fragment, body, scale, raw=None):
++    page.set_content('<meta name="viewport" content="width=device-width,initial-scale=1"><style>'+CSS+'</style>'+body)
++    page.evaluate('''() => {window.__writes=[]; window.__changes=0; const d=document.querySelector('#day');d.addEventListener('change',()=>window.__changes++);}''')
++    page.evaluate('([code,path,hash,raw])=>{const location={pathname:path,hash};const localStorage={getItem:()=>raw,setItem:(k,v)=>window.__writes.push([k,v])};eval(code)}',[NAV,path,fragment,raw])
++    page.evaluate('(s)=>document.documentElement.style.fontSize=s+"%"',scale)
++with sync_playwright() as p:
++    browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
++    for width in (320,360,390,430):
++      for scale in (100,200):
++        page=browser.new_page(viewport={'width':width,'height':740},is_mobile=True,has_touch=True)
++        load(page,'/index.html','',HOME,scale)
++        quick=page.locator('#khQuickMeals a'); assert quick.count()==5,'missing quick meal links'
++        assert 'day=2024-02-29' in quick.nth(0).get_attribute('href')
++        page.locator('#day').fill('2024-03-01'); assert 'day=2024-03-01' in quick.nth(2).get_attribute('href')
++        assert 'meal=Ak%C5%9Fam' in quick.nth(2).get_attribute('href')
++        assert 'day=2024-03-01' in page.locator('.kh-tabbar a').nth(1).get_attribute('href')
++        assert page.locator('#khQuickLinks a').count()==0
++        page.locator('#khQuickSettings summary').click(); page.get_by_label('Su takibi',exact=True).check(); assert page.locator('#khQuickLinks a').count()==1
++        assert page.evaluate('window.__writes.every(x=>x[0]==="kalori_ui_quick_links_v1")')
++        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),'overflow'
++        for link in quick.all():
++          b=link.bounding_box(); assert b['width']>=44 and b['height']>=44,b
++        fragment=quick.nth(2).get_attribute('href').split('#',1)[1]
++        page.locator('#day').fill(''); assert page.locator('#khQuickMeals a[href]').count()==0
++        assert page.locator('.kh-tabbar a').nth(1).get_attribute('aria-disabled')=='true'
++        load(page,'/index.html','',HOME,scale,'["bp"]'); assert page.locator('#khQuickLinks a').all_text_contents()==['Tansiyon takibi']
++        load(page,'/index.html','',HOME,scale,'broken-json'); page.locator('#khQuickSettings summary').click();page.get_by_label('Su takibi',exact=True).check();assert page.evaluate('window.__writes')==[]
++        assert 'eski tercihler korunuyor' in page.locator('#khQuickSettings [role=status]').inner_text()
++        load(page,'/meal-builder.html','#'+fragment,BUILDER,scale)
++        assert page.locator('#day').input_value()=='2024-03-01';assert page.locator('#meal').input_value()=='Akşam';assert page.evaluate('window.__changes')==1
++        assert page.locator('details').get_attribute('open') is not None;assert page.evaluate('window.__writes')==[]
++        for invalid in ('#day=2024-02-30&meal=evil','#day=2024-02-29&day=2025-01-01&meal=Ak%C5%9Fam','#day=2024-02-29&meal=evil','#day=2024-02-29&meal=Ak%C5%9Fam&x=1'):
++          load(page,'/meal-builder.html',invalid,BUILDER,scale);assert page.locator('#day').input_value()=='2026-12-02';assert page.evaluate('window.__changes')==0
++        print(f'PASS fixture {width}px {scale}%: links/date/meal/invalid/privacy/layout',flush=True);page.close()
++    browser.close()
+diff --git a/tools/verify_legacy_favorite_browser.py b/tools/verify_legacy_favorite_browser.py
+new file mode 100644
+index 0000000..9c34dec
+--- /dev/null
++++ b/tools/verify_legacy_favorite_browser.py
+@@ -0,0 +1,10 @@
++from pathlib import Path
++from playwright.sync_api import sync_playwright
++ROOT=Path(__file__).resolve().parents[1]; NAV=(ROOT/'kalori-nav.js').read_text()
++BODY='<main class="kh-profile"><form id="form"><details><summary>Beslenme</summary><input id="avoid"></details></form></main>'
++SETUP='''([code,pending,stale,approved])=>{const location={pathname:'/profile.html',hash:''};const legacy='kalori_ui_favorite_foods_v1',marker='kalori_restore_pending_v1',profile='kalori_profile_v1';let data=new Map([[legacy,'["egg"]'],[profile,'{"measurements":[],"favoriteFoodIds":["new"]}']]);if(pending)data.set(marker,'pending');const localStorage={getItem:k=>data.get(k)??null,removeItem:k=>{window.removed.push(k);data.delete(k)}};const confirm=()=>approved;window.removed=[];window.readProfile=()=>data.get(profile);eval(code);if(stale)data.set(legacy,'["newer"]');}'''
++with sync_playwright() as p:
++ b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
++ for pending,stale,approved,expect in [(False,False,True,1),(True,False,True,0),(False,True,True,0),(False,False,False,0)]:
++  page=b.new_page();page.set_content(BODY);page.evaluate(SETUP,[NAV,pending,stale,approved]);page.get_by_text('Eski deneme favorileri',exact=True).click();page.get_by_role('button',name='Eski deneme favorilerini sil').click();assert page.evaluate('removed.length')==expect;assert page.evaluate('JSON.parse(readProfile()).favoriteFoodIds')==['new'];page.close();print('PASS explicit legacy cleanup',pending,stale,approved,flush=True)
++ b.close()
+diff --git a/tools/verify_pre_apk.py b/tools/verify_pre_apk.py
+index 7000f75..1a8d30d 100644
+--- a/tools/verify_pre_apk.py
++++ b/tools/verify_pre_apk.py
+@@ -4,6 +4,14 @@ from pathlib import Path
+ import subprocess,sys,json,shutil,argparse
+ 
+ ROOT=Path(__file__).resolve().parents[1]
++def node_checks(root):
++    """Discover all root JS syntax checks and all Node regression tests."""
++    syntax = sorted(p.relative_to(root).as_posix() for p in root.glob("*.js") if p.is_file())
++    tests = sorted(p.relative_to(root).as_posix() for p in (root / "tests").rglob("*.test.cjs") if p.is_file())
++    if not syntax or not tests:
++        raise RuntimeError("Missing Node syntax or regression test family")
++    return syntax + tests
++
+ parser=argparse.ArgumentParser(description="Local pre-APK checks; never builds APK")
+ parser.add_argument("--release",action="store_true",help="Block if real packaged catalog is empty")
+ args=parser.parse_args()
+@@ -15,7 +23,9 @@ if args.release:
+     # A release validation is not green if its entire JS/JVM test family was
+     # skipped just because the runner lacks the required executable.
+     missing=[name for name in ("node","javac","java") if not shutil.which(name)]
+-    if missing:failures.append("Missing required release tool(s): "+", ".join(missing))
++    if missing:
++        print("PRE-APK BLOCKED: Missing required release tool(s): "+", ".join(missing),file=sys.stderr)
++        sys.exit(1)
+ android_files=[
+  "android/settings.gradle.kts", "android/build.gradle.kts", "android/gradle.properties",
+  "android/app/build.gradle.kts", "android/app/src/main/AndroidManifest.xml",
+@@ -47,7 +57,7 @@ command=[sys.executable,"-m","unittest","discover","-s","tests","-p","test_*.py"
+ proc=subprocess.run(command,cwd=ROOT)
+ if proc.returncode:failures.append("Python unittest failed")
+ if shutil.which("node"):
+-    for file in ["food-catalog.js","packaged-foods.js","usda-foods.js","food-nutrition-ui.js","food-quality.js","food-search.js","food-discovery.js","journal-data.js","full-backup.js","health-records.js","health-ui.js","kalori-nav.js","service-worker.js","tests/catalog.test.cjs","tests/usda-database.test.cjs","tests/food-nutrition-ui-flow.test.cjs","tests/food-quality.test.cjs","tests/food-search.test.cjs","tests/food-discovery.test.cjs","tests/food-ui-flow.test.cjs","tests/turkey-market-integrity.test.cjs","tests/mobile-ui-interactions.test.cjs","tests/backup-combined.test.cjs","tests/backup-v3.test.cjs","tests/backup-ui-flow.test.cjs","tests/service-worker.test.cjs","tests/journal-data.test.cjs","tests/health-records.test.cjs","tests/health-ui-contract.test.cjs","tests/health-ui-flow.test.cjs","tests/page-integration.test.cjs","tests/interaction-contract.test.cjs","tests/android-backup.test.cjs","tests/android-webview-security.test.cjs","tests/android-storage-migration.test.cjs","tests/android-migration-write-throw.test.cjs","tests/android-lifecycle.test.cjs","tests/android-prebuild.test.cjs","tests/android-recreation.test.cjs","tests/android-stub-tool.test.cjs","tests/backup-invalid-json.test.cjs","tests/journal-restart-storage.test.cjs","tests/home-interactions.test.cjs","tests/cross-screen-history.test.cjs","tests/journal-pagination.test.cjs","tests/meal-builder-cross-screen.test.cjs","tests/journal-locks.test.cjs","tests/navigation.test.cjs","tests/ui-simplicity.test.cjs","tests/turkish-search.test.cjs","tests/profile-and-barcode.test.cjs","tests/barcode-concurrent-search.test.cjs"]:
++    for file in node_checks(ROOT):
+         if file.endswith(".test.cjs"):
+             cmd=["node",file]
+         else:
+diff --git a/tools/verify_profile_favorite_browser.py b/tools/verify_profile_favorite_browser.py
+new file mode 100644
+index 0000000..a358550
+--- /dev/null
++++ b/tools/verify_profile_favorite_browser.py
+@@ -0,0 +1,20 @@
++"""Chromium fixture: UI integration with a contract double, not full app acceptance."""
++from pathlib import Path
++from playwright.sync_api import sync_playwright
++ROOT=Path(__file__).resolve().parents[1]
++NAV=(ROOT/'kalori-nav.js').read_text(); CSS=(ROOT/'kalori-ui.css').read_text()
++BODY='''<main><section><div><input id="foodSearch"><select id="food"><option value="">Seç</option><option value="egg">Yumurta</option></select></div><div><select id="portionPreset"><option value="50">50 g</option></select></div><input id="grams" value="100"><input id="day" type="date" value="2026-12-02"><select id="meal"><option>Kahvaltı</option></select></section></main>'''
++SETUP='''code=>{const location={pathname:'/meal-builder.html',hash:''};const marker='kalori_restore_pending_v1',key='kalori_profile_v1';let data=new Map([[key,JSON.stringify({measurements:[],nickname:'Test',favoriteFoodIds:['egg']})]]);window.writes=[];const localStorage={getItem:k=>data.get(k)??null,setItem:(k,v)=>{writes.push(k);data.set(k,v)}};window.external=(k,v)=>{v===null?data.delete(k):data.set(k,v);window.dispatchEvent(new Event('storage'))};window.profileRaw=()=>data.get(key);window.KaloriFullBackup={readProfileSnapshot(s){if(s.getItem(marker)!==null)throw Error('pending');const raw=s.getItem(key),value=raw===null?{measurements:[]}:JSON.parse(raw);if(!Array.isArray(value.measurements))throw Error('invalid');return {raw,value}},writeProfileSnapshot(s,raw,value){if(s.getItem(marker)!==null||s.getItem(key)!==raw)throw Error('stale');const next=JSON.stringify(value);s.setItem(key,next);return next}};window.KaloriFoodCatalog={foods:[{id:'egg',name:'Yumurta'}]};window.KaloriJournal={read:()=>({entries:[]})};eval(code)}'''
++with sync_playwright() as p:
++ b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
++ for width in (320,360,390,430):
++  for scale in (100,200):
++   page=b.new_page(viewport={'width':width,'height':740},is_mobile=True,has_touch=True)
++   page.set_content('<meta name="viewport" content="width=device-width,initial-scale=1"><style>'+CSS+'</style>'+BODY);page.evaluate(SETUP,NAV);page.evaluate('(s)=>document.documentElement.style.fontSize=s+"%"',scale)
++   assert page.locator('#khFavoriteFoods button').all_text_contents()==['Yumurta'],'profile favorites not loaded'
++   page.locator('#food').select_option('egg');page.locator('#khFavoriteToggle').click();assert page.evaluate('JSON.parse(profileRaw()).favoriteFoodIds')==[];assert page.evaluate('JSON.parse(profileRaw()).nickname')=='Test';assert page.evaluate('writes')==['kalori_profile_v1']
++   page.evaluate('external("kalori_profile_v1",JSON.stringify({measurements:[],favoriteFoodIds:["egg"]}))');assert page.locator('#khFavoriteFoods button').count()==1
++   page.evaluate('external("kalori_restore_pending_v1","pending")');assert page.locator('#khFavoriteFoods button').count()==0;assert page.locator('#khFavoriteToggle').is_disabled()
++   page.evaluate('external("kalori_profile_v1",JSON.stringify({measurements:[]}))');page.evaluate('external("kalori_restore_pending_v1",null)');assert page.locator('#khFavoriteFoods button').count()==0
++   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');print(f'PASS profile favorite fixture {width}px {scale}%',flush=True);page.close()
++ b.close()
+diff --git a/tools/verify_quarantine_browser.py b/tools/verify_quarantine_browser.py
+new file mode 100644
+index 0000000..c554e26
+--- /dev/null
++++ b/tools/verify_quarantine_browser.py
+@@ -0,0 +1,19 @@
++"""Targeted Chromium fixture with exact catalog/quality/nav/CSS, not full app."""
++from pathlib import Path
++from playwright.sync_api import sync_playwright
++ROOT=Path(__file__).resolve().parents[1]
++NAV=(ROOT/'kalori-nav.js').read_text();CSS=(ROOT/'kalori-ui.css').read_text();CAT=(ROOT/'food-catalog.js').read_text();QUALITY=(ROOT/'food-quality.js').read_text()
++BODY='''<main><section><div><input id="foodSearch"><select id="food"><option value="">Seç</option><option value="off-ok">Güncel</option><option value="off-block">Şüpheli</option></select></div><div><select id="portionPreset"><option value="50">50 g</option></select></div><input id="grams" value="100"><input id="day" type="date" value="2026-12-02"><select id="meal"><option>Kahvaltı</option></select></section></main>'''
++SETUP='''([catalog,quality,nav])=>{const location={pathname:'/meal-builder.html',hash:''};eval(catalog);eval(quality);const seed=KaloriFoodCatalog.quarantined[0].id;window.KaloriPackagedFoods=[{id:'off-ok',name:'Güncel',source:'Open Food Facts',barcode:'123',quantity:'50 g'},{id:'off-block',name:'Şüpheli',source:'Open Food Facts',barcode:'8680908020014'}];const profile={measurements:[],favoriteFoodIds:[seed,'off-ok','off-block']};const raw=JSON.stringify(profile);window.writes=[];const localStorage={getItem:()=>null,setItem:(...a)=>writes.push(a)};window.KaloriFullBackup={readProfileSnapshot:()=>({raw,value:profile}),writeProfileSnapshot:()=>{throw Error('unexpected write')}};window.KaloriJournal={read:()=>({entries:[{foodId:seed,day:'2026-12-02'},{foodId:'off-block',day:'2026-12-02'},{foodId:'off-ok',day:'2026-12-02'}]})};window.profileBefore=()=>raw;eval(nav)}'''
++with sync_playwright() as p:
++ b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
++ for width in (320,360,390,430):
++  for scale in (100,200):
++   page=b.new_page(viewport={'width':width,'height':740},is_mobile=True,has_touch=True)
++   page.set_content('<meta name="viewport" content="width=device-width,initial-scale=1"><style>'+CSS+'</style>'+BODY);page.evaluate(SETUP,[CAT,QUALITY,NAV]);page.evaluate('(s)=>document.documentElement.style.fontSize=s+"%"',scale)
++   assert page.locator('#khRecentFoods button').all_text_contents()==['Güncel']
++   assert page.locator('#khFavoriteFoods button').all_text_contents()==['Güncel']
++   page.locator('#food').select_option('off-block');assert page.locator('#khFavoriteToggle').is_disabled()
++   assert page.evaluate('writes.length')==0 and page.evaluate('JSON.parse(profileBefore()).favoriteFoodIds.length')==3
++   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');print(f'PASS quarantine fixture {width}px {scale}%',flush=True);page.close()
++ b.close()
+diff --git a/tools/verify_tracking_browser.py b/tools/verify_tracking_browser.py
+new file mode 100644
+index 0000000..9ef56a7
+--- /dev/null
++++ b/tools/verify_tracking_browser.py
+@@ -0,0 +1,128 @@
++"""Real Chromium layout/interaction gate for tracking.html (not Android acceptance).
++
++Requires Python Playwright and a Chromium executable. Runs exact local sources
++using file://. --embedded is a restricted-environment layout fallback: inline
++exact source files into about:blank and supply only a navigation pathname
++fixture. Does not prove origin, destination loading, or Android acceptance.
++"""
++import argparse
++from pathlib import Path
++import re
++import shutil
++from playwright.sync_api import sync_playwright
++
++ROOT = Path(__file__).resolve().parents[1]
++LINKS = ['history.html', 'index.html#waterCard', 'blood-pressure.html', 'period-tracker.html']
++
++
++def verify(browser, width, scale, embedded):
++    context = browser.new_context(viewport={'width': width, 'height': 740},
++                                  is_mobile=True, has_touch=True, device_scale_factor=1,
++                                  reduced_motion='reduce')
++    try:
++        page = context.new_page()
++        errors, external = [], []
++        page.on('pageerror', lambda error: errors.append(str(error)))
++        page.on('request', lambda req: external.append(req.url)
++                if req.url.startswith(('http://', 'https://')) else None)
++        page.route('http://**/*', lambda route: route.abort())
++        page.route('https://**/*', lambda route: route.abort())
++        storage_probe = '''() => {
++          window.__storageCalls=[];
++          for(const name of ['getItem','setItem','removeItem','clear']){
++            const original=Storage.prototype[name];
++            Storage.prototype[name]=function(...args){
++              window.__storageCalls.push(name); return original.apply(this,args);
++            };
++          }
++        }'''
++        if embedded:
++            # Local rendering only; no blocked URL navigation is attempted.
++            page.evaluate(storage_probe)
++            html = (ROOT / 'tracking.html').read_text(encoding='utf-8')
++            css = (ROOT / 'kalori-ui.css').read_text(encoding='utf-8')
++            nav = (ROOT / 'kalori-nav.js').read_text(encoding='utf-8')
++            html = re.sub(r'<link rel="(?:manifest|apple-touch-icon)"[^>]*>', '', html)
++            assert html.count('<link rel="stylesheet" href="kalori-ui.css">') == 1
++            html = html.replace('<link rel="stylesheet" href="kalori-ui.css">', '<style>' + css + '</style>')
++            assert html.count('<script src="kalori-nav.js"></script>') == 1
++            html = html.replace('<script src="kalori-nav.js"></script>',
++                                '<script>(()=>{const location={pathname:"/tracking.html"};\n' + nav + '\n})();</script>')
++            page.set_content(html, wait_until='load')
++            assert page.evaluate('Array.from(document.styleSheets).some(s=>s.cssRules.length>100)'), 'shared CSS not loaded'
++        else:
++            page.add_init_script(storage_probe)
++            page.goto((ROOT / 'tracking.html').as_uri(), wait_until='load')
++            assert page.evaluate("Array.from(document.styleSheets).some(s=>s.href && s.href.endsWith('/kalori-ui.css'))"), 'shared CSS not loaded'
++        page.evaluate('(scale) => {document.documentElement.style.fontSize=(scale*100)+"%"}', scale)
++        assert page.locator('.kh-tabbar a').count() == 5, 'shared navigation not loaded'
++        groups = page.locator('.kh-track-group[role="group"]').all_text_contents()
++        assert len(groups) == 2 and 'Beslenme' in groups[0] and 'Sağlık' in groups[1], groups
++        tiles = page.locator('.kh-tracking .kh-track-tile')
++        assert tiles.count() == 4, 'four direct tracking links required'
++        assert [tiles.nth(i).get_attribute('href') for i in range(4)] == LINKS
++        assert page.locator('.kh-tabbar a[aria-current="page"]').inner_text() == 'Takip'
++        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'horizontal overflow'
++        for loc in [*tiles.all(), *page.locator('.kh-tabbar a').all()]:
++            loc.scroll_into_view_if_needed()
++            box = loc.bounding_box()
++            assert box and box['width'] >= 44 and box['height'] >= 44, ('touch target', box)
++            assert box['x'] >= -1 and box['x'] + box['width'] <= width + 1, ('clipped link', box)
++            assert loc.evaluate('e=>e.scrollWidth <= e.clientWidth+1'), ('text overflow', loc.inner_text())
++        summary = page.locator('#trackingPrivacy > summary')
++        assert summary.count() == 1
++        assert page.locator('#trackingPrivacy').get_attribute('open') is None
++        summary.focus()
++        summary.press('Enter')
++        assert page.locator('#trackingPrivacy').get_attribute('open') is not None
++        assert page.get_by_text('Sağlık verileri sunucuya gönderilmez.', exact=False).is_visible()
++        summary.press('Space')
++        assert page.locator('#trackingPrivacy').get_attribute('open') is None
++        page.evaluate('window.scrollTo(0,0)')
++        top = page.locator('.kh-tabbar').bounding_box()
++        page.evaluate('window.scrollTo(0,document.documentElement.scrollHeight)')
++        bottom = page.locator('.kh-tabbar').bounding_box()
++        assert top and bottom and abs(top['y']-bottom['y']) <= 1, ('moving navigation', top, bottom)
++        assert abs(bottom['y']+bottom['height']-740) <= 1, ('nav not at bottom', bottom)
++        privacy_box = summary.bounding_box()
++        assert privacy_box and privacy_box['y']+privacy_box['height'] <= bottom['y']+1, 'privacy control hidden under fixed nav'
++        # Actual Chromium click events, but no unrecovered destination pages.
++        page.evaluate('''() => {window.__routeHits=[]; document.querySelectorAll('.kh-track-tile').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();window.__routeHits.push(a.getAttribute('href'));}));}''')
++        for tile in tiles.all():
++            tile.scroll_into_view_if_needed()
++            tile.click(timeout=2500)
++        assert page.evaluate('window.__routeHits') == LINKS
++        assert page.evaluate('window.__storageCalls') == [], 'tracking navigation must not touch personal storage'
++        assert not errors, errors
++        assert not external, external
++        mode = 'embedded' if embedded else 'file'
++        print(f'PASS Chromium {mode} {width}px / {scale*100}%: groups, links, touch areas, keyboard, fixed tabs, privacy', flush=True)
++    finally:
++        context.close()
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--chromium', default=shutil.which('chromium') or shutil.which('chromium-browser'))
++    parser.add_argument('--widths', nargs='+', type=int, default=[320, 360, 390, 430])
++    parser.add_argument('--scales', nargs='+', type=int, default=[1, 2])
++    parser.add_argument('--embedded', action='store_true', help='In-memory layout fallback; not URL/origin acceptance')
++    args = parser.parse_args()
++    if not args.chromium:
++        parser.error('real Chromium executable is required')
++    count = 0
++    with sync_playwright() as p:
++        browser = p.chromium.launch(executable_path=args.chromium, headless=True, args=['--no-sandbox'])
++        try:
++            print('Chromium', browser.version, flush=True)
++            for width in args.widths:
++                for scale in args.scales:
++                    verify(browser, width, scale, args.embedded)
++                    count += 1
++        finally:
++            browser.close()
++    print(f'TARGETED_CHROMIUM_PASS {count}/{len(args.widths)*len(args.scales)}')
++
++
++if __name__ == '__main__':
++    main()
+diff --git a/tracking.html b/tracking.html
+index 8db6598..6b708b8 100644
+--- a/tracking.html
++++ b/tracking.html
+@@ -5,14 +5,34 @@
+   <title>Kalori · Takip</title><meta name="theme-color" content="#3569e8">
+   <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="kalori-ui.css">
+   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
++  <style>
++    .kh-tracking .kh-track-group{display:grid;gap:8px;margin:0 0 16px;min-width:0}
++    .kh-tracking .kh-track-group h2{margin:0 2px 2px;overflow-wrap:anywhere}
++    .kh-tracking .kh-track-tile{box-sizing:border-box;grid-template-columns:44px minmax(0,1fr) 14px;gap:10px;min-height:72px;margin:0;padding:10px 12px;border-radius:17px;overflow-wrap:anywhere}
++    .kh-tracking .kh-track-tile strong{font-size:1rem;line-height:1.35;margin-bottom:3px}
++    .kh-tracking .kh-track-tile small{font-size:.82rem;line-height:1.45}
++    .kh-tracking .kh-track-tile .kh-tile-emoji{width:44px;height:44px;border-radius:13px;font-size:24px}
++    .kh-tracking .kh-track-tile .kh-track-arrow{font-size:22px}
++    .kh-tracking .kh-track-privacy{padding:10px 14px!important;overflow-wrap:anywhere}
++    .kh-track-privacy summary{box-sizing:border-box;min-height:44px;padding:10px 0;cursor:pointer;font-weight:700;line-height:1.4}
++    .kh-track-privacy summary:focus-visible{outline:3px solid #79a9ff;outline-offset:3px;border-radius:6px}
++    .kh-track-privacy p{margin:4px 0 10px;line-height:1.5}
++  </style>
+ </head>
+ <body>
+-  <header class="kh-header"><span class="kh-eyebrow">KALORİ · KİŞİSEL KAYITLAR</span><h1>Takip</h1><p>İhtiyacın olan günlüğü seç. Veriler yalnızca bu cihazda kalır.</p></header>
++  <header class="kh-header"><span class="kh-eyebrow">KALORİ · KİŞİSEL KAYITLAR</span><h1>Takip</h1><p>Beslenme, su ve isteğe bağlı sağlık kayıtların.</p></header>
+   <main class="kh-tracking">
+-    <a class="kh-track-tile" href="blood-pressure.html"><span class="kh-tile-emoji" aria-hidden="true">♡</span><span><strong>Tansiyon takibi</strong><small>Ölçüm ekle, geçmişi gör, PDF al</small></span><span class="kh-track-arrow" aria-hidden="true">›</span></a>
+-    <a class="kh-track-tile" href="period-tracker.html"><span class="kh-tile-emoji kh-rose" aria-hidden="true">◒</span><span><strong>Adet takvimi</strong><small>Başlangıç ve bitiş günlerini kaydet</small></span><span class="kh-track-arrow" aria-hidden="true">›</span></a>
+-    <a class="kh-track-tile" href="history.html"><span class="kh-tile-emoji kh-green" aria-hidden="true">▤</span><span><strong>Öğün geçmişim</strong><small>Önceki günlerdeki yemek kayıtlarım</small></span><span class="kh-track-arrow" aria-hidden="true">›</span></a>
+-    <section class="card"><h2>Gizliliğin önemli</h2><p class="muted">Bu bölümlerdeki kayıtlar isteğe bağlıdır. Sağlık verileri sunucuya gönderilmez. Uygulamayı kaldırmak veya cihaz verilerini temizlemek kayıtları silebilir; oluşturduğun PDF dosyalarını güvenli sakla.</p></section>
++    <div class="kh-track-group" role="group" aria-labelledby="trackingNutrition">
++      <h2 id="trackingNutrition">Beslenme ve su</h2>
++      <a class="kh-track-tile" href="history.html"><span class="kh-tile-emoji kh-green" aria-hidden="true">▤</span><span><strong>Öğün geçmişim</strong><small>Günlük kayıtları ve enerji bilgilerini gör</small></span><span class="kh-track-arrow" aria-hidden="true">›</span></a>
++      <a class="kh-track-tile" href="index.html#waterCard"><span class="kh-tile-emoji" aria-hidden="true">♢</span><span><strong>Su takibi</strong><small>Bugünün su kaydını gör ve ekle</small></span><span class="kh-track-arrow" aria-hidden="true">›</span></a>
++    </div>
++    <div class="kh-track-group" role="group" aria-labelledby="trackingHealth">
++      <h2 id="trackingHealth">Sağlık · isteğe bağlı</h2>
++      <a class="kh-track-tile" href="blood-pressure.html"><span class="kh-tile-emoji" aria-hidden="true">♡</span><span><strong>Tansiyon takibi</strong><small>Ölçüm ekle, geçmişi gör, PDF al</small></span><span class="kh-track-arrow" aria-hidden="true">›</span></a>
++      <a class="kh-track-tile" href="period-tracker.html"><span class="kh-tile-emoji kh-rose" aria-hidden="true">◒</span><span><strong>Adet takvimi</strong><small>Başlangıç ve bitiş günlerini kaydet</small></span><span class="kh-track-arrow" aria-hidden="true">›</span></a>
++    </div>
++    <details class="card kh-track-privacy" id="trackingPrivacy"><summary>Gizliliğin önemli</summary><p class="muted">Bu bölümlerdeki kayıtlar isteğe bağlıdır. Sağlık verileri sunucuya gönderilmez. Uygulamayı kaldırmak veya cihaz verilerini temizlemek kayıtları silebilir; oluşturduğun PDF dosyalarını güvenli sakla.</p></details>
+   </main>
+   <script src="kalori-nav.js"></script>
+   <script>if('serviceWorker' in navigator&&location.protocol!=='file:'&&location.hostname!=='appassets.androidplatform.net'){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}))}</script>
