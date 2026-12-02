@@ -1,6 +1,7 @@
 name: Kalori Android phone-test APK
 
-# Run once when this workflow is first added to main. Later builds are manual.
+# Physical device acceptance for round 40, explicitly authorized by the owner.
+# Trigger the existing phone-test workflow on this workflow-only commit.
 on:
   push:
     branches: [main]
