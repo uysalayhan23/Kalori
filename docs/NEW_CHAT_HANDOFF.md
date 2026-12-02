@@ -1,5 +1,14 @@
 # Kalori — yeni sohbete eksiksiz geliştirme devri
 
+## 2 Aralık 2026 — 38. tur kaynak teslimi (güncel durum)
+
+Bu kayıt önceki tarihsel taslak/NOT RUN durumlarının yerine güncel durum olarak okunur; eski kayıtlar tarihçe olarak korunmuştur. Kabul edilmiş ürün commit'i `579ab270804fdc97339698bf3b762a2e97743b76`, tree `86a0643c13fbcf41d601a3a28b604e62460eec99`, parent `6bee46a7d4cb61538968abeed343d1e76257e74a`. 120 kaynak, 36 değişen/yeni, 84 değişmeyen, 0 özgün silme; üç geçici CI dosyası yalnız yeni tree'den kaldırıldı. Expected-HEAD force=false [skip ci] teslim ve uzak readback PASS.
+
+Gerçek Actions run 46882789217/job 143465969965 SUCCESS: JDK17, Gradle8.9, SDK35, Build-Tools34, Python109/109 skip0, Node41 dosya, Gradle18/18 (52s), generated/merged28/28; resmi USDA arşiv SHA2/2, 13224/13224 (5431 FNDDS, 7793 SR), 0 hata. Chromium44 önceki kanıttır. Artifact15602758197, GitHub SHA256 03fe54f2318fef6caac20fda893bb4849e699e57aaafa70481de24735c7d3e6d. Pages46882787222 ve 46897072926 SUCCESS. 38. tur özel Actions izni en çok10; belge commit'i öncesi 3 kullanıldı, Pages dahil yeniden say. Yeni Android Actions gereksizdir. Kaynak teslimi tamamlandı; fiziksel Android/SAF/PDF/TalkBack/320–430px/%200/emülatör/yükseltme/offline ilk açılış/güç kesintisi kabulü AÇIK. Nihai APK release BLOCKED, ara APK yok.
+
+223 karantina, 13504 ham kayıt, USDA13224/OFF85, cache v86, sade Türkçe beş sekme ve v3 kişisel veri güvenliği korunur. Besin/market/gramaj uydurma yok. GitHub aboneliği, ödeme, plan, faturalandırma ve bağlantı ayarlarına müdahale etme. Yalnız mevcut main; branch/PR/force/repo silme yok. Otomasyon Automation_002e8377d3e48191a932a28bb56158d2 önceki GET404; silme/yeniden oluşturma/zamanlama değiştirme yok. Yeni canlı HEAD'i her tur tekrar sorgula; erişim varsa yalnız prompt eşitle. Kurtarma paketi ve cihaz kabulü ayrıca doğrulanmalı.
+
+
 ## 1 Aralık 2026 — otuz yedinci güvenli geliştirme turu (`a209811e` devralındı)
 
 - **Canlı devralma, SHA ve saatlik ortak otomasyon:** Mevcut GitHub `main` HEAD `a209811ecfa0b7b953f94f5d90a7d314c1ed1610`, tree `198dcbd28f39e5f340cf8d955a493baddb6f7c48`, parent `90a165c361090fe36a7a5d1b042107a24d727ecc` bağımsız okundu; uzak recursive tree 125 giriş, 107 blob için yerel Git ile SHA uyuşmazlığı **0**, önceki tur 23 değişmiş blob da birebir. Başlangıç `main=origin/main` temiz. Mevcut `Automation_002e8377d3e48191a932a28bb56158d2` son saatlik koşusu completed, yeni uzak commit üretmedi; başlık `Kalori Güvenli Geliştirme`, etkin `true`, orijinal `DTSTART:20261128T195923Z`/`RRULE:FREQ=HOURLY` ve `Europe/Istanbul`, 37. tur promptu bağımsız doğrulandı. Sonraki tur bu SHA'ları yalnız başlangıç ipucu sayar ve **EN YENİ canlı main'i** tekrar devralır; eski ZIP/bundle kullanılmaz.
