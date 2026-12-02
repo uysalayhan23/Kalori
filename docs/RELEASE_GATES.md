@@ -1,5 +1,16 @@
 # Kalori: kullanıcıyı yormayan tek son kabul süreci
 
+## 41. tur — 2026-12-02 (Türkçe günlük gıda, kolay porsiyon ve telefon APK kabulü)
+
+Kabul edilmiş ürün commit'i `af27795d2c1985cac360b01b428dc5cca5d78e25`, tree `9126a9b690beca9fece0be2d0b72493e72c3505f`, parent `a227947d596f7b7d9cae8155e981f82b175657b6`. 123 kaynak, 21 değişen/yeni, 102 korunan, sıfır silinen. Önceki tarihçe korunur.
+
+- Fiziksel kullanıcı geri bildirimi: arayüz beğenildi, yabancı yiyecek seçimi ve gram zorunluluğu reddedildi. Yeni seçim listesi 124 kayıt: 87 günlük Türkçe adlandırılmış genel gıda ve 37 denetlenmiş yerel markalı ürün. 106 hazır ölçülü kayıt; 87 günlük gıdanın tamamında ölçü mevcut. 18 paketli üründe doğrulanmış hazır ölçü yok. Genel USDA verisi Türkiye üretimi veya Türk tarifinin birebir besin değeri olarak sunulmaz. Kaynaksız gramaj, besin değeri, marka veya barkod üretilmez.
+- Beş önceki başarısız Node dosyası onarıldı. Node42/42, Python109/109, JS13/13; yerel Chromium40/40, 432 görünür kontrol, 88 dokunma hedefi; yumurta, elma, mandalina, portakal, muz adetle seçim ve kayıt PASS. Java Activity ve javac stub PASS. Cache v89. Eski kayıtların kaynak kimliği, v3 yedek güvenliği, gıda karantinası ve ham USDA/OFF verileri korunur.
+- [Gerçek Android ve APK kabulü](https://github.com/uysalayhan23/Kalori/actions/runs/46933244939) SUCCESS attempt1, job143647739290. Gerçek Gradle Java/merged assets ve assembleDebug başarılı; 28/28 kaynak byte eşliği, APK imza doğrulaması ve final immutable tree PASS. Artifact15636275608, ZIP SHA256 fde1cbd7caa9c4e43f09b868fc4f5cd806de0464aaf31a0540d08a96e1d04ca3. Telefon APK'sı Kalori-41-Turkce-Telefon-Testi.apk, 6045955 bayt, SHA256 a675f2a26cfb868e6ac634bc21b069af1b56915b2a50e2fb554af8756d928f9e. Fiziksel cihaz kabulü henüz açık; eski APK imza uyuşmazlığında kaldırmadan önce yedek al.
+- QA ZIP SHA256 9bff462f3ff242f18208b78248cfe7a03a1d25f81ff39e4a4c8ba647705f0e8f. Kaynak aktarım dosyası SHA256 3efeec258240c21b1a3fec380b29417edf48edb24bdb2253e5ca495d4699b3b3. 21 uzak blob ve 123 kaynaklık aday tree doğrulandı.
+- 41. tur için kullanıcı en fazla dört ek Actions izni verdi. CI Android/APK46933244939 SUCCESS, CI Pages46933244157 SUCCESS, ürün Pages46933438449 SUCCESS. Belge teslimi öncesi 3/4; otomatik belge Pages ile 4/4 sınırı. Yeni izin olmadan yeni Actions veya Pages tetikleyen commit yok.
+- Yalnız mevcut main, expected-HEAD force=false. Yeni branch, PR, force-push, repository silme yok. GitHub aboneliği, ödeme, hesap ayarları ve otomasyona dokunma. Türk mutfağının doğrulanmış kapsamını genişlet; fiziksel Android/SAF/PDF/TalkBack/yükseltme/offline ve güç kesintisi kabulü açık.
+
 ## 40. tur — 2026-12-02 (güncel kabul ve teslim)
 
 Kabul edilmiş ürün commit'i `54557afca570a332f8e7d66e690720c3d1635ed2`, tree `cf99841b5b6d60894368059a2024f1422d8d1698`, parent `fbc5334dfd8a9d710a4d157c68661559a55b50e3`. 121 kaynak, 117 değişmeyen, dört değişen, sıfır silinen; geçici beş CI dosyası ürün tree'sinden kaldırıldı. Önceki tarihçe korunur.
