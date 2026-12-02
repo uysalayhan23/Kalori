@@ -264,6 +264,7 @@ summary:focus-visible{outline:3px solid #76a1ff;outline-offset:4px;border-radius
 button:disabled{opacity:.58;cursor:wait}
 /* At 320px / enlarged text the five tab labels must wrap within their own tabs,
    and fixed navigation must not cover the final record or action button. */
+html{scroll-padding-bottom:calc(136px + env(safe-area-inset-bottom,0px))}
 body{padding-bottom:calc(136px + env(safe-area-inset-bottom,0px))}
 .kh-tabbar a{font-size:.66rem;min-height:54px;white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.2;padding:2px 1px}
 .kh-tabbar a[aria-current="page"]{color:#245bea}
