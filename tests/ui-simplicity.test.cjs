@@ -40,7 +40,7 @@ assert.match(history,/Son 7 günün enerji bilgisi/);
 const profile=read('profile.html');
 assert.match(profile,/<summary>Beslenme tercihlerim<\/summary>/);
 assert.match(profile,/<summary>İsteğe bağlı ölçümlerim<\/summary>/);
-assert.match(profile,/if\(!confirm\('Profil bilgilerin ve ölçümlerin silinsin mi\?'\)\)return/);
+assert.match(profile,/if\(!confirm\('Profil bilgilerin, ölçümlerin ve favori yiyeceklerin silinsin mi\?'\)\)return/);
 const barcode=read('barcode.html');
 assert.match(barcode,/id="search"[^>]*>Ürünü bul<\/button>/);
 assert.match(barcode,/<summary>Ürün bilgileri nereden geliyor\?<\/summary>/);

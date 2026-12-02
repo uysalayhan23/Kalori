@@ -16,7 +16,7 @@ for(const name of ['index.html','meal-builder.html','foods.html','barcode.html',
   assert.match(fs.readFileSync(path.join(root,name),'utf8'),/<script src="kalori-nav\.js"><\/script>/,name+' missing shared navigation');
   const links=[];
   const body={appendChild(el){this.navigation=el;}};
-  const doc={body,querySelector(){return null;},createElement(tag){
+  const doc={body,getElementById(){return null;},querySelector(){return null;},createElement(tag){
     const el={tag,attributes:{},children:[],setAttribute(k,v){this.attributes[k]=v;},appendChild(c){this.children.push(c);}};
     if(tag==='a')links.push(el);
     return el;

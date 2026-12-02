@@ -826,12 +826,14 @@ for(const [query,id,name,kcal] of [
   assert.ok(api.displayLabel(result).includes(name),`preserve original English title for ${query}`);
 }
 // Turkish mantı is not automatically equivalent to USDA generic dumplings.
-// Its old approximate Turkish recipe remains searchable as an estimate.
+// Its old approximate Turkish recipe is retained only in quarantine.
 assert.deepEqual(api.search(official,'mantı',3),[],
   'the word mantı must not fuzzily turn into an unrelated branded beverage');
 require('../food-catalog.js');
-assert.equal(api.search([...globalThis.KaloriFoodCatalog.foods,...official],'mantı',1)[0]?.name,'Mantı, yoğurtlu',
-  'old Turkish approximate recipe remains accessible without USDA misattribution');
+assert.deepEqual(api.search([...globalThis.KaloriFoodCatalog.foods,...official],'mantı',1),[],
+  'unverified recipe is not an active search result');
+assert.equal(api.search(globalThis.KaloriFoodCatalog.quarantined,'mantı',1)[0]?.name,'Mantı, yoğurtlu',
+  'original recipe remains in quarantine without USDA misattribution');
 for(const [query,id] of [
   ['chicken feet','usda-2706085'],['peppers hot raw','usda-2709798']
 ])assert.equal(api.search(official,query,1)[0]?.id,id,
@@ -1018,8 +1020,10 @@ for(const query of ['pide','kısır'])
   assert.equal(api.search(official,query,1).length,0,'do not turn a Turkish dish into American pie or corn by typo correction: '+query);
 require('../food-catalog.js');
 const combined=[...globalThis.KaloriFoodCatalog.foods,...official];
-assert.equal(api.search(combined,'pide',1)[0]?.name,'Pide, kıymalı','safe local approximate recipe stays searchable when no identical USDA source exists');
-assert.equal(api.search(combined,'kısır',1)[0]?.name,'Kısır','safe local approximate recipe stays searchable without an invented USDA match');
+for(const [query,name] of [['pide','Pide, kıymalı'],['kısır','Kısır']]){
+  assert.deepEqual(api.search(combined,query,1),[], 'unverified recipe is excluded from active search: '+query);
+  assert.equal(api.search(globalThis.KaloriFoodCatalog.quarantined,query,1)[0]?.name,name,'original recipe retained in quarantine: '+query);
+}
 const lentil=official.find(f=>f.name==='Soup, lentil');
 const beforeDisplay=JSON.stringify(lentil);
 assert.match(api.displayLabel(lentil),/^Mercimek çorbası.*Soup, lentil/,'friendly Turkish label retains the original USDA name');

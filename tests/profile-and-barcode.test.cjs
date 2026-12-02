@@ -2,6 +2,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
+require('../journal-data.js');
+require('../health-records.js');
 const root=path.resolve(__dirname,'..');
 const script=(page,needle)=>[...fs.readFileSync(path.join(root,page),'utf8').matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
   .map(m=>m[1]).find(source=>source.includes(needle));
@@ -20,7 +22,7 @@ function screen(page,needle,backing,extra={}){
     setItem(key,value){if(extra.failWrite)throw Error('storage blocked');backing.set(key,value);}
   };
   const ctx={document:{getElementById:get,createElement:()=>new El()},localStorage:storage,
-    confirm:()=>extra.confirm!==false,Date,Number,String,Math,Array,Object,JSON,console,
+    KaloriFullBackup:require('../full-backup.js'),KaloriFoodQuality:(require('../food-quality.js'),globalThis.KaloriFoodQuality),confirm:()=>extra.confirm!==false,Date,Number,String,Math,Array,Object,JSON,console,
     fetch:extra.fetch??(()=>Promise.reject(Error('offline'))),
     AbortController:class{constructor(){this.signal={};}abort(){}},
     setTimeout:()=>1,clearTimeout:()=>{},...extra.globals};
@@ -66,7 +68,7 @@ function screen(page,needle,backing,extra={}){
   const blocked=screen('profile.html','kalori_profile_v1',backing,{failWrite:true});
   blocked.get('nickname').value='Silmeyin';blocked.get('form').submit();
   assert.equal(JSON.parse(backing.get('kalori_profile_v1')).nickname,'Korunacak','storage failure preserves persisted profile');
-  assert.match(blocked.get('status').textContent,/Kaydedilemedi/);
+  assert.match(blocked.get('status').textContent,/kaydı yapılamadı|Kaydedilemedi/i);
 
   // A failed measurement write must not leak into the next successful profile
   // save: only measurements actually committed to storage may be persisted.
@@ -75,7 +77,7 @@ function screen(page,needle,backing,extra={}){
   transient.get('height').value='173';transient.get('weight').value='70';
   transient.get('measureDate').value='2026-11-28';
   transient.get('add').click();
-  assert.match(transient.get('status').textContent,/Kaydedilemedi/,'first measurement must fail visibly');
+  assert.match(transient.get('status').textContent,/kaydı yapılamadı|Kaydedilemedi/i,'first measurement must fail visibly');
   assert.equal(JSON.parse(backing.get('kalori_profile_v1')).measurements.length,0,
     'failed first measurement is not in storage');
   transientGate.failWrite=false;
@@ -101,7 +103,7 @@ function screen(page,needle,backing,extra={}){
   backing.set('kalori_profile_v1',JSON.stringify(newerProfile));
   staleProfile.get('nickname').value='Eski sekmenin kaydı';staleProfile.get('form').submit();
   assert.equal(JSON.parse(backing.get('kalori_profile_v1')).nickname,'Başka sekmenin kaydı','stale profile must not overwrite a newer tab');
-  assert.match(staleProfile.get('status').textContent,/değişti|yenile/);
+  assert.match(staleProfile.get('status').textContent,/değişti|yenile|yeniden aç/);
 
   const product={status:1,product:{product_name_tr:'Peynir',brands:'Örnek',nutriments:{'energy-kcal_100g':250,proteins_100g:13,fat_100g:20,carbohydrates_100g:2}}};
   let requests=0;

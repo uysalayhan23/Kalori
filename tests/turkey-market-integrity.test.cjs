@@ -84,7 +84,7 @@ const elements=new Map(),get=id=>{if(!elements.has(id))elements.set(id,new Eleme
 const context={
   document:{getElementById:get,createElement:()=>new Element()},localStorage:storage,
   KaloriFoodCatalog:{foods:[]},KaloriPackagedFoods:sourceRecords,KaloriUSDAFoods:{foods:[]},
-  KaloriFoodQuality:{blocksGrams:()=>false,isLiquid:()=>false,warning:()=>null},
+  KaloriFoodQuality:(require('../food-quality.js'),globalThis.KaloriFoodQuality),
   KaloriFoodNutrition:{format:n=>String(n),describe:()=>'',details:()=>new Element()},
   KaloriFoodSearch:{search:(all,query,limit)=>all.filter(food=>[food.name,food.brand,food.store,food.barcode]
     .some(value=>String(value||'').toLocaleLowerCase('tr').includes(query.toLocaleLowerCase('tr')))).slice(0,limit)},

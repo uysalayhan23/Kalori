@@ -21,8 +21,9 @@
   </header>
   <main class="kh-profile">
     <form id="form">
-      <section class="card">
-        <h2>Bana nasıl seslenelim?</h2>
+      <p id="status" role="status" aria-live="polite"></p>
+      <details class="card kh-collapsible">
+        <summary>Kişisel bilgilerim</summary>
         <p class="muted">İsmin isteğe bağlı. Buradaki bilgiler cihazında saklanır.</p>
         <label for="nickname">Adım veya takma adım</label>
         <input id="nickname" maxlength="40" autocomplete="nickname" placeholder="Örneğin Ayhan">
@@ -32,8 +33,7 @@
           <option value="tr">Türk mutfağına öncelik ver</option>
         </select>
         <button type="submit" class="kh-profile-save">Değişiklikleri kaydet</button>
-        <p id="status" role="status" aria-live="polite"></p>
-      </section>
+      </details>
 
       <details class="card kh-collapsible">
         <summary>Beslenme tercihlerim</summary>
@@ -69,11 +69,12 @@
       <div id="history"></div>
       <details class="kh-danger-zone">
         <summary>Profil verilerini sil</summary>
-        <p class="muted">Yalnızca profil bilgilerin ve ölçümler silinir. Öğün günlüğün etkilenmez.</p>
-        <button id="erase" type="button" class="danger">Profili ve ölçümleri sil</button>
+        <p class="muted">Profil bilgilerin, ölçümlerin ve favori yiyeceklerin silinir. Öğün günlüğün etkilenmez.</p>
+        <button id="erase" type="button" class="danger">Profil verilerini ve favorileri sil</button>
       </details>
     </details>
   </main>
+  <script src="journal-data.js"></script><script src="health-records.js"></script><script src="full-backup.js"></script>
   <script>
   (()=>{
     'use strict';
@@ -82,13 +83,9 @@
     const initial=()=>({nickname:'',mode:'all',diet:'mixed',avoid:'',height:'',weight:'',measurements:[]});
     let db=initial(),profileUnreadable=false,storedRaw=null;
     try {
-      const raw=localStorage.getItem(KEY);
-      storedRaw=raw;
-      if(raw!==null){
-        const stored=JSON.parse(raw);
-        if(!stored||typeof stored!=='object'||Array.isArray(stored)||!Array.isArray(stored.measurements)||stored.measurements.length>365)throw Error('Profil okunamadı');
-        db={...db,...stored};
-      }
+      const snapshot=KaloriFullBackup.readProfileSnapshot(localStorage);
+      storedRaw=snapshot.raw;
+      db={...db,...snapshot.value};
     } catch {profileUnreadable=true}
     const today=()=>{
       const d=new Date();
@@ -106,14 +103,11 @@
     function save(){
       if(profileUnreadable){$('status').textContent='Önceki profil okunamadı. Veri kaybını önlemek için kayıt durduruldu.';return false;}
       try {
-        if(localStorage.getItem('kalori_restore_pending_v1')!==null)throw Error('Geri yükleme bekliyor');
-        if(localStorage.getItem(KEY)!==storedRaw){$('status').textContent='Profil başka sekmede değişti. Kayıtları korumak için sayfayı yeniden aç.';return false;}
-        const next=JSON.stringify(db);
-        localStorage.setItem(KEY,next);storedRaw=next;
+        storedRaw=KaloriFullBackup.writeProfileSnapshot(localStorage,storedRaw,db);
         $('status').textContent='Değişikliklerin cihazına kaydedildi.';
         return true;
       } catch {
-        $('status').textContent='Kaydedilemedi. Cihaz depolamasını kontrol et.';
+        $('status').textContent='Profil kaydı yapılamadı veya durumu belirsiz. Verilerini kontrol edip sayfayı yeniden aç.';
         return false;
       }
     }
@@ -172,7 +166,7 @@
       if(save())render();else db=previous;
     });
     $('erase').addEventListener('click',()=>{
-      if(!confirm('Profil bilgilerin ve ölçümlerin silinsin mi?'))return;
+      if(!confirm('Profil bilgilerin, ölçümlerin ve favori yiyeceklerin silinsin mi?'))return;
       const previous=db;db=initial();
       if(save()){fill();bmi();render();}else db=previous;
     });

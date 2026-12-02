@@ -290,3 +290,19 @@ section,.card,details.card{border-radius:16px!important;border-color:#dfe6f0!imp
 .kh-period-history li{padding:10px 8px;border-bottom:1px solid #e6eaf2;color:#283b57;font-variant-numeric:tabular-nums}
 .kh-period-history li:last-child{border-bottom:0}
 @media(max-width:430px){.kh-health-trend{overflow:hidden}.kh-health-trend svg{max-height:165px}.kh-foods-search #results .item{min-width:0}}
+
+/* Compact opt-in home shortcuts. No medical values or automatic targets. */
+.kh-quick-meals{margin-top:16px}.kh-quick-meals h3{font-size:1rem;margin:0 0 8px}
+.kh-quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+.kh-quick-grid:empty{display:none}
+.kh-quick-grid a{display:flex;align-items:center;justify-content:center;min-height:48px;min-width:0;padding:8px;border-radius:14px;background:#edf2fd;color:#254eae;text-decoration:none;font-weight:700;text-align:center;overflow-wrap:anywhere;font-size:.9rem}
+.kh-quick-option{display:flex;align-items:center;gap:10px;min-height:48px;margin:4px 0;overflow-wrap:anywhere}
+.kh-quick-option input{width:24px!important;min-width:24px;min-height:24px!important;height:24px;flex:none;accent-color:#285feb}
+
+.kh-quick-grid a[aria-disabled="true"],.kh-primary-action a[aria-disabled="true"],.kh-tabbar a[aria-disabled="true"]{opacity:.55;cursor:default}
+
+/* Compact catalog shortcuts and source portion controls. */
+.kh-food-shortcuts{min-width:0;margin:12px 0;padding:12px;background:#f6f8ff;border-radius:16px}
+.kh-food-shortcuts h3{font-size:1rem;margin:8px 0}
+.kh-food-chip-list{display:flex;flex-wrap:wrap;gap:8px;min-width:0;margin:6px 0}
+.kh-food-chip-list button,.kh-food-shortcuts>button{min-width:0;max-width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere;text-align:left}

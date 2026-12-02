@@ -119,13 +119,11 @@ get('search').value='bisküvi';get('search').input();
   assert.match(get('onlineStatus').textContent,/kaydedildi/);
   assert.ok(get('category').children.some(option=>option.value==='Paketli market ürünleri'),'adding a new category refreshes category options');
   assert.ok(get('results').children.some(x=>x.children[0]?.children.some(y=>y.textContent?.includes('Bisküvi özel seri'))),'newly saved item appears in local search');
-  const waterResult=get('onlineResults').children[1];
-  waterResult.children.find(x=>x.textContent==='Yiyeceklerime ekle').click();
+  assert.equal(get('onlineResults').children.length,1,'unverified liquid must not be available for import');
+  assert.ok(globalThis.KaloriFoodQuality.isQuarantined({source:'Open Food Facts',quantity:'500 ml',kcal:0,protein:0,carbs:0,fat:0}));
+  assert.ok(!JSON.parse(storage.getItem(discovery.STORE_KEY)).some(f=>f.barcode===water.code),'quarantined water was not added to the personal library');
   get('portionSearch').value='Şişe su';get('portionSearch').input();
-  get('portionFood').value='user-off-8691234567883';get('portionFood').events.change();
-  get('grams').value='330';get('grams').input();
-  assert.equal(get('portionAmountLabel').textContent,'Miktar (ml)');
-  assert.match(get('calc').textContent,/330 ml.*0,0 kcal/,'source zero drink is computed without guessing 100g or 100ml basis');
+  assert.ok(!get('portionFood').children.some(option=>option.value==='user-off-8691234567883'),'quarantined water is unavailable in portion calculator');
   // Export must never silently omit food another tab saved after this screen
   // opened. An apparently successful stale JSON export can later overwrite
   // the newer personal library during restore.

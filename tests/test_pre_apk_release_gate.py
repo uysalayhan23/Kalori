@@ -24,6 +24,8 @@ class ReleaseToolGateTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0,
             "--release must fail when Node.js and Java cannot run; stdout:\n"+result.stdout[-1000:])
         self.assertIn("Missing required release tool", result.stdout+result.stderr)
+        self.assertNotIn("test_import_integration", result.stdout+result.stderr,
+            "missing runtime must fail before the full recursive test run")
 
 
 if __name__ == "__main__":

@@ -27,7 +27,7 @@ const fetch=url=>new Promise((resolve,reject)=>{
   responders.set(code,{resolve,reject});
 });
 vm.runInNewContext(inline,{document:{getElementById:get,createElement:()=>new Element()},
-  fetch,localStorage,AbortController:class{constructor(){this.signal={};}abort(){}},
+  fetch,localStorage,KaloriFoodQuality:(require('../food-quality.js'),globalThis.KaloriFoodQuality),AbortController:class{constructor(){this.signal={};}abort(){}},
   setTimeout:()=>1,clearTimeout:()=>{},Date,JSON,Math,Number,String,Array,Object,console},{timeout:3000});
 
 const product=(code,name,kcal)=>({ok:true,json:async()=>({status:1,product:{product_name_tr:name,

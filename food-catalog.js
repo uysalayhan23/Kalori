@@ -16,5 +16,6 @@ const samples={
 'Türkiye mutfağı · tatlılar':[['Baklava',430],['Sütlaç',135],['Kazandibi',170],['Künefe',340],['Revani',300],['İrmik helvası',340],['Aşure',170],['Lokma',370],['Güllaç',150]],
 'İçecekler':[['Su',0],['Çay, şekersiz',1],['Türk kahvesi, şekersiz',5],['Filtre kahve, şekersiz',1],['Portakal suyu',45]]};
 const foods=Object.entries(samples).flatMap(([category,items])=>items.map(([name,kcal],i)=>({id:'seed-'+category+'-'+i,name,category,kcal,source:'estimate',verification:'unverified',basis:'per_100g_unspecified_recipe',sourceReference:null,protein:null,fat:null,carbs:null}))); 
-root.KaloriFoodCatalog=Object.freeze({version:1,foods:Object.freeze(foods)});
+// Preserve historical source IDs and raw values; never offer unsourced estimates for new records.
+root.KaloriFoodCatalog=Object.freeze({version:1,foods:Object.freeze([]),quarantined:Object.freeze(foods.map(Object.freeze))});
 })(globalThis);

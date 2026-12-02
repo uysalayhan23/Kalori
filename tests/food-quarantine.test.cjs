@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');const path=require('node:path');
+const root=path.resolve(__dirname,'..');const ctx=vm.createContext({});const read=p=>fs.readFileSync(path.join(root,p),'utf8');
+for(const file of ['food-catalog.js','food-quality.js'])vm.runInContext(read(file),ctx,{filename:file});
+const catalog=ctx.KaloriFoodCatalog, quality=ctx.KaloriFoodQuality;
+assert.equal(catalog.foods.length,0,'unverified seed records must not be active');assert.equal(catalog.quarantined.length,195);
+assert.equal(new Set(catalog.quarantined.map(f=>f.id)).size,195);assert.ok(catalog.quarantined.every(f=>f.source==='estimate'&&f.verification==='unverified'&&f.sourceReference===null&&Number.isFinite(f.kcal)));
+const fixtures=[{id:'special',source:'Open Food Facts',barcode:'8680908020014',quantity:'75 g',kcal:212},{id:'liquid',source:'Open Food Facts',barcode:'123',quantity:'250 ml',kcal:0},{id:'plain',source:'Open Food Facts',barcode:'124',quantity:'50 g',kcal:100},{id:'personal',source:'user',barcode:'8680908020014',kcal:100}];
+const snapshot=JSON.stringify(fixtures);assert.deepEqual(Array.from(quality.activePackaged(fixtures),f=>f.id),['plain','personal']);assert.equal(JSON.stringify(fixtures),snapshot,'raw inputs preserved');
+assert.equal(quality.activePackaged(null).length,0);assert.equal(quality.isQuarantined(fixtures[0]),true);assert.equal(quality.isQuarantined(fixtures[1]),true);assert.equal(quality.isQuarantined(fixtures[3]),false);
+console.log('PASS seed195 retained inactive; OFF warning quarantine, raw unchanged, explicit user records preserved');

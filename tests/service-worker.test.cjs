@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'..','service-worker.js'),'utf8');
-assert.match(source,/kalori-static-v81/,'the changed web application must refresh its offline shell');
+assert.match(source,/const VERSION="kalori-static-v86";/,'the changed web application must refresh its offline shell');
 const handlers={};
 const cache=new Map();
 const deleted=[];
@@ -14,8 +14,8 @@ const cacheAPI={
   const expected=new URL(u,'https://example.test/app/').href;
   cache.set(expected,{ok:true,status:poisonPartialInstall&&u==='./index.html'?206:200,url:poisonInstall&&u==='./index.html'?'https://unrelated.test/sign-in':expected,source:'precache',headers:{get:name=>name==='vary'?(poisonVaryInstall&&u==='./index.html'?'Accept-Language, Cookie':null):name==='cache-control'?(poisonPrivateInstall&&u==='./index.html'?'private, no-store':poisonNoCacheInstall&&u==='./index.html'?'no-cache, max-age=0':'public, max-age=600'):poisonScriptMime&&u==='./journal-data.js'||poisonMediaMime&&u==='./manifest.webmanifest'?'text/html':androidManifestMime&&u==='./manifest.webmanifest'?'text/plain':mimeFor(u)},clone(){return this}});
  }},put:async(req,res)=>{cache.set(req.url,res)},match:async req=>cache.get(typeof req==='string'?req:req.url)}},
- keys:async()=>['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','kalori-static-v52','kalori-static-v53','kalori-static-v54','kalori-static-v55','kalori-static-v56','kalori-static-v57','kalori-static-v58','kalori-static-v59','kalori-static-v60','kalori-static-v61','kalori-static-v62','kalori-static-v63','kalori-static-v64','kalori-static-v65','kalori-static-v66','kalori-static-v67','kalori-static-v68','kalori-static-v69','kalori-static-v70','kalori-static-v71','kalori-static-v72','kalori-static-v73','kalori-static-v74','kalori-static-v75','kalori-static-v76','kalori-static-v77','kalori-static-v78','kalori-static-v79','kalori-static-v80','kalori-static-v00059','kalori-static-v54-private','other-app-cache'],
- delete:async key=>{deleted.push(key);if(key==='kalori-static-v81')cache.clear();return true;},
+ keys:async()=>['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','kalori-static-v52','kalori-static-v53','kalori-static-v54','kalori-static-v55','kalori-static-v56','kalori-static-v57','kalori-static-v58','kalori-static-v59','kalori-static-v60','kalori-static-v61','kalori-static-v62','kalori-static-v63','kalori-static-v64','kalori-static-v65','kalori-static-v66','kalori-static-v67','kalori-static-v68','kalori-static-v69','kalori-static-v70','kalori-static-v71','kalori-static-v72','kalori-static-v73','kalori-static-v74','kalori-static-v75','kalori-static-v76','kalori-static-v77','kalori-static-v78','kalori-static-v79','kalori-static-v80','kalori-static-v81','kalori-static-v82','kalori-static-v83','kalori-static-v84','kalori-static-v85','kalori-static-v86','kalori-static-v00059','kalori-static-v54-private','other-app-cache'],
+ delete:async key=>{deleted.push(key);if(key==='kalori-static-v86')cache.clear();return true;},
  match:async req=>foreignCacheSpoof||cache.get(typeof req==='string'?req:req.url)
 };
 let online=true;
@@ -107,13 +107,15 @@ handlers.install(install);
  const activate={waitUntil(p){this.promise=p}};
  handlers.activate(activate);
  await activate.promise;
- assert.ok(!deleted.includes('kalori-static-v81'),
+ assert.ok(!deleted.includes('kalori-static-v86'),
+   'activation must preserve its current verified offline shell');
+ assert.ok(!deleted.includes('kalori-static-v86'),
    'an older worker activating late must never delete the newer verified offline shell');
  assert.ok(!deleted.includes('kalori-static-v54-private'),
    'cleanup must not delete unrelated caches with an overlapping prefix');
  assert.ok(!deleted.includes('kalori-static-v00059'),
    'non-canonical zero-padded cache names are not verified Kalori versions and must not be deleted');
- assert.deepEqual(deleted,['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','kalori-static-v52','kalori-static-v53','kalori-static-v54','kalori-static-v55','kalori-static-v56','kalori-static-v57','kalori-static-v58','kalori-static-v59','kalori-static-v60','kalori-static-v61','kalori-static-v62','kalori-static-v63','kalori-static-v64','kalori-static-v65','kalori-static-v66','kalori-static-v67','kalori-static-v68','kalori-static-v69','kalori-static-v70','kalori-static-v71','kalori-static-v72','kalori-static-v73','kalori-static-v74','kalori-static-v75','kalori-static-v76','kalori-static-v77','kalori-static-v78','kalori-static-v79','kalori-static-v80'],'activation must remove only older Kalori shells, not other caches');
+ assert.deepEqual(deleted,['kalori-static-v39','kalori-static-v40','kalori-static-v41','kalori-static-v42','kalori-static-v43','kalori-static-v44','kalori-static-v45','kalori-static-v46','kalori-static-v47','kalori-static-v48','kalori-static-v49','kalori-static-v50','kalori-static-v51','kalori-static-v52','kalori-static-v53','kalori-static-v54','kalori-static-v55','kalori-static-v56','kalori-static-v57','kalori-static-v58','kalori-static-v59','kalori-static-v60','kalori-static-v61','kalori-static-v62','kalori-static-v63','kalori-static-v64','kalori-static-v65','kalori-static-v66','kalori-static-v67','kalori-static-v68','kalori-static-v69','kalori-static-v70','kalori-static-v71','kalori-static-v72','kalori-static-v73','kalori-static-v74','kalori-static-v75','kalori-static-v76','kalori-static-v77','kalori-static-v78','kalori-static-v79','kalori-static-v80','kalori-static-v81','kalori-static-v82','kalori-static-v83','kalori-static-v84','kalori-static-v85'],'activation must remove only older Kalori shells, not other caches');
  const route='https://example.test/app/index.html';
  let promise;let updates=[];
  handlers.fetch({request:{method:'GET',url:route},waitUntil(p){updates.push(p)},respondWith(p){promise=p}});

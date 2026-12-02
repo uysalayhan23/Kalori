@@ -5,14 +5,34 @@
   <title>Kalori · Takip</title><meta name="theme-color" content="#3569e8">
   <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="kalori-ui.css">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <style>
+    .kh-tracking .kh-track-group{display:grid;gap:8px;margin:0 0 16px;min-width:0}
+    .kh-tracking .kh-track-group h2{margin:0 2px 2px;overflow-wrap:anywhere}
+    .kh-tracking .kh-track-tile{box-sizing:border-box;grid-template-columns:44px minmax(0,1fr) 14px;gap:10px;min-height:72px;margin:0;padding:10px 12px;border-radius:17px;overflow-wrap:anywhere}
+    .kh-tracking .kh-track-tile strong{font-size:1rem;line-height:1.35;margin-bottom:3px}
+    .kh-tracking .kh-track-tile small{font-size:.82rem;line-height:1.45}
+    .kh-tracking .kh-track-tile .kh-tile-emoji{width:44px;height:44px;border-radius:13px;font-size:24px}
+    .kh-tracking .kh-track-tile .kh-track-arrow{font-size:22px}
+    .kh-tracking .kh-track-privacy{padding:10px 14px!important;overflow-wrap:anywhere}
+    .kh-track-privacy summary{box-sizing:border-box;min-height:44px;padding:10px 0;cursor:pointer;font-weight:700;line-height:1.4}
+    .kh-track-privacy summary:focus-visible{outline:3px solid #79a9ff;outline-offset:3px;border-radius:6px}
+    .kh-track-privacy p{margin:4px 0 10px;line-height:1.5}
+  </style>
 </head>
 <body>
-  <header class="kh-header"><span class="kh-eyebrow">KALORİ · KİŞİSEL KAYITLAR</span><h1>Takip</h1><p>İhtiyacın olan günlüğü seç. Veriler yalnızca bu cihazda kalır.</p></header>
+  <header class="kh-header"><span class="kh-eyebrow">KALORİ · KİŞİSEL KAYITLAR</span><h1>Takip</h1><p>Beslenme, su ve isteğe bağlı sağlık kayıtların.</p></header>
   <main class="kh-tracking">
-    <a class="kh-track-tile" href="blood-pressure.html"><span class="kh-tile-emoji" aria-hidden="true">♡</span><span><strong>Tansiyon takibi</strong><small>Ölçüm ekle, geçmişi gör, PDF al</small></span><span class="kh-track-arrow" aria-hidden="true">›</span></a>
-    <a class="kh-track-tile" href="period-tracker.html"><span class="kh-tile-emoji kh-rose" aria-hidden="true">◒</span><span><strong>Adet takvimi</strong><small>Başlangıç ve bitiş günlerini kaydet</small></span><span class="kh-track-arrow" aria-hidden="true">›</span></a>
-    <a class="kh-track-tile" href="history.html"><span class="kh-tile-emoji kh-green" aria-hidden="true">▤</span><span><strong>Öğün geçmişim</strong><small>Önceki günlerdeki yemek kayıtlarım</small></span><span class="kh-track-arrow" aria-hidden="true">›</span></a>
-    <section class="card"><h2>Gizliliğin önemli</h2><p class="muted">Bu bölümlerdeki kayıtlar isteğe bağlıdır. Sağlık verileri sunucuya gönderilmez. Uygulamayı kaldırmak veya cihaz verilerini temizlemek kayıtları silebilir; oluşturduğun PDF dosyalarını güvenli sakla.</p></section>
+    <div class="kh-track-group" role="group" aria-labelledby="trackingNutrition">
+      <h2 id="trackingNutrition">Beslenme ve su</h2>
+      <a class="kh-track-tile" href="history.html"><span class="kh-tile-emoji kh-green" aria-hidden="true">▤</span><span><strong>Öğün geçmişim</strong><small>Günlük kayıtları ve enerji bilgilerini gör</small></span><span class="kh-track-arrow" aria-hidden="true">›</span></a>
+      <a class="kh-track-tile" href="index.html#waterCard"><span class="kh-tile-emoji" aria-hidden="true">♢</span><span><strong>Su takibi</strong><small>Bugünün su kaydını gör ve ekle</small></span><span class="kh-track-arrow" aria-hidden="true">›</span></a>
+    </div>
+    <div class="kh-track-group" role="group" aria-labelledby="trackingHealth">
+      <h2 id="trackingHealth">Sağlık · isteğe bağlı</h2>
+      <a class="kh-track-tile" href="blood-pressure.html"><span class="kh-tile-emoji" aria-hidden="true">♡</span><span><strong>Tansiyon takibi</strong><small>Ölçüm ekle, geçmişi gör, PDF al</small></span><span class="kh-track-arrow" aria-hidden="true">›</span></a>
+      <a class="kh-track-tile" href="period-tracker.html"><span class="kh-tile-emoji kh-rose" aria-hidden="true">◒</span><span><strong>Adet takvimi</strong><small>Başlangıç ve bitiş günlerini kaydet</small></span><span class="kh-track-arrow" aria-hidden="true">›</span></a>
+    </div>
+    <details class="card kh-track-privacy" id="trackingPrivacy"><summary>Gizliliğin önemli</summary><p class="muted">Bu bölümlerdeki kayıtlar isteğe bağlıdır. Sağlık verileri sunucuya gönderilmez. Uygulamayı kaldırmak veya cihaz verilerini temizlemek kayıtları silebilir; oluşturduğun PDF dosyalarını güvenli sakla.</p></details>
   </main>
   <script src="kalori-nav.js"></script>
   <script>if('serviceWorker' in navigator&&location.protocol!=='file:'&&location.hostname!=='appassets.androidplatform.net'){window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}))}</script>

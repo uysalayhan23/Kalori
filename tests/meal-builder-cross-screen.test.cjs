@@ -29,12 +29,15 @@ const accented={id:'accent-test',name:'Yoğurt, sade',kcal:60,protein:4,carbs:5,
 require('../food-catalog.js');
 require('../packaged-foods.js');
 require('../usda-foods.js');
-const egg=globalThis.KaloriFoodCatalog.foods.find(f=>f.name==='Yumurta, haşlanmış');
+require('../food-quality.js');
+const egg=globalThis.KaloriUSDAFoods.foods.find(f=>f.fdcId===2707154);
+assert.ok(globalThis.KaloriFoodCatalog.quarantined.some(f=>f.name==='Yumurta, haşlanmış'));
+assert.ok(!globalThis.KaloriFoodCatalog.foods.some(f=>f.name==='Yumurta, haşlanmış'));
 assert.ok(egg,'shipped food catalog must include boiled egg');
 function open(name,query='',extra={}){
  const map=new Map(),get=id=>{if(!map.has(id))map.set(id,new Element());return map.get(id)};
  const doc={getElementById:get,createElement:()=>new Element()};
- const ctx={document:doc,localStorage:extra.storage||storage,KaloriJournal:journal,KaloriHealthRecords:health,KaloriFullBackup:backupModule,KaloriFoodSearch:foodSearch,KaloriFoodNutrition:nutrition,KaloriFoodCatalog:{foods:[food,accented,egg]},KaloriPackagedFoods:extra.packaged||[],KaloriUSDAFoods:{foods:extra.usda||[]},KaloriFoodQuality:extra.quality||{warning:()=>null,blocksGrams:()=>false},
+ const ctx={document:doc,localStorage:extra.storage||storage,KaloriJournal:journal,KaloriHealthRecords:health,KaloriFullBackup:backupModule,KaloriFoodSearch:foodSearch,KaloriFoodNutrition:nutrition,KaloriFoodCatalog:{foods:[food,accented,egg],quarantined:globalThis.KaloriFoodCatalog.quarantined},KaloriPackagedFoods:extra.packaged||[],KaloriUSDAFoods:{foods:extra.usda||[]},KaloriFoodQuality:globalThis.KaloriFoodQuality,
   Date,Math,Number,String,Map,Set,URLSearchParams,location:{search:query},Option:class{constructor(text,value){this.text=text;this.value=value}},
   confirm:()=>true,crypto:{randomUUID:()=> 'home-generated'},setTimeout:()=>{},console};
  ctx.globalThis=ctx;
@@ -59,15 +62,18 @@ function open(name,query='',extra={}){
  assert.equal(quickLocal.hidden,true,'after a search, short search starters should not crowd results');
  builder.get('foodSearch').value='';builder.get('foodSearch').events.input();
  assert.equal(quickLocal.hidden,false,'clearing the search restores Turkish food shortcuts');
- const sourcedTurkishProduct={id:'off-turkish-local-1',name:'Dost Tam Yağlı Süt',brand:'Dost',store:'',category:'Süt ürünleri',source:'Open Food Facts',kcal:59.2,barcode:'8695077102010'};
+ const sourcedTurkishProduct=globalThis.KaloriPackagedFoods.find(f=>f.brand==='Dost'&&!KaloriFoodQuality.isQuarantined(f));
+ const quarantinedDost=globalThis.KaloriPackagedFoods.find(f=>f.barcode==='8695077102010');
+ assert.ok(sourcedTurkishProduct&&quarantinedDost&&KaloriFoodQuality.isQuarantined(quarantinedDost));
  const sourcedImportedProduct={id:'off-not-local-1',name:'Imported Cheese',brand:'Foreign Label',store:'',category:'Peynir',source:'Open Food Facts',kcal:300};
- const turkeyFirst=open('meal-builder.html','',{packaged:[sourcedImportedProduct,sourcedTurkishProduct]});
- assert.ok(turkeyFirst.get('quickMatches').children.some(button=>button.textContent.includes('Dost Tam Yağlı Süt')),
+ const turkeyFirst=open('meal-builder.html','',{packaged:[sourcedImportedProduct,sourcedTurkishProduct,quarantinedDost]});
+ assert.ok(turkeyFirst.get('quickMatches').children.some(button=>button.textContent.includes(sourcedTurkishProduct.name)),
    'the opening meal screen should offer actual offline Turkish branded products when available');
  assert.ok(turkeyFirst.get('quickMatches').children.every(button=>!button.textContent.includes('Imported Cheese')),
    'foreign products remain searchable but do not crowd the Turkish opening suggestions');
  assert.match(turkeyFirst.get('quickMatches').children[0].textContent,/Topluluk verisi/,
    'verified source names and community-data caveats stay visible on Turkish brand suggestions');
+ assert.ok(!turkeyFirst.get('food').children.some(o=>o.value===quarantinedDost.id));
  const newlyFeaturedBrands=['Züber','Tadım','Kızılay','Mis'];
  const realTurkishProducts=newlyFeaturedBrands.map(brand=>{
    const simplify=value=>String(value||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
@@ -76,7 +82,7 @@ function open(name,query='',extra={}){
  assert.ok(realTurkishProducts.every(Boolean),'shipped Open Food Facts dataset must contain real Züber/Tadım/Kızılay/Mis products');
  const diverseLocal=open('meal-builder.html','',{packaged:realTurkishProducts});
  for(const product of realTurkishProducts){
-   assert.ok(diverseLocal.get('quickMatches').children.some(button=>button.textContent.includes(product.name)),
+   assert.equal(diverseLocal.get('quickMatches').children.some(button=>button.textContent.includes(product.name)),!KaloriFoodQuality.isQuarantined(product),
      product.brand+' source-backed Turkish product should be eligible for first-screen meal suggestions');
  }
  assert.ok(diverseLocal.get('quickMatches').children.every(button=>button.textContent.includes('Topluluk verisi')),
@@ -84,7 +90,7 @@ function open(name,query='',extra={}){
  turkeyFirst.get('quickMatches').children[0].click();
  assert.equal(turkeyFirst.get('food').value,sourcedTurkishProduct.id);
  turkeyFirst.get('grams').value='100';turkeyFirst.get('add').click();
- assert.match(turkeyFirst.get('total').textContent,/59\.2 kcal/,
+ assert.match(turkeyFirst.get('total').textContent,new RegExp(sourcedTurkishProduct.kcal.toFixed(1)+' kcal'),
    'local product quick selections use the original source nutrition, not an assumed store/portion value');
  turkeyFirst.get('foodSearch').value='Imported Cheese';turkeyFirst.get('foodSearch').events.input();
  assert.ok(turkeyFirst.get('food').children.some(option=>option.value===sourcedImportedProduct.id),
@@ -208,13 +214,13 @@ function open(name,query='',extra={}){
  assert.equal(builder.get('food').value,accented.id,'tapping suggestion selects food');
  assert.match(builder.get('foodSearchStatus').textContent,/seçildi/);
  builder.get('foodSearch').value='yumurta';builder.get('foodSearch').events.input();
- assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes('Yumurta, haşlanmış')),'real catalog egg is offered as a quick result');
- assert.match(builder.get('quickMatches').children.find(button=>button.textContent.includes('Yumurta, haşlanmış')).textContent,/Yaklaşık/,'unverified seed nutrition cannot masquerade as source verified');
+ assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes(egg.name)),'real catalog egg is offered as a quick result');
+ assert.match(builder.get('quickMatches').children.find(button=>button.textContent.includes(egg.name)).textContent,/USDA/,'official egg provenance is visible');
  builder.get('foodSearch').value='2 adet yumurta';builder.get('foodSearch').events.input();
- assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes('Yumurta, haşlanmış')),'serving phrase still finds egg');
+ assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes(egg.name)),'serving phrase still finds egg');
  assert.match(builder.get('foodSearchStatus').textContent,/miktarı.*ayarla/i,'serving query must not silently apply the wrong grams');
  builder.get('foodSearch').value='1 büyük boy yumurta';builder.get('foodSearch').events.input();
- assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes('Yumurta, haşlanmış')),'natural large-egg phrase finds source entry');
+ assert.ok(builder.get('quickMatches').children.some(button=>button.textContent.includes(egg.name)),'natural large-egg phrase finds source entry');
  assert.match(builder.get('foodSearchStatus').textContent,/miktarı.*ayarla/i,'natural portions never auto-apply grams');
  const oilBuilder=open('meal-builder.html','',{usda:[{id:'oil-test',name:'Olive oil',language:'en',kcal:884,protein:0,carbs:0,fat:100}]});
  oilBuilder.get('grams').value='100';
@@ -224,7 +230,7 @@ function open(name,query='',extra={}){
  oilBuilder.get('quickMatches').children.find(button=>button.textContent.includes('Olive oil')).click();
  assert.equal(oilBuilder.get('grams').value,'100','unverified spoon weight must never be silently guessed');
  builder.get('foodSearch').value='yumurta';builder.get('foodSearch').events.input();
- builder.get('quickMatches').children.find(button=>button.textContent.includes('Yumurta, haşlanmış')).click();
+ builder.get('quickMatches').children.find(button=>button.textContent.includes(egg.name)).click();
  assert.equal(builder.get('food').value,egg.id);
  builder.get('foodSearch').value='';builder.get('foodSearch').events.input();
  builder.get('grams').value='100';builder.get('gramsDown').click();assert.equal(builder.get('grams').value,'75');
@@ -353,42 +359,50 @@ function open(name,query='',extra={}){
  const beverage={id:'liquid-test',name:'Meyve suyu, şişe',kcal:45,quantity:'500 ml',source:'Open Food Facts',category:'İçecekler',portions:[{label:'1 bottle',grams:500}]};
  const liquid=open('meal-builder.html','',{packaged:[beverage],quality:globalThis.KaloriFoodQuality});
  liquid.get('foodSearch').value='Meyve suyu';liquid.get('foodSearch').events.input();
- assert.match(liquid.get('quickMatches').children[0].textContent,/temeli belirsiz/i,'liquid matching cannot advertise an unverified 100g energy basis');
- assert.ok(!liquid.get('food').children.some(option=>/45 kcal\/100g/.test(option.text)),'select option must not promise unverified liquid calories');
+ assert.ok(KaloriFoodQuality.blocksGrams(beverage));
+ assert.ok(!liquid.get('food').children.some(o=>o.value===beverage.id));
+ assert.equal(liquid.get('quickMatches').children.length,0);
+ const beforeLiquid=backing.get(journal.KEY);
  liquid.get('food').value=beverage.id;liquid.get('food').events.change();
- assert.match(liquid.get('amountLabel').textContent,/ml/);
- assert.equal(liquid.get('portionRow').hidden,true,'OFF liquid gram portions must not be offered as if they were milliliters');
- liquid.get('grams').value='250';liquid.get('add').click();
- assert.match(liquid.get('total').textContent,/Enerji bilgisi bilinmiyor/);
- liquid.get('day').value=date;liquid.get('time').value='15:00';liquid.get('save').click();
- const savedLiquid=journal.read(storage).entries.at(-1);
- assert.equal(savedLiquid.portion,'250 ml');
- assert.equal(savedLiquid.kcal,null,'unknown 100ml basis must not be treated as 100g kcal');
+ assert.equal(liquid.get('portionRow').hidden,true);
+ liquid.get('grams').value='250';liquid.get('add').click();liquid.get('save').click();
+ assert.equal(backing.get(journal.KEY),beforeLiquid,'quarantined liquid cannot be added even via forced selection');
  const zeroDrink={id:'zero-liquid',name:'Şişe su',kcal:0,protein:0,carbs:0,fat:0,quantity:'500 ml',source:'Open Food Facts',portions:[{label:'1 bottle',grams:500}]};
- const zeroLiquid=open('meal-builder.html','',{packaged:[zeroDrink],quality:globalThis.KaloriFoodQuality});
+ assert.ok(KaloriFoodQuality.zeroEnergyLiquid(zeroDrink));
+ const zeroLiquid=open('meal-builder.html','',{packaged:[zeroDrink]});
  zeroLiquid.get('foodSearch').value='Şişe su';zeroLiquid.get('foodSearch').events.input();
- assert.match(zeroLiquid.get('quickMatches').children[0].textContent,/0 kcal/,'verified zero-energy liquids show safe energy value');
- assert.ok(!/kcal\/100g/.test(zeroLiquid.get('quickMatches').children[0].textContent),'liquids should not claim an unverified grams basis');
+ assert.equal(zeroLiquid.get('quickMatches').children.length,0,'zero energy does not waive community source quarantine');
  zeroLiquid.get('food').value=zeroDrink.id;zeroLiquid.get('food').events.change();
- assert.match(zeroLiquid.get('amountLabel').textContent,/ml/);
- assert.equal(zeroLiquid.get('portionRow').hidden,true,'safe zero-kcal liquids still may not convert source gram portions into ml');
- zeroLiquid.get('grams').value='330';zeroLiquid.get('add').click();
- assert.match(zeroLiquid.get('total').textContent,/0\.0 kcal/,'safe zero-energy drink is not erased as unknown');
- zeroLiquid.get('day').value=date;zeroLiquid.get('time').value='15:30';zeroLiquid.get('save').click();
- const savedZero=journal.read(storage).entries.at(-1);
- assert.equal(savedZero.portion,'330 ml');assert.equal(savedZero.kcal,0,'0 kcal remains 0 for a liquid with consistent zero macros');
+ assert.equal(zeroLiquid.get('portionRow').hidden,true);
+ zeroLiquid.get('grams').value='330';zeroLiquid.get('add').click();zeroLiquid.get('save').click();
+ assert.equal(backing.get(journal.KEY),beforeLiquid,'forced zero liquid selection cannot change existing journal');
+ // Exercise all four menu templates using actual shipped USDA records, not fake foods.
+ const menuIds=[2707154,2707709,170457,172421,170287,171284,173757,2709784,2709215,2708489,2709224,173740,2708403,171998,169967,2709171,173420,2708357,2709283,2707598,171477,169141,170904];
+ const menuSources=globalThis.KaloriUSDAFoods.foods.filter(f=>menuIds.includes(f.fdcId));
+ assert.equal(menuSources.length,menuIds.length);
+ const menuStorage=new Map();
+ const menuStore={getItem:k=>menuStorage.get(k)??null,setItem:(k,v)=>menuStorage.set(k,v),removeItem:k=>menuStorage.delete(k)};
+ const sourcedMenu=open('meal-builder.html','',{usda:menuSources,storage:menuStore});
+ for(let i=0;i<4;i++){
+  sourcedMenu.get('refresh').click();
+  const saved=JSON.parse(menuStorage.get('kalori_daily_plans_v1')||'{}')[sourcedMenu.get('day').value];
+  assert.ok(saved?.lines.length>=7,'each source-backed template must generate a complete menu');
+  assert.ok(saved.lines.every(line=>menuSources.some(f=>f.id===line.id&&f.verification==='published_dataset')),'new menus use original source IDs only');
+  assert.equal(saved.version,i+1);
+ }
+ const openPlan=(extra={})=>open('meal-builder.html','',{usda:menuSources,...extra});
  backing.set('kalori_daily_plans_v1','{broken');
- const damagedPlans=open('meal-builder.html');damagedPlans.get('refresh').click();
+ const damagedPlans=openPlan();damagedPlans.get('refresh').click();
  assert.equal(backing.get('kalori_daily_plans_v1'),'{broken','broken plan data must not be erased by refresh');
  assert.match(damagedPlans.get('planStatus').textContent,/okunamadı/);
  const validPlans=JSON.stringify({'2026-11-29':{version:0,lines:[]}});
  backing.set('kalori_daily_plans_v1',validPlans);
  backing.set('kalori_restore_pending_v1','pending');
- const busyPlans=open('meal-builder.html');busyPlans.get('refresh').click();
+ const busyPlans=openPlan();busyPlans.get('refresh').click();
  assert.equal(backing.get('kalori_daily_plans_v1'),validPlans,'plan writes blocked during combined restore');
  backing.delete('kalori_restore_pending_v1');
  backing.set('kalori_daily_plans_v1',validPlans);
- const stalePlans=open('meal-builder.html');
+ const stalePlans=openPlan();
  const latestPlans=JSON.stringify({'2026-11-29':{version:1,lines:[{meal:'Öğle',id:'food-test',grams:180}]}});
  backing.set('kalori_daily_plans_v1',latestPlans);
  stalePlans.get('refresh').click();
@@ -396,7 +410,7 @@ function open(name,query='',extra={}){
  assert.match(stalePlans.get('planStatus').textContent,/değişti|yenile/);
  // Clearing the optional date field is allowed on Android. It must never
  // create a blank-key daily plan that invalidates every future v3 backup.
- const emptyDatePlan=open('meal-builder.html');
+ const emptyDatePlan=openPlan();
  emptyDatePlan.get('day').value='';
  emptyDatePlan.get('day').events.change();
  emptyDatePlan.get('refresh').click();
@@ -406,7 +420,7 @@ function open(name,query='',extra={}){
   'clearing the date should explain why a new menu cannot be saved');
  assert.ok(backupModule.validPlans(JSON.parse(backing.get('kalori_daily_plans_v1'))),
   'clearing the date must not break v3 backup compatibility');
- const impossibleDatePlan=open('meal-builder.html');
+ const impossibleDatePlan=openPlan();
  impossibleDatePlan.get('day').value='2026-02-30';
  impossibleDatePlan.get('day').events.change();
  impossibleDatePlan.get('refresh').click();
@@ -414,7 +428,7 @@ function open(name,query='',extra={}){
   'an impossible calendar date must not persist a v3-invalid daily plan');
  const previouslyPoisoned=JSON.stringify({'':{version:0,lines:[]}});
  backing.set('kalori_daily_plans_v1',previouslyPoisoned);
- const poisonedPlans=open('meal-builder.html');
+ const poisonedPlans=openPlan();
  assert.match(poisonedPlans.get('menu').children[0].textContent,/önceki|eski|okunamadı/i,
   'invalid stored plans must not render a fabricated replacement plan as if it were saved');
  poisonedPlans.get('refresh').click();
@@ -427,7 +441,7 @@ function open(name,query='',extra={}){
  // silently render as a complete 0-kcal menu.
  const orphanPlan=JSON.stringify({[date]:{version:3,lines:[{meal:'Öğle',id:'user-deleted-food',grams:180}]}});
  backing.set('kalori_daily_plans_v1',orphanPlan);
- const missingMenuFood=open('meal-builder.html');
+ const missingMenuFood=openPlan();
  missingMenuFood.get('day').value=date;missingMenuFood.get('day').events.change();
  assert.ok(missingMenuFood.get('menu').children.some(row=>/bulunamıyor|erişilemiyor|eksik/i.test(row.textContent)),
   'a removed personal food in a saved plan must have a visible source-missing warning');
@@ -503,7 +517,7 @@ function open(name,query='',extra={}){
   },
   removeItem:key=>planRestoreBacking.delete(key)
  };
- const crossingPlan=open('meal-builder.html','',{storage:planRestoreStorage});
+ const crossingPlan=openPlan({storage:planRestoreStorage});
  crossingPlan.get('day').value=date;crossingPlan.get('day').events.change();
  crossingPlan.get('refresh').click();
  assert.match(crossingPlan.get('planStatus').textContent,/geri yükleme|yeniden|tekrar/i,
@@ -551,7 +565,7 @@ function open(name,query='',extra={}){
   },
   removeItem:key=>postPlanBacking.delete(key)
  };
- const overwrittenPlan=open('meal-builder.html','',{storage:postPlanStorage});
+ const overwrittenPlan=openPlan({storage:postPlanStorage});
  overwrittenPlan.get('day').value=date;overwrittenPlan.get('day').events.change();
  overwrittenPlan.get('refresh').click();
  assert.equal(postPlanBacking.get('kalori_daily_plans_v1'),postPlanExternal,

@@ -24,7 +24,7 @@ const makeContext=(foods)=>{
   const ctx={
     document:{getElementById:get,createElement:()=>new Element()},
     localStorage:{getItem:key=>memory.get(key)||null,setItem:(key,value)=>memory.set(key,value)},
-    KaloriFoodCatalog:{foods},KaloriPackagedFoods:[],KaloriFoodQuality:{warning:()=>'',blocksGrams:()=>false},
+    KaloriFoodCatalog:{foods},KaloriPackagedFoods:[],KaloriFoodQuality:(require('../food-quality.js'),globalThis.KaloriFoodQuality),
     KaloriFoodNutrition:{format:x=>String(x),describe:()=>'',details:()=>new Element()},
     KaloriJournal:{read:()=>({entries:[],water:{}})},
     Date,Math,JSON,Number,String,Set,Map,URLSearchParams,console,confirm:()=>true,

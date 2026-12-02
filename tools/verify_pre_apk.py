@@ -4,6 +4,14 @@ from pathlib import Path
 import subprocess,sys,json,shutil,argparse
 
 ROOT=Path(__file__).resolve().parents[1]
+def node_checks(root):
+    """Discover all root JS syntax checks and all Node regression tests."""
+    syntax = sorted(p.relative_to(root).as_posix() for p in root.glob("*.js") if p.is_file())
+    tests = sorted(p.relative_to(root).as_posix() for p in (root / "tests").rglob("*.test.cjs") if p.is_file())
+    if not syntax or not tests:
+        raise RuntimeError("Missing Node syntax or regression test family")
+    return syntax + tests
+
 parser=argparse.ArgumentParser(description="Local pre-APK checks; never builds APK")
 parser.add_argument("--release",action="store_true",help="Block if real packaged catalog is empty")
 args=parser.parse_args()
@@ -15,7 +23,9 @@ if args.release:
     # A release validation is not green if its entire JS/JVM test family was
     # skipped just because the runner lacks the required executable.
     missing=[name for name in ("node","javac","java") if not shutil.which(name)]
-    if missing:failures.append("Missing required release tool(s): "+", ".join(missing))
+    if missing:
+        print("PRE-APK BLOCKED: Missing required release tool(s): "+", ".join(missing),file=sys.stderr)
+        sys.exit(1)
 android_files=[
  "android/settings.gradle.kts", "android/build.gradle.kts", "android/gradle.properties",
  "android/app/build.gradle.kts", "android/app/src/main/AndroidManifest.xml",
@@ -47,7 +57,7 @@ command=[sys.executable,"-m","unittest","discover","-s","tests","-p","test_*.py"
 proc=subprocess.run(command,cwd=ROOT)
 if proc.returncode:failures.append("Python unittest failed")
 if shutil.which("node"):
-    for file in ["food-catalog.js","packaged-foods.js","usda-foods.js","food-nutrition-ui.js","food-quality.js","food-search.js","food-discovery.js","journal-data.js","full-backup.js","health-records.js","health-ui.js","kalori-nav.js","service-worker.js","tests/catalog.test.cjs","tests/usda-database.test.cjs","tests/food-nutrition-ui-flow.test.cjs","tests/food-quality.test.cjs","tests/food-search.test.cjs","tests/food-discovery.test.cjs","tests/food-ui-flow.test.cjs","tests/turkey-market-integrity.test.cjs","tests/mobile-ui-interactions.test.cjs","tests/backup-combined.test.cjs","tests/backup-v3.test.cjs","tests/backup-ui-flow.test.cjs","tests/service-worker.test.cjs","tests/journal-data.test.cjs","tests/health-records.test.cjs","tests/health-ui-contract.test.cjs","tests/health-ui-flow.test.cjs","tests/page-integration.test.cjs","tests/interaction-contract.test.cjs","tests/android-backup.test.cjs","tests/android-webview-security.test.cjs","tests/android-storage-migration.test.cjs","tests/android-migration-write-throw.test.cjs","tests/android-lifecycle.test.cjs","tests/android-prebuild.test.cjs","tests/android-recreation.test.cjs","tests/android-stub-tool.test.cjs","tests/backup-invalid-json.test.cjs","tests/journal-restart-storage.test.cjs","tests/home-interactions.test.cjs","tests/cross-screen-history.test.cjs","tests/journal-pagination.test.cjs","tests/meal-builder-cross-screen.test.cjs","tests/journal-locks.test.cjs","tests/navigation.test.cjs","tests/ui-simplicity.test.cjs","tests/turkish-search.test.cjs","tests/profile-and-barcode.test.cjs","tests/barcode-concurrent-search.test.cjs"]:
+    for file in node_checks(ROOT):
         if file.endswith(".test.cjs"):
             cmd=["node",file]
         else:

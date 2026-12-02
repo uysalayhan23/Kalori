@@ -151,12 +151,14 @@
     /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(v.trim()));
   const quantity=(v,min,max)=>v===undefined||v===''||(decimalQuantity(v)&&
     Number.isFinite(Number(v))&&Number(v)>=min&&Number(v)<=max);
+  const validFavoriteFoodIds=value=>Array.isArray(value)&&value.length<=100&&new Set(value).size===value.length&&value.every(id=>typeof id==='string'&&id.length>0&&id.length<=200);
   function validProfile(value){
     if(!record(value)||!Array.isArray(value.measurements)||value.measurements.length>365||
       !boundedString(value.nickname,40)||!boundedString(value.avoid,250)||
       (value.mode!==undefined&&!['all','tr'].includes(value.mode))||
       (value.diet!==undefined&&!['mixed','vegetarian','vegan'].includes(value.diet))||
-      !quantity(value.height,40,250)||!quantity(value.weight,2,400))return false;
+      !quantity(value.height,40,250)||!quantity(value.weight,2,400)||
+      (value.favoriteFoodIds!==undefined&&!validFavoriteFoodIds(value.favoriteFoodIds)))return false;
     return value.measurements.every(m=>record(m)&&day(m.date)&&
       quantity(m.height,40,250)&&quantity(m.weight,2,400));
   }
@@ -237,6 +239,24 @@
     if(!finiteNestedNumbers(value))throw Error('Stored '+name+' contains nonfinite source numbers; records protected');
     if(!validator(value))throw Error('Stored '+name+' data is invalid; existing records protected');
     return value;
+  }
+  function readProfileSnapshot(storage){
+    if(storage.getItem(TRANSACTION_KEY)!==null)throw Error('Restore pending');
+    const raw=storage.getItem(KEYS.profile);
+    const value=readPersonal({getItem:()=>raw},'profile',()=>({nickname:'',mode:'all',diet:'mixed',avoid:'',height:'',weight:'',measurements:[]}),validProfile);
+    if(storage.getItem(KEYS.profile)!==raw||storage.getItem(TRANSACTION_KEY)!==null)throw Error('Profile changed');
+    return {raw,value};
+  }
+  function writeProfileSnapshot(storage,expectedRaw,value){
+    const current=readProfileSnapshot(storage);
+    if(current.raw!==expectedRaw||!validProfile(value)||!finiteNestedNumbers(value))throw Error('Invalid or stale profile');
+    const next=JSON.stringify(value);
+    if(storage.getItem(KEYS.profile)!==expectedRaw||storage.getItem(TRANSACTION_KEY)!==null)throw Error('Profile changed');
+    try{storage.setItem(KEYS.profile,next)}catch(error){
+      if(storage.getItem(TRANSACTION_KEY)!==null||storage.getItem(KEYS.profile)!==next)throw error;
+    }
+    if(storage.getItem(TRANSACTION_KEY)!==null||storage.getItem(KEYS.profile)!==next||storage.getItem(TRANSACTION_KEY)!==null)throw Error('Profile write uncertain');
+    return next;
   }
   function readHealthForBackup(storage,type){
     // Health rows may contain historical nested source annotations that are
@@ -630,7 +650,7 @@
       throw Error('Concurrent restore started during restore completion');
     return {kind,journal:data.journal,restoredKeys:keys.slice()};
   }
-  const api=Object.freeze({FORMAT,VERSION,KEYS,TRANSACTION_KEY,validBundle,validProfile,validFoods,validPlans,identify,snapshot,capture,restore,recoverPending});
+  const api=Object.freeze({FORMAT,VERSION,KEYS,TRANSACTION_KEY,validBundle,validProfile,validFoods,validPlans,identify,snapshot,capture,restore,recoverPending,readProfileSnapshot,writeProfileSnapshot});
   root.KaloriFullBackup=api;
   if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);
