@@ -307,3 +307,17 @@ section,.card,details.card{border-radius:16px!important;border-color:#dfe6f0!imp
 .kh-food-shortcuts h3{font-size:1rem;margin:8px 0}
 .kh-food-chip-list{display:flex;flex-wrap:wrap;gap:8px;min-width:0;margin:6px 0}
 .kh-food-chip-list button,.kh-food-shortcuts>button{min-width:0;max-width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere;text-align:left}
+
+/* Round 40: keep text reflow and primary touch targets usable on narrow screens. */
+.kh-header-inner>div{min-width:0;overflow-wrap:anywhere}
+.kh-home>.grid,.kh-builder-fields,.kh-builder-fields .grid{grid-template-columns:minmax(0,1fr)!important}
+.kh-home>.grid>*,.kh-builder-fields>*,.kh-builder-fields .grid>*{min-width:0;overflow-wrap:anywhere}
+.kh-own-food{flex-wrap:wrap}
+.kh-own-food>div{flex:1 1 140px;min-width:0;overflow-wrap:anywhere}
+.kh-own-food button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.kh-home .kh-card-heading a,.kh-library-link a{display:inline-flex;align-items:center;min-height:44px;min-width:44px;max-width:100%;overflow-wrap:anywhere}
+.kh-inline-details>summary{min-height:44px;box-sizing:border-box;overflow-wrap:anywhere}
+.kh-portion-control{grid-template-columns:44px minmax(0,1fr) 44px}
+@media(min-width:381px){.kh-builder-fields .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+
+body>header h1{overflow-wrap:anywhere}
