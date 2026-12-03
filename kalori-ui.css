@@ -332,3 +332,12 @@ body>header h1{overflow-wrap:anywhere}
 #portionCount{text-align:center}
 #portionSource{overflow-wrap:anywhere}
 @media(max-width:360px){.kh-quick-food{font-size:.83rem;line-height:1.3}}
+
+/* Bounded catalogue pages keep the selected detail compact at narrow widths. */
+.kh-catalog-pager{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.kh-catalog-pager[hidden]{display:none!important}
+.kh-catalog-pager button{flex:1 1 95px;min-width:44px;min-height:44px;overflow-wrap:anywhere}
+.kh-catalog-pager button:disabled{opacity:.55;cursor:default}
+
+.kh-plan-search{min-height:44px;margin-bottom:8px}
+.kh-plan-status{overflow-wrap:anywhere;margin:6px 0}

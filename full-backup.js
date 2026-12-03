@@ -171,6 +171,9 @@
         !Number.isFinite(item.kcal)||item.kcal<0||item.kcal>1000||
         !boundedString(item.category,120)||!boundedString(item.brand,80)||!boundedString(item.store,80)||
         !boundedString(item.notes,500)||!boundedString(item.replaces,200)||!boundedString(item.deleted,200))return false;
+      // Personal volume declarations are separate from verified catalogue records.
+      if(item.basis==='per_100ml'&&!(item.source==='user'&&item.verification==='user_declared'&&item.id.startsWith('user-')&&!item.barcode&&!item.sourceReference&&!item.portions&&!item.quantity&&!item.replaces&&!item.deleted))return false;
+      if(item.verification==='user_declared'&&item.basis!=='per_100ml'&&item.basis!=='per_100g')return false;
       for(const key of ['protein','fat','carbs'])if(item[key]!=null&&
         (!Number.isFinite(item[key])||item[key]<0||item[key]>100))return false;
       ids.add(item.id);

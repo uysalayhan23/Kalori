@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict');
+require('../food-catalog.js');require('../packaged-foods.js');require('../food-quality.js');require('../usda-foods.js');
+const s=require('../food-search.js'),q=KaloriFoodQuality;
+const all=s.dailyFoods([...KaloriFoodCatalog.foods,...q.activePackaged(KaloriPackagedFoods),...KaloriUSDAFoods.foods]);
+const expected=[[2705387, "Milk, low fat (1%)", "%1 yağlı süt (genel USDA ürünü)", 43, "1 cup", 244, "İçecek", "1 kaynak fincanı"], [2709325, "Grape juice, 100%", "%100 üzüm suyu (genel ürün)", 66, "1 juice box/pouch (6.75 fl oz)", 209, "İçecek", "1 kaynak kutusu/poşeti (209 g)"], [2709329, "Pineapple juice, 100%", "%100 ananas suyu (genel ürün)", 53, "1 individual school container", 124, "İçecek", "1 küçük kaynak ambalajı (124 g)"], [2709683, "Carrot juice, 100%", "%100 havuç suyu (genel ürün)", 40, "1 fl oz (no ice)", 30, "İçecek", "1 kaynak ölçüsü (buzsuz, 30 g)"], [2709728, "Tomato juice, 100%", "%100 domates suyu (genel ürün)", 23, "1 fl oz (no ice)", 31, "İçecek", "1 kaynak ölçüsü (buzsuz, 31 g)"], [2709729, "Tomato juice, 100%, low sodium", "%100 domates suyu (düşük sodyumlu)", 23, "1 fl oz (no ice)", 31, "İçecek", "1 kaynak ölçüsü (buzsuz, 31 g)"], [2706265, "Fish, mackerel, grilled", "Izgara uskumru", 221, "1 small/regular fillet", 140, "Yemek", "1 küçük/orta fileto"], [2709651, "Broccoli, fresh, cooked with butter or margarine", "Pişmiş taze brokoli (tereyağı veya margarin ile)", 60, "1 cup", 160, "Yemek", "1 kaynak fincanı"], [2709668, "Carrots, fresh, cooked with butter or margarine", "Pişmiş taze havuç (tereyağı veya margarin ile)", 69, "1 cup", 160, "Yemek", "1 kaynak fincanı"]];
+for(const [n,name,title,kcal,measure,grams,category,label] of expected){
+ const id='usda-'+n, raw=KaloriUSDAFoods.foods.find(f=>f.id===id),f=all.find(f=>f.id===id);
+ assert.equal(raw.name,name);assert.equal(raw.kcal,kcal);assert.equal(raw.basis,'per_100g');assert.equal(raw.source,'USDA FNDDS 2021-2023');assert.equal(raw.sourceReference,'https://fdc.nal.usda.gov/food-details/'+n+'/nutrients');assert.ok(raw.portions.some(p=>p.label===measure&&p.grams===grams));
+ assert.ok(f,id+' must be visible');assert.equal(s.dailyLabel(f),title);assert.equal(s.dailyCategory(f),category);assert.equal(s.dailySearch(all,title)[0].id,id);
+ const portion=s.dailyPortions(f)[0];assert.equal(portion.grams,grams);assert.equal(portion.label,label);assert.equal(portion.milliliters,undefined);assert.equal(s.dailyAmount(f,measure,2),grams*2);
+ assert.equal(s.dailyPortions({...f,name:'Unrelated'}).length,0);assert.equal(s.dailyPortions({...f,portions:[{label:measure,grams:999}]}).length,0);
+ assert.equal(s.dailyPortions({...f,basis:'per_100ml'}).length,0);
+}
+assert.equal(new Set(all.map(f=>f.id)).size,all.length);assert.equal(new Set(all.map(f=>s.normalize(s.dailyLabel(f)))).size,all.length);
+for(const code of ['8695077105011','8695077004369','8695077000873','8690787261033','8690787251010','8695077007018','8695077124685','8690771130109','8690526069500']){const f=all.find(f=>f.id==='off-'+code);assert.ok(f,code);assert.equal(s.dailyPortions(f).length,0,code+' unresolved');}
+console.log('PASS nine exact USDA records, six liquid mass measurements (no inferred ml), nine unresolved products unchanged');

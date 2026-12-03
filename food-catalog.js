@@ -17,5 +17,299 @@ const samples={
 'İçecekler':[['Su',0],['Çay, şekersiz',1],['Türk kahvesi, şekersiz',5],['Filtre kahve, şekersiz',1],['Portakal suyu',45]]};
 const foods=Object.entries(samples).flatMap(([category,items])=>items.map(([name,kcal],i)=>({id:'seed-'+category+'-'+i,name,category,kcal,source:'estimate',verification:'unverified',basis:'per_100g_unspecified_recipe',sourceReference:null,protein:null,fat:null,carbs:null}))); 
 // Preserve historical source IDs and raw values; never offer unsourced estimates for new records.
-root.KaloriFoodCatalog=Object.freeze({version:1,foods:Object.freeze([]),quarantined:Object.freeze(foods.map(Object.freeze))});
+// Individual public manufacturer/supplier label facts, checked 2026-12-02.
+// No inferred total carbohydrates, no generic bakery simit or cheese slice conversion.
+const labels=[
+  {
+    "id": "label-8690347010958",
+    "barcode": "8690347010958",
+    "name": "Trakya tam yağlı kaşar peyniri",
+    "brand": "Kaanlar",
+    "quantity": "225 g",
+    "category": "Paketli market ürünleri",
+    "kcal": 333,
+    "fat": 25,
+    "protein": 23.4,
+    "carbs": null,
+    "source": "Üretici beyanı",
+    "verification": "manufacturer_declared",
+    "basis": "per_100g",
+    "sourceReference": "https://kaanlar.com.tr/urun-kategori/peynirler/page/2/",
+    "portions": [
+      {
+        "sourceLabel": "label:8690347010958:portion",
+        "label": "1 porsiyon",
+        "grams": 45,
+        "sourceReference": "https://kaanlar.com.tr/urun-kategori/peynirler/page/2/"
+      }
+    ]
+  },
+  {
+    "id": "label-8690347210419",
+    "barcode": "8690347210419",
+    "name": "Dilimli tam yağlı kaşar peyniri",
+    "brand": "Kaanlar",
+    "quantity": "150 g",
+    "category": "Paketli market ürünleri",
+    "kcal": 341,
+    "fat": 27,
+    "protein": 24.2,
+    "carbs": null,
+    "source": "Üretici beyanı",
+    "verification": "manufacturer_declared",
+    "basis": "per_100g",
+    "sourceReference": "https://kaanlar.com.tr/urun-kategori/peynirler/page/2/",
+    "portions": [
+      {
+        "sourceLabel": "label:8690347210419:portion",
+        "label": "1 porsiyon",
+        "grams": 45,
+        "sourceReference": "https://kaanlar.com.tr/urun-kategori/peynirler/page/2/"
+      }
+    ]
+  },
+  {
+    "id": "label-8690347030017",
+    "barcode": "8690347030017",
+    "name": "Geleneksel tam yağlı beyaz peynir",
+    "brand": "Kaanlar",
+    "quantity": "400 g",
+    "category": "Paketli market ürünleri",
+    "kcal": 253,
+    "fat": 20,
+    "protein": 16.4,
+    "carbs": null,
+    "source": "Üretici beyanı",
+    "verification": "manufacturer_declared",
+    "basis": "per_100g",
+    "sourceReference": "https://kaanlar.com.tr/urun-kategori/peynirler/page/2/",
+    "portions": [
+      {
+        "sourceLabel": "label:8690347030017:portion",
+        "label": "1 porsiyon",
+        "grams": 60,
+        "sourceReference": "https://kaanlar.com.tr/urun-kategori/peynirler/page/2/"
+      }
+    ]
+  },
+  {
+    "id": "label-8690347040139",
+    "barcode": "8690347040139",
+    "name": "Sürülebilir lor peyniri",
+    "brand": "Kaanlar",
+    "quantity": "300 g",
+    "category": "Paketli market ürünleri",
+    "kcal": 181,
+    "fat": 13.8,
+    "protein": 10.4,
+    "carbs": null,
+    "source": "Üretici beyanı",
+    "verification": "manufacturer_declared",
+    "basis": "per_100g",
+    "sourceReference": "https://kaanlar.com.tr/urun-kategori/peynirler/page/2/",
+    "portions": [
+      {
+        "sourceLabel": "label:8690347040139:portion",
+        "label": "1 porsiyon",
+        "grams": 30,
+        "sourceReference": "https://kaanlar.com.tr/urun-kategori/peynirler/page/2/"
+      }
+    ]
+  },
+  {
+    "id": "label-8690612515041",
+    "barcode": "8690612515041",
+    "name": "Fırından simit (dondurulmuş)",
+    "brand": "SuperFresh",
+    "quantity": "400 g",
+    "category": "Paketli market ürünleri",
+    "kcal": 287,
+    "fat": 3.7,
+    "protein": 10,
+    "carbs": 51,
+    "source": "Tedarikçi etiket beyanı",
+    "verification": "supplier_label",
+    "basis": "per_100g",
+    "sourceReference": "https://www.migros.com.tr/superfresh-724-firindan-simit-400-g-p-1128289",
+    "portions": [
+      {
+        "sourceLabel": "label:8690612515041:piece",
+        "label": "1 adet (paket ortalaması)",
+        "grams": 100,
+        "sourceReference": "https://superfresh.com.tr/urun/superfresh-7-24-firindan-simit-4lu-400-g/"
+      }
+    ]
+  },
+  {
+    "id": "label-8693374254364",
+    "barcode": "8693374254364",
+    "name": "Nohutlu bulgur pilavı",
+    "brand": "Yayla",
+    "quantity": "250 g",
+    "category": "Paketli market ürünleri",
+    "kcal": 171,
+    "fat": 5,
+    "protein": 4.4,
+    "carbs": 25.9,
+    "source": "Üretici beyanı",
+    "verification": "manufacturer_declared",
+    "basis": "per_100g",
+    "sourceReference": "https://www.yaylaagro.com/markalarimiiz/yayla-yemek-hazir",
+    "portions": [
+      {
+        "sourceLabel": "label:8693374254364:whole",
+        "label": "1 paket",
+        "grams": 250,
+        "sourceReference": "https://www.migros.com.tr/yayla-yemek-hazir-nohutlu-bulgur-pilavi-250-g-p-8b0a45"
+      },
+      {
+        "sourceLabel": "label:8693374254364:half",
+        "label": "Yarım paket",
+        "grams": 125,
+        "sourceReference": "https://www.migros.com.tr/yayla-yemek-hazir-nohutlu-bulgur-pilavi-250-g-p-8b0a45"
+      }
+    ]
+  },
+  {
+    "id": "label-8694918036095",
+    "barcode": "8694918036095",
+    "name": "Etli nohut (hazır yemek)",
+    "brand": "Tada",
+    "quantity": "250 g",
+    "category": "Paketli market ürünleri",
+    "kcal": 130,
+    "fat": 7.3,
+    "protein": 5.1,
+    "carbs": 9.7,
+    "source": "Üretici beyanı",
+    "verification": "manufacturer_declared",
+    "basis": "per_100g",
+    "sourceReference": "https://www.tada.com.tr/urunler/etli-nohut/",
+    "portions": [
+      {
+        "sourceLabel": "label:8694918036095:whole",
+        "label": "1 paket",
+        "grams": 250,
+        "sourceReference": "https://www.tada.com.tr/qr-urun-bilgileri/ta-da-etli-nohut-250-gram"
+      },
+      {
+        "sourceLabel": "label:8694918036095:half",
+        "label": "Yarım paket",
+        "grams": 125,
+        "sourceReference": "https://www.tada.com.tr/qr-urun-bilgileri/ta-da-etli-nohut-250-gram"
+      }
+    ]
+  },
+  {
+    "id": "label-8690635070022",
+    "barcode": "8690635070022",
+    "name": "Barbunya pilaki (hazır yemek)",
+    "brand": "Tat",
+    "quantity": "400 g",
+    "category": "Paketli market ürünleri",
+    "kcal": 134,
+    "fat": 7.8,
+    "protein": 4.8,
+    "carbs": 10.5,
+    "source": "Üretici beyanı",
+    "verification": "manufacturer_declared",
+    "basis": "per_100g",
+    "sourceReference": "https://www.tat.com.tr/tat-barbunya-pilaki-400-gr",
+    "portions": [
+      {
+        "sourceLabel": "label:8690635070022:half",
+        "label": "Yarım kutu",
+        "grams": 200,
+        "sourceReference": "https://www.tat.com.tr/tat-barbunya-pilaki-400-gr"
+      },
+      {
+        "sourceLabel": "label:8690635070022:whole",
+        "label": "1 kutu",
+        "grams": 400,
+        "sourceReference": "https://www.tat.com.tr/tat-barbunya-pilaki-400-gr"
+      }
+    ]
+  },
+{
+  "id": "label-8691316520119",
+  "barcode": "8691316520119",
+  "name": "Ayran 1 L",
+  "brand": "Eker",
+  "quantity": "1000 ml",
+  "category": "Paketli market ürünleri",
+  "kcal": 35,
+  "fat": 2.1,
+  "protein": 2,
+  "carbs": 2.1,
+  "source": "Üretici beyanı",
+  "verification": "manufacturer_declared",
+  "basis": "per_100ml",
+  "sourceReference": "https://eker.com/urundetay/ayran/eker-ayran-1000-ml",
+  "barcodeReference": "https://turkishonlinemarket.co.uk/en/eker-1000-ml-yoghurt-drink-bimarket",
+  "portions": [
+    {
+      "sourceLabel": "label:8691316520119:whole",
+      "label": "1 şişe (tam ambalaj; porsiyon önerisi değil)",
+      "milliliters": 1000,
+      "sourceReference": "https://eker.com/urundetay/ayran/eker-ayran-1000-ml"
+    }
+  ]
+},
+{
+  "id": "label-8691316521079",
+  "barcode": "8691316521079",
+  "name": "Bardak Ayran 170 ml",
+  "brand": "Eker",
+  "quantity": "170 ml",
+  "category": "Paketli market ürünleri",
+  "kcal": 30,
+  "fat": 1.5,
+  "protein": 2,
+  "carbs": 2.1,
+  "source": "Üretici beyanı",
+  "verification": "manufacturer_declared",
+  "basis": "per_100ml",
+  "sourceReference": "https://eker.com/urundetay/ayran/eker-bardak-ayran-170-ml",
+  "barcodeReference": "https://basdasonline.com/eker-ayran-170ml",
+  "portions": [
+    {
+      "sourceLabel": "label:8691316521079:whole",
+      "label": "1 bardak (tam ambalaj; porsiyon önerisi değil)",
+      "milliliters": 170,
+      "sourceReference": "https://eker.com/urundetay/ayran/eker-bardak-ayran-170-ml"
+    }
+  ]
+},
+{
+  "id": "label-8690565100530",
+  "barcode": "8690565100530",
+  "name": "Tam yağlı UHT süt 1 L",
+  "brand": "Pınar",
+  "quantity": "1000 ml",
+  "category": "Paketli market ürünleri",
+  "kcal": 60,
+  "fat": 3.3,
+  "protein": 3,
+  "carbs": 4.5,
+  "source": "Üretici beyanı",
+  "verification": "manufacturer_declared",
+  "basis": "per_100ml",
+  "sourceReference": "https://www.pinar.com.tr/urunler/detay/Sade-Sut/591/432/0",
+  "barcodeReference": "https://www.pinar.com.tr/images/pdf/PERAKENDE31.10.2018.pdf#page=4",
+  "sourceVersion": "pinar-8690565100530-2026-12-03-v1",
+  "supersedesSourceId": "off-8690565100530",
+  "originalSourceReference": "https://world.openfoodfacts.org/product/8690565100530",
+  "nutritionCorrection": "Yeni kayıtlar: üretici beyanı, 100 ml için 60 kcal / 3 g protein / 3,3 g yağ / 4,5 g karbonhidrat (2026-12-03). Ham OFF kaydı ve geçmiş öğünler değiştirilmedi.",
+  "portions": [
+    {
+      "sourceLabel": "label:8690565100530:whole",
+      "label": "1 kutu (tam ambalaj; porsiyon önerisi değil)",
+      "milliliters": 1000,
+      "sourceReference": "https://www.pinar.com.tr/images/pdf/PERAKENDE31.10.2018.pdf#page=4"
+    }
+  ]
+}
+];
+const active=[...labels].map(f=>Object.freeze({...f,portions:Object.freeze(f.portions.map(Object.freeze))}));
+root.KaloriFoodCatalog=Object.freeze({version:2,foods:Object.freeze(active),quarantined:Object.freeze(foods.map(Object.freeze))});
 })(globalThis);

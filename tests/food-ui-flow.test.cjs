@@ -100,6 +100,9 @@ assert.ok(sourcedRow,'real USDA lentil soup must remain available beside seed re
 assert.match(sourcedRow.children[0].children[0].textContent,/Mercimek çorbası/,'library results need a Turkish heading with original source name');
 assert.doesNotMatch(sourcedRow.children[0].children[0].textContent,/Soup, lentil/,'English source name is not presented to the user');
 assert.match(sourcedRow.children[0].children[1].textContent,/Kaynaklı besin verisi/,'USDA source provenance must remain visible');
+const prntId='recipe-prnt-mercimek-corba-2025';
+assert.ok(!get('resultSelect').children.some(option=>option.value===prntId),'unlicensed recipe must be absent');
+get('resultSelect').value=usdaLentil.id;get('resultSelect').events.change();
 get('portionSearch').value='mercimek çorbası';get('portionSearch').input();
 assert.ok(get('portionFood').children.some(option=>option.value===usdaLentil.id&&/Mercimek çorbası/.test(option.text)),'portion picker uses the same bilingual source label');
 get('search').value='bisküvi';get('search').input();
@@ -211,7 +214,7 @@ get('search').value='bisküvi';get('search').input();
   assert.equal(afterSecondEdit.some(food=>food.id===firstOverride.id),false,
     'a prior personal edit is replaced, not silently duplicated');
   get('search').value='mercimek çorbası';get('search').input();
-  assert.equal(get('results').children.some(row=>row.children[0]?.children[0]?.textContent?.includes('Mercimek çorbası')),false,
+  assert.equal(get('resultSelect').children.some(option=>option.value===usdaLentil.id),false,
     'the original USDA result must remain hidden after a second personal edit');
   // Removing an edited source food means remove it from this library. If only
   // the user override is dropped, the original USDA food silently reappears.
@@ -224,8 +227,9 @@ get('search').value='bisküvi';get('search').input();
   assert.ok(afterRemove.some(food=>food.deleted===usdaLentil.id),
     'removing a source-derived custom food must retain a tombstone for its original USDA record');
   get('search').value='mercimek çorbası';get('search').input();
-  assert.equal(get('results').children.some(row=>row.children[0]?.children[0]?.textContent?.includes('Mercimek çorbası')),false,
+  assert.equal(get('resultSelect').children.some(option=>option.value===usdaLentil.id),false,
     'the original USDA food must not silently reappear after its edited copy is deleted');
+  assert.ok(!get('resultSelect').children.some(option=>option.value===prntId),'deleting USDA override must not reintroduce PRNT');
   get('search').value='tutku bisküvi';get('search').input();
   const personalRow=get('results').children.find(row=>row.children[0]?.children[0]?.textContent?.includes('Tutku bisküvi'));
   assert.ok(personalRow,'an ordinary OFF-to-personal saved food is still removable');

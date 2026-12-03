@@ -16,7 +16,7 @@ assert.match(manifest,/android:usesCleartextTraffic="false"/);
 assert.match(gradle,/compileSdk\s*=\s*35/);
 assert.match(gradle,/minSdk\s*=\s*26/);
 assert.match(gradle,/targetSdk\s*=\s*35/);
-assert.match(gradle,/versionCode\s*=\s*5/);
+assert.match(gradle,/versionCode\s*=\s*6/);
 assert.match(gradle,/androidx\.webkit:webkit:1\.12\.1/);
 assert.match(properties,/android\.useAndroidX=true/);
 assert.match(gradle,/JavaVersion\.VERSION_17/);
@@ -46,3 +46,5 @@ assert.ok(java.indexOf('saved=true;')>java.indexOf('catch(Exception error){andro
 assert.match(java,/if\(saved\)Toast\.makeText\(this,"JSON yedeği kaydedildi\./);
 assert.ok(java.indexOf('if(saved)Toast.makeText')>java.indexOf('catch(Exception error){android.util.Log.e("Kalori","Backup export failed"'),'success must be shown after try-with-resources completes');
 console.log('PASS: manifest, Gradle asset wiring, file selection and backup write ordering contracts.');
+
+assert.match(gradle,/versionName\s*=\s*"1\.0\.0"/);

@@ -1420,3 +1420,13 @@ assert.throws(()=>backup.recoverPending(malformedFingerprint),/invalid|protect/i
   'a damaged fingerprint must be rejected before any personal records are touched');
 assert.equal(malformedFingerprint.getItem(backup.KEYS.journal),priorMalformedJournal);
 console.log('PASS: v3 full-personal backup, older format migration, validation, corrupt-store protections, concurrent recovery guard and 6-section rollback.');
+
+// Volume metadata must survive a six-section v3 backup and restore without changing mass history.
+const volumeFixture=JSON.parse(JSON.stringify(first));
+volumeFixture.journal.entries.push({id:'volume-entry',day:'2026-11-29',food:'Ayran 1 L (Eker)',portion:'200 ml',measuredVolumeMl:200,nutritionBasis:'per_100ml',kcal:70,protein:4,fat:4.2,carbs:4.2});
+const volumeBundle=backup.capture(storage(volumeFixture));
+assert(backup.validBundle(volumeBundle));
+const volumeDestination=storage(second);backup.restore(volumeDestination,volumeBundle);
+assert.deepEqual(journal.read(volumeDestination),volumeFixture.journal);
+for(const bad of [{measuredVolumeMl:'200'},{measuredVolumeMl:0},{nutritionBasis:'per_100g'},{measuredVolumeMl:null}]){const broken=JSON.parse(JSON.stringify(volumeBundle));Object.assign(broken.journal.entries[1],bad);assert(!backup.validBundle(broken));}
+console.log('PASS: v3 volume backup round trip and malformed volume rejection.');

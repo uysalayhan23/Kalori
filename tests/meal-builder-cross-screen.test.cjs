@@ -37,7 +37,7 @@ assert.ok(egg,'shipped food catalog must include boiled egg');
 function open(name,query='',extra={}){
  const map=new Map(),get=id=>{if(!map.has(id))map.set(id,new Element());return map.get(id)};
  const doc={getElementById:get,createElement:()=>new Element()};
- const ctx={document:doc,localStorage:extra.storage||storage,KaloriJournal:journal,KaloriHealthRecords:health,KaloriFullBackup:backupModule,KaloriFoodSearch:foodSearch,KaloriFoodNutrition:nutrition,KaloriFoodCatalog:{foods:[food,accented,egg],quarantined:globalThis.KaloriFoodCatalog.quarantined},KaloriPackagedFoods:extra.packaged||[],KaloriUSDAFoods:{foods:extra.usda||[]},KaloriFoodQuality:globalThis.KaloriFoodQuality,
+ const ctx={document:doc,localStorage:extra.storage||storage,KaloriJournal:journal,KaloriHealthRecords:health,KaloriFullBackup:backupModule,KaloriFoodSearch:foodSearch,KaloriFoodNutrition:nutrition,KaloriFoodCatalog:{foods:[food,accented,egg,...(extra.catalog||[])],quarantined:globalThis.KaloriFoodCatalog.quarantined},KaloriPackagedFoods:extra.packaged||[],KaloriUSDAFoods:{foods:extra.usda||[]},KaloriFoodQuality:globalThis.KaloriFoodQuality,
   Date,Math,Number,String,Map,Set,URLSearchParams,location:{search:query},Option:class{constructor(text,value){this.text=text;this.value=value}},
   confirm:()=>true,crypto:{randomUUID:()=> 'home-generated'},setTimeout:()=>{},console};
  ctx.globalThis=ctx;
@@ -95,6 +95,30 @@ function open(name,query='',extra={}){
  assert.equal(soupRecord.food,sourcedSoup.name,'raw source name preserved in journal');
  assert.equal(soupRecord.foodId,sourcedSoup.id);assert.match(soupRecord.portion,/1 küçük kase.*255 g/);assert.equal(soupRecord.kcal,153);assert.equal(soupRecord.source,sourcedSoup.source);
  assert.equal(JSON.stringify([officialCola,sourcedSoup,egg]),originalSources);
+ // Full and fractional packages are quantities, not automatic consumption advice.
+ const packageFoods=[...globalThis.KaloriFoodCatalog.foods,...globalThis.KaloriPackagedFoods];
+ for(const id of ['off-8690585810068','label-8693374254364','label-8694918036095','label-8690635070022','off-8690526004822','off-8681630310015','off-8692971434407']){
+  const f=packageFoods.find(x=>x.id===id);assert.ok(f,id);
+  const measures=foodSearch.dailyPortions(f);assert.ok(measures.length,id);
+  const pack=open('meal-builder.html','?foodId='+id,{packaged:[f],storage:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}});
+  assert.equal(pack.get('food').value,id);
+  assert.equal(pack.get('grams').value,'',id+' must not prefill package weight');
+  assert.equal(pack.get('portionPreset').value,'');assert.equal(pack.get('gramFields').hidden,false);
+  pack.get('add').click();assert.match(pack.get('message').textContent,/geçerli miktar/);assert.equal(pack.get('total').textContent,'');
+  const m=measures[0];pack.get('portionPreset').value=m.sourceLabel;pack.get('portionPreset').events.change();
+  assert.equal(pack.get('grams').value,String(m.grams));pack.get('add').click();assert.match(pack.get('total').textContent,new RegExp((f.kcal*m.grams/100).toFixed(1)+' kcal'));
+  const linked=open('meal-builder.html','?foodId='+id+'&grams='+m.grams+'&measure='+encodeURIComponent(m.sourceLabel),{packaged:[f]});
+  assert.equal(linked.get('grams').value,'',id+' URL must not silently select a package');
+ }
+ const linkedMeasure=open('meal-builder.html','?foodId='+egg.id+'&grams=50&measure=large',{usda:[sourcedSoup]});
+ assert.equal(linkedMeasure.get('portionPreset').value,'large','library link must preserve the source measure identity');
+ assert.equal(linkedMeasure.get('portionPreset').children.find(o=>o.value==='large').text,'1 adet (büyük) (50 g)','ready measure must show grams alongside the label');
+ assert.equal(linkedMeasure.get('portionPreset').children.find(o=>o.value==='tbsp').text,'1 yemek kaşığı (doğranmış) (8,5 g)','decimal weight must be displayed in Turkish');
+ assert.equal(linkedMeasure.get('portionCount').value,'1');assert.equal(linkedMeasure.get('gramFields').hidden,true,'known measure link must not force gram input');
+ linkedMeasure.get('portionUp').click();assert.equal(linkedMeasure.get('grams').value,'100');
+ const badMeasure=open('meal-builder.html','?foodId='+egg.id+'&grams=73&measure=large',{usda:[sourcedSoup]});
+ assert.equal(badMeasure.get('portionPreset').value,'','mismatched gram and source measure must not be treated as a known portion');
+ assert.equal(badMeasure.get('gramFields').hidden,false);
  const linkedSourceAmount=open('meal-builder.html','?foodId='+egg.id+'&grams=73',{usda:[sourcedSoup]});
  assert.equal(linkedSourceAmount.get('grams').value,'73');
  linkedSourceAmount.get('foodSearch').value='mercimek çorbası';linkedSourceAmount.get('foodSearch').events.input();
@@ -264,6 +288,33 @@ function open(name,query='',extra={}){
  assert.equal(zeroLiquid.get('portionRow').hidden,true);
  zeroLiquid.get('grams').value='330';zeroLiquid.get('add').click();zeroLiquid.get('save').click();
  assert.equal(backing.get(journal.KEY),beforeLiquid,'forced zero liquid selection cannot change existing journal');
+ // Real manufacturer volume record, not an inferred gram equivalent.
+ const ayran=globalThis.KaloriFoodCatalog.foods.find(f=>f.id==='label-8691316520119');
+ const old={id:'old-mass',day:'2026-11-29',food:'Eski gram kaydı',portion:'50 g',kcal:111};
+ const volumeMap=new Map([[journal.KEY,JSON.stringify({entries:[old],water:{}})]]);
+ const volumeStorage={getItem:k=>volumeMap.get(k)??null,setItem:(k,v)=>volumeMap.set(k,String(v)),removeItem:k=>volumeMap.delete(k)};
+ const volumeBuilder=open('meal-builder.html','?foodId='+ayran.id+'&grams=999',{catalog:[ayran],storage:volumeStorage});
+ assert.equal(volumeBuilder.get('food').value,ayran.id);
+ assert.match(volumeBuilder.get('amountLabel').textContent,/ml/);
+ assert.equal(volumeBuilder.get('grams').value,'','gram deep link cannot populate ml input');
+ assert.equal(volumeBuilder.get('portionPreset').value,'','full bottle is not automatically selected');
+ assert(volumeBuilder.get('portionPreset').children.some(p=>p.text.includes('1.000 ml')));
+ volumeBuilder.get('add').click();assert.match(volumeBuilder.get('message').textContent,/geçerli miktar/);
+ volumeBuilder.get('portionPreset').value='label:8691316520119:whole';volumeBuilder.get('portionPreset').events.change();
+ volumeBuilder.get('portionCount').value='0.5';volumeBuilder.get('portionCount').events.input();
+ assert.equal(volumeBuilder.get('grams').value,'500');
+ volumeBuilder.get('add').click();assert.match(volumeBuilder.get('total').textContent,/175.0 kcal/);
+ volumeBuilder.get('save').click();const volumeSaved=journal.read(volumeStorage).entries;
+ assert.deepEqual(volumeSaved[0],old);assert.equal(volumeSaved.length,2);
+ assert.equal(volumeSaved[1].measuredVolumeMl,500);assert.equal(volumeSaved[1].nutritionBasis,'per_100ml');
+ assert.equal(volumeSaved[1].kcal,175);assert.equal(volumeSaved[1].protein,10);assert.equal(volumeSaved[1].fat,10.5);assert.equal(volumeSaved[1].carbs,10.5);
+ assert.match(volumeSaved[1].portion,/500 ml/);assert.doesNotMatch(volumeSaved[1].portion,/500 g/);
+ assert(journal.valid({entries:volumeSaved,water:{}}));
+ assert(!journal.valid({entries:[{...volumeSaved[1],measuredVolumeMl:undefined}],water:{}}));
+ assert(!journal.valid({entries:[{...volumeSaved[1],measuredVolumeMl:'500'}],water:{}}));
+ assert(!journal.valid({entries:[{...volumeSaved[1],nutritionBasis:'per_100g'}],water:{}}));
+ console.log('PASS: volume meal source, no gram deep link, package opt-in, ml metadata and legacy preservation.');
+
  // Exercise all four menu templates using actual shipped USDA records, not fake foods.
  const menuIds=[...new Set([...pages['meal-builder.html'].split('const templates=')[1].split('let plans=')[0].matchAll(/,(\d{6,7}),/g)].map(m=>Number(m[1])))];
  const menuSources=globalThis.KaloriUSDAFoods.foods.filter(f=>menuIds.includes(f.fdcId));
@@ -279,6 +330,25 @@ function open(name,query='',extra={}){
   assert.equal(saved.version,i+1);
  }
  const openPlan=(extra={})=>open('meal-builder.html','',{usda:menuSources,...extra});
+ // A detached row must never update a different date or a superseded render.
+ const guardedStore=new Map();const guardedStorage={getItem:k=>guardedStore.get(k)??null,setItem:(k,v)=>guardedStore.set(k,v),removeItem:k=>guardedStore.delete(k)};
+ const guarded=openPlan({storage:guardedStorage});guarded.get('refresh').click();
+ const planRow=()=>guarded.get('menu').children.find(e=>e.className==='grid');
+ const detachedAmount=planRow().children[1].children[1];const beforeDate=guardedStore.get('kalori_daily_plans_v1');
+ guarded.get('day').value='2026-11-29';guarded.get('day').events.change();detachedAmount.value='999';detachedAmount.events.change();
+ assert.equal(guardedStore.get('kalori_daily_plans_v1'),beforeDate,'detached row cannot persist a different date or modify old plan');
+ const detachedAgain=planRow().children[1].children[1];guarded.get('refresh').click();const beforeRefresh=guardedStore.get('kalori_daily_plans_v1');detachedAgain.value='777';detachedAgain.events.change();assert.equal(guardedStore.get('kalori_daily_plans_v1'),beforeRefresh,'superseded plan row must not write');
+ // A personal gram food revised to a new ml identity in another tab cannot be saved from stale choices.
+ const userGram={id:'user-revision-old',name:'Kişisel yumurta',category:'Yumurta',kcal:140,source:'user',basis:'per_100g'};
+ const userMl={id:'user-revision-new',name:'Kişisel içecek',category:'İçecek',kcal:35,source:'user',basis:'per_100ml',verification:'user_declared'};
+ const revisionBacking=new Map([['kalori_food_library_v1',JSON.stringify([userGram])],['kalori_daily_plans_v1',JSON.stringify({'2026-11-29':{version:0,lines:[{meal:'Kahvaltı',id:userGram.id,grams:100}]}})]]);
+ const revisionStorage={getItem:k=>revisionBacking.get(k)??null,setItem:(k,v)=>revisionBacking.set(k,v),removeItem:k=>revisionBacking.delete(k)};
+ const revision=openPlan({storage:revisionStorage});revision.get('day').value='2026-11-29';revision.get('day').events.change();
+ const revisionAmount=revision.get('menu').children.find(e=>e.className==='grid').children[1].children[1];const beforeRevision=revisionBacking.get('kalori_daily_plans_v1');
+ revisionBacking.set('kalori_food_library_v1',JSON.stringify([userMl]));revisionAmount.value='150';revisionAmount.events.change();
+ assert.equal(revisionBacking.get('kalori_daily_plans_v1'),beforeRevision,'stale personal identity must not change saved plan');assert.match(revision.get('planStatus').textContent,/değişti|yeniden/);
+ console.log('PASS detached plan callbacks and stale food revision protection');
+
  backing.set('kalori_daily_plans_v1','{broken');
  const damagedPlans=openPlan();damagedPlans.get('refresh').click();
  assert.equal(backing.get('kalori_daily_plans_v1'),'{broken','broken plan data must not be erased by refresh');

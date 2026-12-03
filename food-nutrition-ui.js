@@ -40,39 +40,46 @@
       if(!box.open||loaded||loading)return;
       if(!initialized){
       initialized=true;
+      const volume=f.basis==='per_100ml';
       const liquid=f.source==='Open Food Facts'&&/(?:^|\s)\d+(?:[.,]\d+)?\s*(?:ml|l|litre|lt)\b/i.test(String(f.quantity||'').trim());
       const zeroSafe=liquid&&f.kcal===0&&[f.protein,f.carbs,f.fat].every(v=>v==null||v===0);
       const title=document.createElement('p');title.className='muted';
-      title.textContent=liquid?(zeroSafe?
+      title.textContent=volume?'Tüm değerler 100 ml içindir. Gram dönüşümü yapılmaz.':liquid?(zeroSafe?
         'Open Food Facts kaydında 100 g / 100 ml temeli doğrulanmadı; 0 kcal her iki ölçüde de sıfır kalır. Etiketle karşılaştır.':
         'Sıvı ürünün 100 g / 100 ml temeli doğrulanmadı; enerji ve porsiyon hesabı yapılamaz. Etiketi kontrol et.'):
         'Tüm değerler 100 gram içindir. Porsiyon gramları kaynak veriden alınmıştır.';
       content.append(title);
-      const validPortions=root.KaloriFoodSearch?.dailyPortions?root.KaloriFoodSearch.dailyPortions(f):Array.isArray(f.portions)?f.portions.filter(portion=>hasNumber(portion.grams)&&portion.grams>0&&typeof portion.label==='string'&&portion.label.trim()):[];
+      const validPortions=root.KaloriFoodSearch?.dailyPortions?root.KaloriFoodSearch.dailyPortions(f):!volume&&Array.isArray(f.portions)?f.portions.filter(portion=>hasNumber(portion.grams)&&portion.grams>0&&typeof portion.label==='string'&&portion.label.trim()):[];
       if(validPortions.length){
         const heading=document.createElement('strong');heading.textContent='Kaynakta belirtilen porsiyonlar';content.append(heading);
         const portions=document.createElement('div');portions.className='kh-source-portions';
         const remaining=document.createElement('div');remaining.className='kh-source-portions';
         for(const [i,portion] of validPortions.entries()){
-          const actionable=!liquid&&!unspecifiedPortion(portion.label)&&portion.grams<=10000;
+          const measure=volume?portion.milliliters:portion.grams;const actionable=!liquid&&!unspecifiedPortion(portion.label)&&hasNumber(measure)&&measure>0&&measure<=10000;
           const item=document.createElement(actionable?'a':'p');item.className='kh-source-portion'+(actionable?'':' kh-source-portion-readonly');
-          if(actionable)item.href='meal-builder.html?foodId='+encodeURIComponent(f.id)+'&grams='+encodeURIComponent(portion.grams);
-          item.textContent=(portion.sourceLabel?portion.label:portionLabel(portion,f))+' · '+format(portion.grams)+' g'+
-            (actionable&&hasNumber(f.kcal)?' · '+format(f.kcal*portion.grams/100)+' kcal':'')+
+          if(actionable)item.href='meal-builder.html?foodId='+encodeURIComponent(f.id)+(volume?'':'&grams='+encodeURIComponent(portion.grams)+(portion.sourceLabel?'&measure='+encodeURIComponent(portion.sourceLabel):''));
+          item.textContent=(portion.sourceLabel?portion.label:portionLabel(portion,f))+' · '+format(measure)+' '+(volume?'ml':'g')+
+            (actionable&&hasNumber(f.kcal)?' · '+format(f.kcal*measure/100)+' kcal':'')+
             (actionable?'':' · Kaynak kaydı; doğrudan seçilemez');
           (i<6?portions:remaining).append(item);
         }
         content.append(portions);
+        // Keep the separately checked household-measure evidence visible.
+        for(const url of new Set(validPortions.map(p=>p.sourceReference).filter(u=>typeof u==='string'&&/^https:\/\/[a-z0-9.-]+(?:\/|$)/i.test(u)))){
+          if(url===f.sourceReference)continue;
+          const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Porsiyon kaynağını aç';content.append(link);
+        }
         if(validPortions.length>6){
           const more=document.createElement('details');more.className='kh-inline-details';
           const label=document.createElement('summary');label.textContent='Diğer '+(validPortions.length-6)+' porsiyonu göster';
           more.append(label,remaining);content.append(more);
         }
       }else{
-        const noPortion=document.createElement('p');noPortion.className='muted';noPortion.textContent=liquid?
+        const noPortion=document.createElement('p');noPortion.className='muted';noPortion.textContent=volume||liquid?
           'Bu içecek için kaynakta doğrulanmış porsiyon miktarı bulunmuyor. Miktarı mililitre olarak kaydedebilirsin.':
           'Bu kayıt için doğrulanmış porsiyon ağırlığı yayımlanmamış. Gram girerek hesaplayabilirsin.';content.append(noPortion);
       }
+      if(f.nutritionCorrection){const note=document.createElement('p');note.className='muted';note.textContent=f.nutritionCorrection;content.append(note);}
       if(typeof f.sourceReference==='string'&&/^https:\/\/[a-z0-9.-]+(?:\/|$)/i.test(f.sourceReference)){const link=document.createElement('a');link.href=f.sourceReference;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Kaynak kaydını aç';content.append(link)}
       else{const source=document.createElement('p');source.className='muted';source.textContent='Kaynak: '+(f.source||'Kullanıcı kaydı');content.append(source)}
       // A user's personal food/old imported record can contain arbitrary

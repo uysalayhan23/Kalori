@@ -43,3 +43,6 @@ Durum: OPEN. Bu belge bir kabul kuralı önerisini kayda geçirir; katalog denet
 
 ## 38. tur gıda karantinası (aday)
 195 kaynaksız seed + 28 OFF kalite uyarılı kaydın aktif katalogdan ayrılması; ham kayıtlar, kişisel geçmiş ve v3 korunur. Detay: FOOD_QUARANTINE_QA.md. Yayımlanmamış deneme favori anahtarı için yalnız açık kullanıcı onaylı temizleme. Cache v86; tam kabul olmadan teslim yok.
+
+### Katalog büyümesi (45/30)
+Yiyecek kütüphanesi tüm çevrimdışı eşleşmeleri 40 kayıtlık sayfalarda gösterir. Arama veya filtre değiştiğinde ilk sayfaya dönülür; liste kısalırsa sayfa sınırlandırılır. Sonuç sayısı, görünür kayıt aralığı ve sayfa numarası kullanıcıya gösterilir. Seçilen tek detay kartı, kaynak kimliği, kişisel kayıt ve eski öğün güvenliği korunur. `tools/verify_catalog_paging_browser.py` gerçek Chromium'da tam katalog, kategori, 305 yapay kişisel eşleşme, son sayfa, boş sonuç, filtre sıfırlama, depolama eşliği ve yeni düğmelerin dokunma hedeflerini denetler. Bu test fiziksel Android kabulü değildir. Öğün araması ve porsiyon hesaplayıcısının mevcut sınırları bu değişiklik kapsamında değildir.

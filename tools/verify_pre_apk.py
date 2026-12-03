@@ -12,8 +12,32 @@ def node_checks(root):
         raise RuntimeError("Missing Node syntax or regression test family")
     return syntax + tests
 
+def recipe_distribution_blockers(root):
+    """Published recipe facts remain local-only pending documented redistribution review.
+
+    No environment flag grants permission. This is a conservative release gate,
+    not a determination of copyright status of an individual nutrition fact.
+    """
+    try:
+        result = subprocess.run(["node", "-e", "require('./food-catalog.js'); console.log(JSON.stringify(globalThis.KaloriFoodCatalog.foods));"],
+                                cwd=root, capture_output=True, text=True, timeout=20, check=True)
+        rows = json.loads(result.stdout)
+        if not isinstance(rows, list) or not rows:
+            raise ValueError("empty or invalid active catalog")
+        blockers = []
+        for row in rows:
+            if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not row["id"]:
+                raise ValueError("invalid active catalog record")
+            if (row.get("verification") == "published_recipe" or row["id"].startswith("recipe-prnt-")
+                    or "theipna.org" in str(row.get("sourceReference", "")).lower()
+                    or "theipna.org" in str(row.get("proteinReference", "")).lower()):
+                blockers.append(row["id"])
+        return blockers
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        return ["Catalog inspection failed: " + str(exc)]
+
 parser=argparse.ArgumentParser(description="Local pre-APK checks; never builds APK")
-parser.add_argument("--release",action="store_true",help="Block if real packaged catalog is empty")
+parser.add_argument("--release",action="store_true",help="Enforce release tools, source distribution and packaged catalog gates")
 args=parser.parse_args()
 required=["index.html","foods.html","meal-builder.html","profile.html","barcode.html","history.html","tracking.html","blood-pressure.html","period-tracker.html",
           "food-catalog.js","packaged-foods.js","usda-foods.js","usda-nutrients.json","food-nutrition-ui.js","food-quality.js","food-search.js","food-discovery.js","journal-data.js","full-backup.js","health-records.js","health-ui.js","kalori-ui.css","kalori-nav.js","apple-touch-icon.png","icon-192.png","icon-512.png","manifest.webmanifest","service-worker.js",
@@ -25,6 +49,10 @@ if args.release:
     missing=[name for name in ("node","javac","java") if not shutil.which(name)]
     if missing:
         print("PRE-APK BLOCKED: Missing required release tool(s): "+", ".join(missing),file=sys.stderr)
+        sys.exit(1)
+    recipe_blockers = recipe_distribution_blockers(ROOT)
+    if recipe_blockers:
+        print("PRE-APK BLOCKED: Published recipe redistribution review required (or catalog inspection failed): " + json.dumps(recipe_blockers, ensure_ascii=False), file=sys.stderr)
         sys.exit(1)
 android_files=[
  "android/settings.gradle.kts", "android/build.gradle.kts", "android/gradle.properties",

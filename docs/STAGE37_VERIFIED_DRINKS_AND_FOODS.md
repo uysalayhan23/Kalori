@@ -1,0 +1,9 @@
+# Stage37 — verified weighed juices and daily foods
+
+Parent tree c0c4aa0a703f623c7569ca8b71db41e4522bb02c (Stage36). Local only; release remains blocked.
+
+Five Turkish aliases for exact FNDDS 2021–2023 CC0 records, with measured source portions: 2709320 apple juice 100%, 48 kcal/100g, 209 g; 2709176 freshly squeezed grapefruit juice, 39 kcal/100g, 196 g; 2709188 packaged orange juice 100%, 47 kcal/100g, 209 g; 2706287 grilled salmon, 259 kcal/100g, 140 g; 2710104 pickled zucchini, 35 kcal/100g, 170 g. See stage37-additions.json in evidence. These are generic foods, not specific Turkish brands. Weighed source measures are not suggested serving sizes. No invented gram/ml conversion. All raw USDA and OFF data unchanged.
+
+Manufacturer/GTIN review 2026-12-03: https://www.migros.com.tr/eti-lifalif-yulaf-ezmesi-500-g-p-4db752/eti-b-206 and https://www.a101.com.tr/kapida/eti-lifalif-yulaf-ezmesi-500-gr-P16000811 and https://www.macrocenter.com.tr/eti-lifalif-yulaf-ezmesi-500-g-p-4db752 agree on 360 kcal, 14g protein, 7.5g fat, 53g carbohydrate per 100g. No direct manufacturer GTIN-labelled evidence located in this search; earlier OFF discrepancy remains unresolved. No branded activation or measure changes. Eker and other unresolved products retain Stage35/36 findings, not revalidated independently in this stage.
+
+RED expected missing usda-2709320, then GREEN; direct exact identity/name/basis/portion checks and altered source rejection; unique IDs/normalized display labels; nine unresolved products remain without invented portions. Stage36 visible rows preserved exactly, eight critical files byte-identical. Cache v127, test cleanup removes v126 and preserves v128. Do not modify Pınar version, historical meals, quarantines or PRNT release gate. No remote writes, Actions, APK, direct Gradle release, automation or account changes.

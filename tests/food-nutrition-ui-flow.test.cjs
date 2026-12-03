@@ -102,5 +102,9 @@ const walk=(element,tag)=>[...(element.tagName===tag?[element]:[]),...element.ch
   const ambiguousLiquid=nutrition.details({id:'off-cola',name:'Kola',source:'Open Food Facts',quantity:'1 L',kcal:42,portions:[]});
   await ambiguousLiquid.toggle(true);
   assert.ok(walk(ambiguousLiquid,'p').some(p=>p.textContent.includes('doğrulanmadı')),'nonzero liquid units must remain blocked');
+  context.KaloriFoodSearch={dailyPortions:()=>[{label:'1 ölçü bardağı',sourceLabel:'1 cup',grams:244}]};
+  const measured=nutrition.details(row);await measured.toggle(true);
+  assert.ok(walk(measured,'a').some(a=>a.href==='meal-builder.html?foodId=usda-2705385&grams=244&measure=1%20cup'),'preserve exact source measure in meal link');
+  assert.ok(walk(measured,'a').some(a=>a.textContent.startsWith('1 ölçü bardağı')));
   console.log('PASS: lazy nutrient detail, local-only loading, retry, cached data, safe links, valid portions, and non-fabricated measurements.');
 })().catch(error=>{console.error(error);process.exitCode=1});

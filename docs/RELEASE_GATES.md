@@ -282,3 +282,22 @@ Bağımsız QA'nın ikinci negatif testinde, başka sekme v3 restore marker'ın�
 4. Tek final adayında paket kimliği, artan `versionCode`, imza devamlılığı, kaynak/geri dönüş paketi ve test kayıtlarını kontrol et. Kullanıcıdan yalnızca **bir defalık son Android kabul testi** iste; iPhone bunun ardından değerlendirilir.
 
 Mevcut durum: v0.4.0 geniş USDA kataloğu ve mevcut otomatik testler bulunuyor. Yukarıdaki kapıların tümü henüz tamamlanmadı. Bu doküman otomatik olarak "geçti" işareti üretmez; her işaret somut test kanıtı gerektirir.
+
+## 45. tur / Stage25 — PRNT yeniden kullanım incelemesi (açık)
+
+PRNT Türk yemekleri rehberinin son sayfası ©2025 Société des Produits Nestlé SA,
+"Bütün hakları saklıdır" ibaresini içerir. Belge: https://theipna.org/wp-content/uploads/2026/04/FINAL-Turkish-Renal-Food-Guide_energy-and-protein-March-2025.pdf (PDF 16. sayfa).
+Açık erişim yeniden dağıtım izni değildir. Tekil olguların hukuki statüsü hakkında
+karar verilmedi; uygulamanın 43 mevcut PRNT tarifinin toplu dağıtımı için yazılı
+izin veya belgelenmiş uygun hukuki inceleme açık kapıdır. Yerel araştırma
+kayıtları ve geçmiş öğünler silinmedi; yeni PRNT tarifleri eklenmedi.
+`python tools/verify_pre_apk.py --release` aktif katalogda yayımlanmış tarif,
+PRNT kimliği veya PRNT bağlantısı bulunduğunda, ya da katalog okunamadığında,
+yayın kabulünden önce başarısız çıkmalıdır. Bu kontrol herhangi bir lisans
+izni vermez ve doğrudan Gradle veya manuel web yayınına teknik engel değildir.
+Bu yolları da yayın kabulü tamamlanmadan kullanma. Mevcut 43 tarif için izin
+kanıtı, kapsam ve atıf yükümlülükleri doğrulanmadan yayın kapısını kaldırma.
+Normal yerel geliştirme testi `python tools/verify_pre_apk.py` değişmedi.
+
+## V1.0 kapsam dondurma (2026-12-03)
+43 PRNT tarif aktif dağıtım kataloğundan çıkarıldı. Stage40 araştırma arşivi ve kişisel geçmiş kayıtları korunur; izin alınmış sayılmaz. Yayın kapısı değişmedi. Güncel kaynak kabulü ve henüz açık Android/cihaz kapıları: [V1_RELEASE_CANDIDATE.md](V1_RELEASE_CANDIDATE.md).

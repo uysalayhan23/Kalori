@@ -107,6 +107,8 @@
     for(const e of data.entries){
       if(!e||typeof e!=='object'||Array.isArray(e)||typeof e.id!=='string'||!e.id||e.id.length>160||ids.has(e.id)||!calendarDay(e.day)||typeof e.food!=='string'||!e.food.trim()||e.food.length>300)return false;
       ids.add(e.id);
+      // New explicit volume metadata is optional for older journal snapshots.
+      if(e.measuredVolumeMl!==undefined||e.nutritionBasis==='per_100ml'){if(e.nutritionBasis!=='per_100ml'||typeof e.measuredVolumeMl!=='number'||!Number.isFinite(e.measuredVolumeMl)||e.measuredVolumeMl<0.1||e.measuredVolumeMl>10000)return false;}
       for(const k of ['kcal','protein','fat','carbs'])if(e[k]!=null&&(typeof e[k]!=='number'||!Number.isFinite(e[k])||e[k]<0||e[k]>10000))return false;
     }
     // Historical water values are counts of individual button presses.

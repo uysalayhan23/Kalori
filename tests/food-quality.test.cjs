@@ -21,3 +21,24 @@ assert.equal(quality.blocksGrams({...zeroDrink,kcal:45}),true,'nonzero kcal stil
 assert.match(quality.warning({source:'Open Food Facts',barcode:'8680908020014',quantity:'75 g'}),/tutarsız/);
 assert.equal(quality.warning({source:'Open Food Facts',barcode:'8690504034506',quantity:'40 g'}),'');
 console.log('PASS: food-quality liquid-unit guards and anomaly warnings.');
+// Explicit volume basis must never accept a mass quantity or an implicit conversion.
+const volume={source:'Üretici beyanı',verification:'manufacturer_declared',sourceReference:'https://example.test/verified-label',basis:'per_100ml',kcal:35,protein:2,fat:2.1,carbs:2.1};
+assert.equal(quality.amountUnit(volume),'ml');
+assert.equal(quality.blocksGrams(volume),true);
+assert.equal(quality.blocksAmount(volume),false);
+assert.equal(quality.amountNutrient(volume,'kcal',200,'ml'),70);
+assert.equal(quality.amountNutrient(volume,'fat',200,'ml'),4.2);
+assert.equal(quality.amountNutrient(volume,'kcal',200,'g'),null);
+assert.equal(quality.amountNutrient(volume,'kcal',200,undefined),null);
+assert.equal(quality.amountNutrient(volume,'kcal',Infinity,'ml'),null);
+assert.equal(quality.amountNutrient(volume,'kcal',0,'ml'),null);
+assert.equal(quality.amountNutrient(volume,'kcal',10001,'ml'),null);
+assert.equal(quality.amountNutrient({...volume,protein:null},'protein',200,'ml'),null);
+assert.equal(quality.amountNutrient({...volume,basis:'per_100g'},'kcal',200,'ml'),null);
+assert.equal(quality.amountNutrient({...volume,basis:'per_100g'},'kcal',200,'g'),70);
+assert.equal(quality.amountNutrient({...liquid,kcal:35},'kcal',200,'ml'),null);
+assert.equal(quality.amountNutrient(zeroDrink,'kcal',200,'ml'),0);
+assert.equal(quality.amountNutrient({...volume,source:'Open Food Facts'},'kcal',200,'ml'),null,'community volume claim is not verified');
+assert.equal(quality.amountNutrient({...volume,sourceReference:undefined},'kcal',200,'ml'),null);
+assert.equal(quality.amountNutrient({...volume,verification:'unverified'},'kcal',200,'ml'),null);
+console.log('PASS: explicit mass/volume basis, no implicit conversion, unknown values preserved.');

@@ -100,7 +100,7 @@ assert.ok(builderInline,'meal builder controller is available');
 vm.runInNewContext(builderInline,builder.ctx,{timeout:5000});
 builder.get('food').value=egg.id;builder.get('food').events.change();
 assert.equal(builder.get('portionRow').hidden,false);
-builder.get('portionPreset').value='50';builder.get('portionPreset').events.change();
+builder.get('portionPreset').value='large';builder.get('portionPreset').events.change();
 assert.equal(builder.get('grams').value,'50');
 builder.get('portionUp').click();
 assert.equal(builder.get('grams').value,'100');

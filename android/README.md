@@ -157,3 +157,6 @@ TalkBack veya emülatör testi anlamına gelmez.
 - WebView depolaması tarayıcı verisinden ayrıdır; JSON yedeği uygulama üzerinden dosyaya dışa aktarılabilir.
 - Uygulama otomatik kalori hedefi ve tıbbi beslenme önerisi vermez. Kullanıcı katkılı yiyecek bilgileri kesin ölçüm olarak görülmemelidir.
 - Yerel hata ayıklama APK'sı üretim yayın paketi, imzalı mağaza sürümü veya cihazda test edilmiş dağıtım olarak sunulmamalıdır.
+
+## V1.0 kapanış
+[Kaynak kabulü ve açık Android yayın kapıları](../docs/V1_RELEASE_CANDIDATE.md). V1.0 için gerçek Android derleme ve imza/cihaz kabulü yapılmadı.

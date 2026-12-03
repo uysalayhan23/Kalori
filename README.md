@@ -191,3 +191,6 @@ Geliştirme: GitHub Actions çalıştırılmadan, commitlerde [skip ci]. Saatlik
 - **Veriler:** Android ve iPhone kayıtları otomatik eşitlenmez. Geçiş için JSON yedeği kullanılır.
 - Kurulum adımları: [Android ve iOS kurulum kılavuzu](docs/ANDROID_IOS_KURULUM.md).
 - **GitHub Pages yayımlaması Actions dağıtımı başlatır**; ayrı kullanıcı izni olmadan etkinleştirilmez.
+
+## V1.0 kapanış
+Güncel yayın durumu ve koşullar: [V1_RELEASE_CANDIDATE.md](docs/V1_RELEASE_CANDIDATE.md). V1.0 kaynak adayı 436 aktif seçim içerir; 43 PRNT kaydı yalnız yerel araştırma arşivinde saklanır. APK henüz oluşturulmadı.

@@ -831,7 +831,7 @@ assert.deepEqual(api.search(official,'mantı',3),[],
   'the word mantı must not fuzzily turn into an unrelated branded beverage');
 require('../food-catalog.js');
 assert.deepEqual(api.search([...globalThis.KaloriFoodCatalog.foods,...official],'mantı',1),[],
-  'unverified recipe is not an active search result');
+  'unlicensed recipe is absent; no false substitute');
 assert.equal(api.search(globalThis.KaloriFoodCatalog.quarantined,'mantı',1)[0]?.name,'Mantı, yoğurtlu',
   'original recipe remains in quarantine without USDA misattribution');
 for(const [query,id] of [

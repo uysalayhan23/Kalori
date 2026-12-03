@@ -24,7 +24,7 @@
       <label for="barcode">8, 12, 13 veya 14 rakamlı barkod</label>
       <input id="barcode" inputmode="numeric" pattern="(?:[0-9]{8}|[0-9]{12}|[0-9]{13}|[0-9]{14})" maxlength="14" autocomplete="off" placeholder="Örn. 8691234567890">
       <button id="search" type="button" class="kh-barcode-search">Ürünü bul</button>
-      <p class="muted">Arama için internet gerekir. Eklediğin ürünleri daha sonra çevrimdışı kullanabilirsin.</p>
+      <p class="muted">Kayıtlı katalog ürünleri çevrimdışı bulunur. Diğer ürünler için internet gerekir.</p>
       <p id="message" role="status" aria-live="polite"></p>
       <div id="result"></div>
     </section>
@@ -34,6 +34,8 @@
       <p class="muted">Veri kaynağı: <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener noreferrer">Open Food Facts</a> (ODbL). Eklediğin ürünler yalnızca cihazında saklanır.</p>
     </details>
   </main>
+  <script src="food-catalog.js"></script>
+  <script src="packaged-foods.js"></script>
   <script src="food-quality.js"></script>
   <script src="food-search.js"></script>
   <script>
@@ -57,6 +59,9 @@
       for(let i=code.length-2;i>=0;i--,multiplier=4-multiplier)sum+=Number(code[i])*multiplier;
       return (10-sum%10)%10===Number(code[code.length-1]);
     };
+    // GS1 identity is the valid GTIN left-padded to 14 digits. Never strip
+    // a nonzero packaging indicator or normalize malformed input.
+    const gtinIdentity=code=>typeof code==='string'&&validGtin(code)?code.padStart(14,'0'):null;
     const search=async()=>{
       const generation=++searchGeneration;
       const code=$('barcode').value.trim();
@@ -68,7 +73,28 @@
         $('search').disabled=false;
         msg('Kontrol basamağı doğru, 8, 12, 13 veya 14 haneli bir barkod gir.');return;
       }
-      if(KaloriFoodQuality.quarantinedBarcodes.includes(code)){$('search').disabled=false;msg('Bu ürün kaynak doğrulaması bekliyor; katalogda kullanılamaz.');return;}
+      const identity=gtinIdentity(code);
+      if(KaloriFoodQuality.quarantinedBarcodes.some(b=>gtinIdentity(b)===identity)){$('search').disabled=false;msg('Bu ürün kaynak doğrulaması bekliyor; katalogda kullanılamaz.');return;}
+      // Equivalent GTIN identities only. Do not choose silently between conflicting records.
+      const matchingRows=[...(globalThis.KaloriFoodCatalog?.foods||[]),...(globalThis.KaloriPackagedFoods||[])].filter(f=>gtinIdentity(f?.barcode)===identity);
+      const localRows=KaloriFoodQuality.resolveLocalBarcodeRows(matchingRows);
+      if(localRows.length){
+        $('search').disabled=false;
+        const approved=KaloriFoodSearch.dailyFoods(localRows);
+        if(localRows.length!==1||approved.length!==1||KaloriFoodQuality.isQuarantined(approved[0])){
+          msg('Yerel ürün eşleştirmesi doğrulanamadı; ürün eklenmedi.');return;
+        }
+        const food=approved[0];
+        const panel=document.createElement('div');panel.className='result';
+        const title=document.createElement('h3');title.textContent=KaloriFoodSearch.dailyLabel(food);
+        const details=document.createElement('p');
+        details.textContent=food.kcal+' kcal / '+(food.basis==='per_100g'?'100 g':food.basis==='per_100ml'?'100 ml':'100 birim (etikette g/ml temelini doğrula)')+' · Protein: '+(food.protein??'bilinmiyor')+' g · Yağ: '+(food.fat??'bilinmiyor')+' g · Karbonhidrat: '+(food.carbs??'bilinmiyor')+' g';
+        const portions=document.createElement('p');portions.textContent=KaloriFoodSearch.dailyPortions(food).map(p=>p.label+' ('+(food.basis==='per_100ml'?p.milliliters+' ml':p.grams+' g')+')').join(' · ');
+        const source=document.createElement('a');source.href=food.sourceReference;source.target='_blank';source.rel='noopener noreferrer';source.textContent=food.sourceVersion?'Kaynak: '+food.source+' · '+food.sourceVersion:food.nutritionCorrection?'Kaynak: tedarikçi etiketi (OFF kaydı düzeltildi)':'Kaynak: '+food.source;
+        const open=document.createElement('a');open.href='foods.html';open.textContent='Yiyecekler ekranına git';
+        panel.append(title,details,portions,source);if(food.sourceVersion&&food.nutritionCorrection){const note=document.createElement('p');note.textContent=food.nutritionCorrection;panel.append(note);}panel.append(open);$('result').append(panel);
+        msg('Yerel katalogda bulundu. Zaten yiyecekler listesinde mevcut; tekrar kaydetmen gerekmez. Ambalajla karşılaştır.');return;
+      }
       msg('Ürün aranıyor…');
       $('search').disabled=true;
       try {
