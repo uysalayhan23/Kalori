@@ -41,3 +41,12 @@ dependencies {
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
     dependsOn(syncKaloriWebAssets)
 }
+
+// Release lint also reads the generated web assets. Declare both consumers
+// explicitly so Gradle 8.9 validates the task graph before packaging.
+tasks.matching {
+    it.name == "lintVitalAnalyzeRelease" ||
+        it.name == "generateReleaseLintVitalReportModel"
+}.configureEach {
+    dependsOn(syncKaloriWebAssets)
+}

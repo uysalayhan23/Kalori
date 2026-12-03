@@ -22,6 +22,8 @@ assert.match(properties,/android\.useAndroidX=true/);
 assert.match(gradle,/JavaVersion\.VERSION_17/);
 assert.match(gradle,/assets\.srcDir\(generatedKaloriWebAssets\)/);
 assert.match(gradle,/dependsOn\(syncKaloriWebAssets\)/);
+assert.match(gradle,/tasks\.matching\s*\{\s*it\.name\s*==\s*"lintVitalAnalyzeRelease"\s*\|\|\s*\n?\s*it\.name\s*==\s*"generateReleaseLintVitalReportModel"\s*\}\.configureEach\s*\{\s*dependsOn\(syncKaloriWebAssets\)\s*\}/,
+ 'Both release lint consumers must explicitly depend on the generated asset Sync task');
 assert.match(manifest,/android:icon="@drawable\/kalori_icon"/);
 const installedIcon=fs.readFileSync(path.join(root,'android/app/src/main/res/drawable/kalori_icon.png'));
 const originalIcon=fs.readFileSync(path.join(root,'icon-192.png'));
