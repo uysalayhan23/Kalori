@@ -1,0 +1,158 @@
+name: KALORI V1.0 single authorized APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/kalori-v1-single-build.yml'
+permissions:
+  contents: read
+concurrency:
+  group: kalori-v1-single-authorized-apk
+  cancel-in-progress: false
+jobs:
+  signed-apk:
+    if: github.event.head_commit.message == 'KALORI V1.0 RC2 single authorized APK build'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      CI: 'true'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check out immutable RC2 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = e1f755cd93a8623390738e2721de1988868b5612
+          git worktree add --detach "$RUNNER_TEMP/rc2" HEAD^
+          cd "$RUNNER_TEMP/rc2"
+          test "$(git rev-parse HEAD^{tree})" = 39076c8b39983f90b39d09be59c45958d23ef402
+          test "$(git ls-files | wc -l)" -eq 156
+          mkdir -p "$RUNNER_TEMP/kalori-apk" "$RUNNER_TEMP/kalori-recovery"
+          git rev-parse HEAD HEAD^{tree} | tee "$RUNNER_TEMP/kalori-apk/source-identity.txt"
+      - name: Install official Android and locked Gradle tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME"
+          test -x "$sdk/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;34.0.0"
+          test -f "$sdk/platforms/android-35/android.jar"
+          curl --fail --location --retry 3 --max-time 600 https://services.gradle.org/distributions/gradle-8.9-bin.zip -o "$RUNNER_TEMP/gradle.zip"
+          echo "d725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab  $RUNNER_TEMP/gradle.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-8.9/bin" >> "$GITHUB_PATH"
+      - name: Mandatory existing release gate and one Android release build
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/rc2"
+          python tools/verify_pre_apk.py --release 2>&1 | tee "$RUNNER_TEMP/kalori-apk/release-gate.log"
+          gradle --version | tee "$RUNNER_TEMP/kalori-apk/gradle-version.txt"
+          gradle -p android :app:assembleRelease --no-daemon --console=plain 2>&1 | tee "$RUNNER_TEMP/kalori-apk/android-build.log"
+          test -s android/app/build/outputs/apk/release/app-release-unsigned.apk
+      - name: Verify native generated, merged and packaged assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/rc2"
+          python - <<'PY'
+          import hashlib,json,os,zipfile
+          from pathlib import Path
+          root=Path.cwd()
+          build=root/'android/app/build'
+          gen=build/'generated/kaloriWebAssets'
+          names='index.html foods.html meal-builder.html profile.html barcode.html history.html tracking.html blood-pressure.html period-tracker.html health-records.js health-ui.js food-search.js food-discovery.js food-catalog.js packaged-foods.js usda-foods.js usda-nutrients.json food-nutrition-ui.js food-quality.js journal-data.js full-backup.js kalori-ui.css kalori-nav.js apple-touch-icon.png icon-192.png icon-512.png manifest.webmanifest service-worker.js'.split()
+          merged=[p for p in (build/'intermediates/assets').rglob('mergeReleaseAssets') if p.is_dir() and (p/'index.html').is_file()]
+          assert len(merged)==1,merged
+          assert len(names)==28
+          apk=build/'outputs/apk/release/app-release-unsigned.apk'
+          hashes={}
+          with zipfile.ZipFile(apk) as z:
+              assert z.testzip() is None
+              assert {'AndroidManifest.xml','classes.dex'} <= set(z.namelist())
+              assert {n for n in z.namelist() if n.startswith('assets/') and not n.endswith('/')} == {'assets/'+n for n in names}
+              for n in names:
+                  raw=(root/n).read_bytes()
+                  assert raw==(gen/n).read_bytes()==(merged[0]/n).read_bytes()==z.read('assets/'+n),n
+                  hashes[n]=hashlib.sha256(raw).hexdigest()
+          (Path(os.environ['RUNNER_TEMP'])/'kalori-apk/assets.json').write_text(json.dumps(hashes,indent=2))
+          print('Source/generated/merged/APK asset byte equality: 28/28')
+          PY
+      - name: Sign release APK using a new clean-install key with encrypted recovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$RUNNER_TEMP/rc2"
+          sdk="$ANDROID_HOME/build-tools/34.0.0"
+          out="$RUNNER_TEMP/kalori-apk"
+          recovery="$RUNNER_TEMP/kalori-recovery"
+          cat > "$RUNNER_TEMP/recovery-public.pem" <<'PEM'
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAlR6FXmrLdfjj7GhE/Zlk
+          kFhPTMnC5TBUO30r5veUD/Cr4DxzFpzhhB4FkXWVNLYnoSLi6BYQ8njjlpMMu/dm
+          by4+8bVRnkhjJkaaWbOIgm+XfKd7HIErtBdoCxC6BF8iRGx7rE+oQ5UW0zExMyo6
+          erJO0llIjUT3RS/+l4/oVYbySzHCKmfZx/t32Pvg4b9D/XsKJU6D6KPlDMtwKMjO
+          e3HaLrszHotcuBPRH9Pl5dDkmrDquL7mPc97YCgeptg8j+Fj7+Vtb+NyA2bzxGe5
+          yuv8lE1/Nsxixr3IDWwhEhVfT3g5HFzk551qAKNAYjAr8lEuAkQ4uzbLak1fJcwa
+          4RO/scHuWcmiCHOICHaQ0eTFBO2A2iWNfz2+kJ2MfZexNuqMorwmjaHrafaDpWnc
+          1lrK25UBf1v4U4FgZsdSHCYP3ymXAliIb0u+7AORvXrBjGCQSvmvKRz1I4tkthoB
+          Yp8uMf4BO5tM5Wky8RnoFMxCIbg4bsE6feoaMfvhWpXhAgMBAAE=
+          -----END PUBLIC KEY-----
+          PEM
+          echo "84391b86e951107df04bf0943b68c0bb00072c8ea4a2836dd6ede6d642d74c39  $RUNNER_TEMP/recovery-public.pem" | sha256sum -c
+          export KALORI_SIGN_PASS="$(openssl rand -hex 32)"
+          echo "::add-mask::$KALORI_SIGN_PASS"
+          keytool -genkeypair -alias kalori-v1 -keyalg RSA -keysize 3072 -sigalg SHA256withRSA -validity 10000 -dname "CN=Kalori V1.0" -storetype PKCS12 -keystore "$recovery/kalori-v1.p12" -storepass:env KALORI_SIGN_PASS -keypass:env KALORI_SIGN_PASS
+          printf '%s' "$KALORI_SIGN_PASS" | openssl pkeyutl -encrypt -pubin -inkey "$RUNNER_TEMP/recovery-public.pem" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -pkeyopt rsa_mgf1_md:sha256 -out "$recovery/password.rsa-oaep"
+          "$sdk/zipalign" -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/kalori-aligned.apk"
+          "$sdk/apksigner" sign --ks "$recovery/kalori-v1.p12" --ks-key-alias kalori-v1 --ks-pass env:KALORI_SIGN_PASS --key-pass env:KALORI_SIGN_PASS --out "$out/Kalori-V1.0.apk" "$RUNNER_TEMP/kalori-aligned.apk"
+          unset KALORI_SIGN_PASS
+          "$sdk/zipalign" -c -p 4 "$out/Kalori-V1.0.apk"
+          "$sdk/apksigner" verify --verbose --print-certs "$out/Kalori-V1.0.apk" | tee "$out/apk-signature.txt"
+          "$sdk/aapt" dump badging "$out/Kalori-V1.0.apk" | tee "$out/apk-package.txt"
+          grep -F "package: name='com.kalori.journal' versionCode='6' versionName='1.0.0'" "$out/apk-package.txt"
+          if grep -q 'application-debuggable' "$out/apk-package.txt"; then exit 1; fi
+          python - <<'PY'
+          import hashlib,json,os,zipfile
+          from pathlib import Path
+          out=Path(os.environ['RUNNER_TEMP'])/'kalori-apk'
+          hashes=json.loads((out/'assets.json').read_text())
+          with zipfile.ZipFile(out/'Kalori-V1.0.apk') as z:
+              assert z.testzip() is None
+              for n,d in hashes.items():
+                  assert hashlib.sha256(z.read('assets/'+n)).hexdigest()==d,n
+          print('Signed APK asset equality: 28/28')
+          PY
+          cp docs/off-reuse.json docs/V1_OFF_DISTRIBUTION.md "$out/"
+          (cd "$out"; sha256sum Kalori-V1.0.apk > APK-SHA256.txt)
+          (cd "$recovery"; sha256sum kalori-v1.p12 password.rsa-oaep > RECOVERY-SHA256.txt)
+          test "$(git rev-parse HEAD^{tree})" = 39076c8b39983f90b39d09be59c45958d23ef402
+          git diff --exit-code
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kalori-V1.0-APK
+          path: ${{ runner.temp }}/kalori-apk
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kalori-V1.0-Encrypted-Signing-Recovery
+          path: ${{ runner.temp }}/kalori-recovery
+          if-no-files-found: error
+          retention-days: 7
